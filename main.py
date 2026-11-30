@@ -6,15 +6,9 @@ os.environ["QT_OPENGL"] = "software"   # 降低 OpenGL 栈冲突风险
 
 
 def _media_backend() -> str:
-    """Win10 的 Media Foundation 解码器较旧，优先用随包 FFmpeg；Win11 用 WMF。"""
+    """优先使用随包 FFmpeg，兼容 Win10 HEVC；缺少时才退回 WMF。"""
 
     if sys.platform != 'win32':
-        return 'windows'
-    try:
-        build = int(sys.getwindowsversion().build)
-    except Exception:
-        build = 0
-    if build and build >= 22000:
         return 'windows'
     base = getattr(sys, '_MEIPASS', '')
     if not base:
@@ -30,6 +24,7 @@ def _media_backend() -> str:
     ):
         if os.path.isfile(os.path.join(root, 'ffmpegmediaplugin.dll')):
             return 'ffmpeg'
+    # 随包 FFmpeg 缺失时才退回 Windows Media Foundation。
     return 'windows'
 
 

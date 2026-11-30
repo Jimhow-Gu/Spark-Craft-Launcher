@@ -1,14 +1,16 @@
-# Spark Craft Launcher V1.11.4 DLL53 构建说明
+# Spark Craft Launcher V1.11.4 DLL54 构建说明
 
 ## 结论
 
-DLL53 已完成构建与冒烟测试。这一版完成 PCL 主页/新闻页 UI 适配、图片加载
+DLL54 为本地修复构建，已完成测试与冒烟；暂未推送发布。这一版完成 PCL 主页/新闻页 UI 适配、图片加载
 占位、刷新加载模块、页面切换加载遮罩、主页下载事件与按钮交互修复；同时为
-Windows 10 恢复随包 FFmpeg 解码回退，Windows 11 继续使用 Media Foundation。
-由于重新打包 FFmpeg 回退，onefile 约 39.0 MB，zip 约 38.7 MB。
+所有 Windows 优先使用随包 FFmpeg 解码（支持 HEVC/hvc1），仅插件缺失时退回 Media Foundation。
+本版增加 HEVC 解码支持并缩小 Black 字体子集，onefile 约 37.7 MB。
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| DLL54 本地 onefile | 37,680,395 字节 | `a16abc69e924bf9051cd140a3325d9485506e2f3632093adeb0bb7d0ec61fdd2` |
+| DLL54 本地 zip | 37,365,974 字节 | `2f09960e2a1136661435558362a5921383f5ef3fa2f9dd5370ce57836ab7cad3` |
 | DLL53 正式 onefile | 39,010,885 字节 | `895704191b971b35927c4d75d77619d13f9089e1289247a9e76b380341b02964` |
 | DLL53 正式 zip | 38,696,087 字节 | `453922473e13248137bc296134a409b7eac7fb4bb5600f494f96a1572fac48f0` |
 | DLL52 正式 onefile | 30,032,484 字节 | `e2d5d83e9565f6456ae684578ab9704f17c5cdbd31469e64729eb4fe0236ea27` |
@@ -31,7 +33,8 @@ Windows 10 恢复随包 FFmpeg 解码回退，Windows 11 继续使用 Media Foun
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.4.R20261129.RP1.DLL53`
+- 构建号：`SCLREL1.11.4.R20261130.RP1.DLL54`
+- DLL54 起：修复背景视频失败缓存跨解码器/版本仍生效的问题（Si.mp4 在 Win10 使用 FFmpeg 重试）；精简 Black 字重子集，包体减少约 1.3 MB。
 - DLL53 起：PCL 主页四模式、预设/本地/联网 XAML 安全渲染、Viewbox 缩放、MyCard 叠层、图片占位、下载事件、刷新/切页加载遮罩；Windows 10 使用随包 FFmpeg 后端，Windows 11 使用 WMF。
 - DLL52 起：新闻图片按请求时的新闻签名写入缓存，旧回包不再污染新缓存；手动刷新强制重拉图片；刷新按钮 5 秒冷却。
 - DLL51 起：版本详情加载器版本列表字体提升到 12pt、图标 18px、行高 32px，解决展开后版本号过小。
@@ -56,6 +59,13 @@ Windows 10 恢复随包 FFmpeg 解码回退，Windows 11 继续使用 Media Foun
 - 构建入口：`python build_slim.py`（当前正式发布）；`python build_onedir.py` 仅保留内部/回滚构建
 - 安装包默认目录：`%LOCALAPPDATA%\Programs\SparkCraftLauncher`
 - 不使用 UPX，不删除静态图片解码插件。
+
+## DLL54 更新
+
+- 背景视频失败缓存增加解码后端与构建号标记；旧的 WMF 失败记录不再阻止 FFmpeg 重试，`Si.mp4`（HEVC/hvc1）可在 Win10 重新解码。
+- 所有 Windows 优先使用随包 FFmpeg 多媒体后端；仅当随包插件缺失时才退回 WMF。
+- 精简 Black 字重子集（保留 UI 常用字符，缺失字符回退系统字体），onefile 从 39,010,885 字节降至 37,680,395 字节，减少 1,330,490 字节。
+- 排除未使用的 pydoc/pydoc_data/win32con/win32api 模块。
 
 ## DLL53 更新
 

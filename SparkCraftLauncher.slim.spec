@@ -49,6 +49,10 @@ excludes = [
     # requests.help 才会用到 chardet；启动器不调用它。
     "chardet",
     "pip",
+    "pydoc",
+    "pydoc_data",
+    "win32con",
+    "win32api",
     # 共享 CurseForge Key 会被 exe 提取，已改为用户自填；禁止再打包。
     "core._curseforge_key",
     "core.curseforge_builtin",

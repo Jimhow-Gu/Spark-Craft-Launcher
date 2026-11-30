@@ -34,6 +34,18 @@ def pictures_dir() -> Path:
 def pictures_dirs() -> List[Path]:
     return background_dirs()
 
+def _decoder_tag() -> str:
+    """解码后端/构建变化后，旧的失败记录必须失效并允许重试。"""
+
+    try:
+        from core.release_info import EXECUTABLE_BUILD
+        build = str(EXECUTABLE_BUILD)
+    except Exception:
+        build = ''
+    backend = os.environ.get('QT_MEDIA_BACKEND', '') or 'default'
+    return f'{backend}|{build}'
+
+
 def _failed_video_cache_path() -> Path:
     return scl_dir() / 'cache' / FAILED_VIDEO_CACHE
 
@@ -66,7 +78,7 @@ def _write_failed_videos(entries: dict):
         temp = path.with_suffix('.tmp')
         temp.write_text(
             json.dumps(
-                {'schema': 1, 'entries': entries},
+                {'schema': 2, 'entries': entries},
                 ensure_ascii=False,
                 indent=2,
             ),
@@ -98,7 +110,7 @@ def _live_failed_videos() -> dict:
             )
         except (TypeError, ValueError):
             same = False
-        if same:
+        if same and str(row.get('decoder') or '') == _decoder_tag():
             live[key] = row
         else:
             changed = True
@@ -119,6 +131,7 @@ def mark_background_video_failed(path, reason=''):
         'size': signature[0],
         'mtime_ns': signature[1],
         'reason': str(reason or '')[:300],
+        'decoder': _decoder_tag(),
         'time': time.time(),
     }
     if len(entries) > 200:
