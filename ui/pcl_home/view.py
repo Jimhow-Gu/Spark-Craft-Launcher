@@ -1,0 +1,402 @@
+"""可嵌入 SCL 主页页面的 PCL 主页容器。"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+from PySide6.QtCore import QEventLoop, Qt, QTimer, Signal
+from PySide6.QtGui import QPalette
+from PySide6.QtWidgets import (
+    QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
+    QSizePolicy, QVBoxLayout, QWidget,
+)
+
+from .images import ImageLoader
+from .renderer import HomeTheme, RenderContext, render_document
+from .service import HomeContent, HomeContentService, HomeMode, HomeSettings
+from .xaml import parse_xaml
+from ui.widgets.loading_overlay import LoadingOverlay
+
+
+def _mark_theme_ignore(widget: QWidget) -> None:
+    """PCL 渲染树自带主题样式，禁止 ThemeManager 二次改写。"""
+
+    widget.setProperty('_theme_ignore', True)
+    for child in widget.findChildren(QWidget):
+        child.setProperty('_theme_ignore', True)
+
+
+class PclHomeView(QWidget):
+    """四种模式共用的主页显示区。
+
+    它只负责“显示”；来源选择、缓存、版本检查在 HomeContentService。
+    """
+
+    content_changed = Signal(object)
+
+    def __init__(
+        self, launcher_dir: str | Path, parent: QWidget | None = None,
+        cache_dir: str | Path | None = None,
+    ):
+        super().__init__(parent)
+        self.setObjectName("PclHomeView")
+        self.setProperty('_theme_ignore', True)
+        self.launcher_dir = Path(launcher_dir)
+        self.cache_dir = (
+            Path(cache_dir) if cache_dir is not None
+            else self.launcher_dir / "SCL" / "cache" / "pcl_home"
+        )
+        self.settings = HomeSettings()
+        self._request_id = ""
+        self._current_content: HomeContent | None = None
+        self._pending_content = None
+        self._rendering = False
+        self._render_steps = 0
+        self._last_scroll = 0
+        self._refresh_buttons: list = []
+        self._variables: dict[str, str] = {}
+        self._variable_render_pending = False
+        self._render_ctx: RenderContext | None = None
+        self._light = self.palette().color(
+            QPalette.Window
+        ).lightness() > 128
+
+        self._image_loader = ImageLoader(self.cache_dir / "images", self)
+        self._service = HomeContentService(
+            self.launcher_dir, self.cache_dir, self
+        )
+        self._service.content_ready.connect(self._on_content)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollBar:vertical { background: rgba(0,0,0,0.10); width: 12px;"
+            " border-radius: 6px; }"
+            "QScrollBar::handle:vertical { background: rgba(136,221,221,0.34);"
+            " border-radius: 6px; min-height: 24px; }"
+            "QScrollBar::handle:vertical:hover { background: rgba(136,221,221,0.55); }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        )
+        self.container = QWidget()
+        self.container.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.container_layout = QVBoxLayout(self.container)
+        self.container_layout.setContentsMargins(32, 26, 32, 28)
+        self.container_layout.setSpacing(0)
+        self.container_layout.setSizeConstraint(QVBoxLayout.SetMinAndMaxSize)
+        self.container.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.MinimumExpanding)
+        self.container_layout.addStretch(0)
+        self.scroll.setWidget(self.container)
+        root.addWidget(self.scroll, 1)
+        self._loading_overlay = LoadingOverlay(self.scroll.viewport())
+        self._loading_overlay.attach_to(self.scroll.viewport())
+        self._loading_overlay.retry_requested.connect(self.refresh)
+
+    # ------------------------------------------------------------------
+    def load(
+        self, settings: HomeSettings | None = None, *,
+        refresh: bool = False,
+    ) -> None:
+        if settings is not None:
+            self.settings = settings
+            self._variables = dict(settings.variables)
+        self._request_id = str(id(self)) + "-load"
+        self._last_scroll = self.scroll.verticalScrollBar().value()
+        if refresh and self._current_content is not None:
+            # 手动刷新时保留旧内容在遮罩后面，避免整页瞬间空白。
+            self._show_loading('正在刷新主页', clear=False)
+        elif self._current_content is None:
+            self._show_loading('正在加载主页')
+        else:
+            self._show_loading('正在加载主页')
+        self._set_refresh_busy(True)
+        self._service.load(self.settings, self._request_id)
+
+    def _show_loading(
+        self, text: str = '正在加载主页', clear: bool = True,
+    ) -> None:
+        if clear:
+            self._clear()
+            self._refresh_buttons = []
+        self._loading_overlay.start_auto(text)
+
+    def _set_refresh_busy(self, busy: bool) -> None:
+        for button in list(self._refresh_buttons):
+            try:
+                label = button.property('_pcl_refresh_label') or '刷新'
+                button.setText('刷新中…' if busy else str(label))
+                button.setEnabled(not busy)
+            except RuntimeError:
+                continue
+
+    def _bind_refresh_buttons(self, view) -> None:
+        self._refresh_buttons = []
+        try:
+            buttons = view.findChildren(QPushButton)
+        except RuntimeError:
+            return
+        for button in buttons:
+            text = (button.text() or '').strip()
+            if text in {'刷新', '刷新主页'}:
+                button.setProperty('_pcl_refresh_label', text)
+                self._refresh_buttons.append(button)
+
+    def _on_variable_changed(self, key: str, value: str) -> None:
+        self._variables[str(key)] = str(value)
+        self._variable_render_pending = True
+        # 页面按钮常常连续修改变量，合并到下一轮事件循环只重绘一次。
+        QTimer.singleShot(0, self._apply_variable_render)
+
+    def _apply_variable_render(self) -> None:
+        if not self._variable_render_pending:
+            return
+        self._variable_render_pending = False
+        if self._current_content is not None:
+            self._render_current()
+            self._set_refresh_busy(False)
+
+    def refresh(self) -> None:
+        if self._variable_render_pending:
+            # “上一张/下一张/隐藏”等事件同时带“修改变量 + 刷新页面”；
+            # 这里直接本地重绘，不要重新联网拉取整页。
+            self._apply_variable_render()
+            return
+        self.load(refresh=True)
+
+    def shutdown(self) -> None:
+        try:
+            self._loading_overlay.stop()
+        except RuntimeError:
+            pass
+        self._service.shutdown()
+
+    def _apply_page_surface(self, theme: HomeTheme) -> None:
+        """把 SCL 的页面底色铺到视图上，而不是只换卡片。
+
+        PclHomeView 的背景默认透明，宿主深色页面会把 SCL Light 的白色
+        卡片衬成一圈黑边；这里显式设置视图/滚动区/内容层底色。
+        """
+
+        self.setStyleSheet(
+            f"PclHomeView {{ background: {theme.background}; }}"
+            f" QScrollArea {{ background: transparent; border: none; }}"
+            f" QScrollArea > QWidget > QWidget {{ background: transparent; }}"
+        )
+        try:
+            self.scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+            self.scroll.viewport().setAutoFillBackground(False)
+            self.container.setStyleSheet("background: transparent;")
+        except (AttributeError, RuntimeError):
+            pass
+
+    def set_light(self, light: bool) -> None:
+        light = bool(light)
+        if light == self._light:
+            return
+        self._light = light
+        if self._current_content is not None:
+            self._render_current()
+
+    # ------------------------------------------------------------------
+    def _clear(self) -> None:
+        self._refresh_buttons = []
+        while self.container_layout.count():
+            item = self.container_layout.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.hide()
+                w.deleteLater()
+        self.container_layout.addStretch(0)
+
+    def _on_content(self, content: HomeContent, request_id: str) -> None:
+        if request_id != self._request_id:
+            return
+        if self._rendering:
+            # 渲染期间 processEvents 可能又收到新内容；先排队，避免重入
+            # 构建两套控件树。
+            self._pending_content = (content, request_id)
+            return
+        self._current_content = content
+        self.content_changed.emit(content)
+        self._render_current()
+        try:
+            if content.error and not content.text.strip():
+                self._refresh_buttons = []
+                self._loading_overlay.stop()
+            else:
+                self._loading_overlay.finish()
+        except RuntimeError:
+            pass
+
+    def _render_tick(self) -> None:
+        self._render_steps += 1
+        if self._render_steps % 20:
+            return
+        try:
+            # 只处理定时器/绘制，不接收用户点击；加载遮罩仍在动画中。
+            QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
+        except Exception:
+            pass
+
+    def _render_current(self) -> None:
+        content = self._current_content
+        self._clear()
+        if content is None:
+            return
+        if content.error and not content.text.strip():
+            self._show_error(content.error)
+            return
+        if not content.text.strip():
+            self._show_empty()
+            return
+        # 旧缓存/镜像可能把 Cloudflare、访问验证 HTML 当成正文缓存下来；
+        # 这种内容不是 PCL XAML，渲染出来只会是一页黑字。直接降级为
+        # 可读的“源返回验证页”提示，而不是继续 parse_xaml。
+        head = content.text.lstrip("\ufeff \t\r\n").lower()
+        if (head.startswith(("<!doctype", "<html", "<head", "<body", "<script"))
+                or "cf-chl" in head[:1200]
+                or "challenge-platform" in head[:1200]
+                or "enable javascript and cookies" in head[:1200]):
+            self._show_error(content.error or "主页源返回了人机验证/网页内容，不是 PCL 主页 XAML")
+            return
+        self._rendering = True
+        self._render_steps = 0
+        try:
+            import datetime
+            now = datetime.datetime.now()
+            root = parse_xaml(content.text)
+            theme = HomeTheme.for_light(self._light)
+            self._apply_page_surface(theme)
+            self.container_layout.setContentsMargins(*theme.page_margin)
+            ctx = RenderContext(
+                theme=theme,
+                image_loader=self._image_loader,
+                base_dir=self.launcher_dir,
+                cache_dir=self.cache_dir,
+                variables=dict(self._variables or self.settings.variables),
+                setup=dict(self.settings.setup),
+                document_context={
+                    "date": now.strftime("%Y/%m/%d"),
+                    "time": now.strftime("%H:%M"),
+                    "path": str(self.launcher_dir),
+                },
+                reload_callback=self.refresh,
+                variable_changed=self._on_variable_changed,
+                tick_callback=self._render_tick,
+            )
+            self._render_ctx = ctx
+            view = render_document(root, ctx)
+            _mark_theme_ignore(view)
+            self._bind_refresh_buttons(view)
+            self.container_layout.insertWidget(0, view)
+            if content.error:
+                warning = QLabel(
+                    f"已显示缓存：{self._friendly_error(content.error)}"
+                )
+                warning.setWordWrap(True)
+                warning.setToolTip(str(content.error or ''))
+                warning.setStyleSheet(
+                    "QLabel { color: palette(text);"
+                    " background: rgba(240,160,48,0.18);"
+                    " border-left: 3px solid #f0a030;"
+                    " border-radius: 6px; padding: 7px 10px; }"
+                )
+                _mark_theme_ignore(warning)
+                self.container_layout.insertWidget(0, warning)
+            self.container.adjustSize()
+            self._set_refresh_busy(False)
+            QTimer.singleShot(0, self._restore_scroll)
+        except Exception as exc:
+            self._show_error(f"主页 XAML 渲染失败：{exc}")
+        finally:
+            self._rendering = False
+            pending = self._pending_content
+            self._pending_content = None
+            if pending is not None:
+                QTimer.singleShot(
+                    0, lambda p=pending: self._on_content(p[0], p[1])
+                )
+
+    def _restore_scroll(self) -> None:
+        bar = self.scroll.verticalScrollBar()
+        if self._last_scroll and bar.maximum() > 0:
+            bar.setValue(min(self._last_scroll, bar.maximum()))
+
+    def _show_empty(self) -> None:
+        # 空白模式只保留 SCL 背景，不显示占位标题或内容。
+        self.container_layout.addStretch(1)
+
+    @staticmethod
+    def _friendly_error(message):
+        text = str(message or '')
+        low = text.lower()
+        if '403' in low:
+            return '主页源拒绝了访问（403），该预设地址可能需要更新。'
+        if '404' in low:
+            return '预设地址已失效（404），请切换其他主页预设。'
+        if any(token in low for token in ('521', '502', '503', 'timeout', 'timed out')):
+            return '主页源暂时不可用，请稍后重试或切换其他预设。'
+        if any(token in low for token in ('name resolution', 'failed to resolve', 'nodename nor servname', 'getaddrinfo')):
+            return '主页源域名无法解析，请稍后重试或切换其他预设。'
+        if '人机验证' in text or '验证页' in text or 'challenge' in low:
+            return '主页源返回了人机验证页，不是 PCL 主页；请稍后重试或切换其他预设。'
+        if '主页 xaml 渲染失败' in low:
+            return text
+        return text[:180] if len(text) > 180 else text
+
+    def _show_error(self, message: str) -> None:
+        if self._light:
+            card_style = (
+                "QFrame { background: rgba(220,80,80,0.08);"
+                " border: 1px solid rgba(220,80,80,0.30); border-radius: 8px; }"
+                "QLabel { color: #7a2020; background: transparent; }"
+            )
+            title_color = "#a02a2a"
+            body_color = "rgba(100,30,30,0.82)"
+        else:
+            card_style = (
+                "QFrame { background: rgba(220,80,80,0.12);"
+                " border: 1px solid rgba(220,80,80,0.35); border-radius: 8px; }"
+                "QLabel { color: #f0d0d0; background: transparent; }"
+            )
+            title_color = "#ffb3b3"
+            body_color = "rgba(255,220,220,0.85)"
+        card = QFrame()
+        card.setStyleSheet(card_style)
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(18, 14, 18, 14)
+        title = QLabel("主页加载失败")
+        title.setStyleSheet(
+            f"font-size: 14px; font-weight: 700; color: {title_color};"
+        )
+        lay.addWidget(title)
+        body = QLabel(self._friendly_error(message))
+        body.setWordWrap(True)
+        body.setToolTip(str(message or ''))
+        body.setStyleSheet(
+            f"font-size: 12px; color: {body_color}; background: transparent;"
+        )
+        lay.addWidget(body)
+        row = QHBoxLayout()
+        retry = QPushButton("重试")
+        retry.clicked.connect(self.refresh)
+        open_btn = QPushButton("打开主页文件夹")
+        open_btn.clicked.connect(self.open_home_folder)
+        row.addWidget(retry)
+        row.addWidget(open_btn)
+        row.addStretch(1)
+        lay.addLayout(row)
+        _mark_theme_ignore(card)
+        self.container_layout.insertWidget(0, card)
+
+    def open_home_folder(self) -> None:
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        folder = self.launcher_dir / "PCL"
+        folder.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))

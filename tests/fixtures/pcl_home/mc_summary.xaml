@@ -1,0 +1,255 @@
+<StackPanel
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:PCL2;assembly=PCL2"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <StackPanel.Resources>
+        <Style x:Key="Card" TargetType="local:MyCard">
+            <Setter Property="Margin" Value="0,5" />
+        </Style>
+        <Style x:Key="ContentStack" TargetType="StackPanel">
+            <Setter Property="Margin" Value="20,40,20,20" />
+        </Style>
+        <Style TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource ColorBrush1}" />
+        </Style>
+    </StackPanel.Resources>
+    <local:MyCard
+        Title="🔔 Minecraft 26.4-pre-2 更新总结"
+        Margin="0,0,0,0"
+        CanSwap="True"
+        IsSwaped="False"
+        Style="{StaticResource Card}">
+        <StackPanel Orientation="Vertical" Style="{StaticResource ContentStack}">
+
+            <!--  🐛 错误修复卡片  -->
+            <local:MyCard
+                Title="🐛 错误修复"
+                Margin="0,5,0,10"
+                CanSwap="True"
+                IsSwapped="true"
+                Style="{StaticResource Card}">
+                <StackPanel Orientation="Vertical" Style="{StaticResource ContentStack}">
+
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="- 修复火球跨越特定高度后不会像风弹一样消失的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="- 修复猪和炽足兽重载世界后重新获得速度加成的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="- 修复旁白不朗读好友菜单中好友在线状态的问题" />
+                    <TextBlock
+                        Margin="0,0,0,10"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="- 修复旁白称手持收纳袋时左键物品会放置收纳袋而非存入物品的问题" />
+                    <TextBlock
+                        Margin="0,0,0,4"
+                        FontSize="14"
+                        Foreground="{DynamicResource ColorBrush3}"
+                        Text="💥 崩溃与断线" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复复制过多文本时游戏崩溃的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复在 #speleothems 标签内非 speleothem 方块上放置 speleothem 时崩溃的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复 randomized_int 方块状态提供器采样越界整数时崩溃的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复破坏存有非烹饪配方的熔炉时导致玩家断线的问题" />
+                    <!-- Spacer for subcategories -->
+                    <TextBlock Margin="0,0,0,10" />
+                    <TextBlock
+                        Margin="0,0,0,4"
+                        FontSize="14"
+                        Foreground="{DynamicResource ColorBrush3}"
+                        Text="🔊 音效" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复静音冰球仍播放命中音效的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复静音骆驼和 camel husk 冲刺恢复时播放恢复音效的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复以 cold 变种推动 sulfur cube 时播放击中音效而非推动音效的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复投掷冰球的音效被归入“友好生物”而非“玩家”音量类别的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复稻草床被流体破坏时不播放破坏音效的问题" />
+                    <!-- Spacer for subcategories -->
+                    <TextBlock Margin="0,0,0,10" />
+                    <TextBlock
+                        Margin="0,0,0,4"
+                        FontSize="14"
+                        Foreground="{DynamicResource ColorBrush3}"
+                        Text="🖱️ 界面与操作" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复告示牌编辑界面按上下方向键后光标消失且无法使用的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复搜索后按 Esc 关闭配方书时，“打开/关闭物品栏”键无法关闭物品栏的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复在统计菜单“物品”页按调试键切换高级提示框后提示框不立即更新的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复点击“继续编辑”后断线时未完成举报不保存为草稿的问题" />
+                    <!-- Spacer for subcategories -->
+                    <TextBlock Margin="0,0,0,10" />
+                    <TextBlock
+                        Margin="0,0,0,4"
+                        FontSize="14"
+                        Foreground="{DynamicResource ColorBrush3}"
+                        Text="🎨 视觉表现" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复第一人称下持有地图、弩或空手时 whack 与 stab 动画表现相同的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复发光的下落方块轮廓偏暗且明暗随面朝向变化的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复旁观者模式快捷栏图标中史蒂夫脸部纹理过旧的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复冰锥使用淡蓝色而非冰的地图颜色的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复接触水时溅水与气泡粒子总出现在玩家脚边的问题" />
+                    <!-- Spacer for subcategories -->
+                    <TextBlock Margin="0,0,0,10" />
+                    <TextBlock
+                        Margin="0,0,0,4"
+                        FontSize="14"
+                        Foreground="{DynamicResource ColorBrush3}"
+                        Text="🧱 方块与物品交互" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复在高度限制处使用打火石、睡莲或火焰弹时不显示警告且手臂挥动的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复水桶可在下界顶部和底部使用的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复发射器可从已点燃的 sulfur cube 移除 TNT 的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复蜂蜜块下方的墙不会像黏液块下方那样变高的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复从上方有箱子的唱片机取出音乐唱片时幽匿感测体不激活的问题" />
+                    <!-- Spacer for subcategories -->
+                    <TextBlock Margin="0,0,0,10" />
+                    <TextBlock
+                        Margin="0,0,0,4"
+                        FontSize="14"
+                        Foreground="{DynamicResource ColorBrush3}"
+                        Text="📦 数据包与命令" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复带 random_block_provider 的 block_transformer 物品组件有时循环所有指定方块的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复 copyTextureToTexture 错误传入宽高而非源坐标加宽高的问题" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复拼图方块因角落约束被拒绝时阻止其他拼图生成的问题" />
+                    <TextBlock
+                        
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="  - 修复 /effect 命令对非生物实体失败时报告零个目标的问题" />
+                </StackPanel>
+            </local:MyCard>
+            <!--  ⚙️ 技术变更卡片  -->
+            <local:MyCard
+                Title="⚙️ 技术变更"
+                Margin="0,5,0,10"
+                CanSwap="True"
+                IsSwapped="true"
+                Style="{StaticResource Card}">
+                <StackPanel Orientation="Vertical" Style="{StaticResource ContentStack}">
+
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="- 数据包版本升至 128.2" />
+                    <TextBlock
+                        Margin="0,0,0,2"
+                        Foreground="{DynamicResource ColorBrush1}"
+                        Text="- 新增方块标签 #wall_side_shape_override，让墙侧面使用基础形状而非碰撞形状" />
+                </StackPanel>
+            </local:MyCard>
+            <!--  底部按钮：刷新、Wiki、启动游戏  -->
+            <StackPanel
+                Margin="0,20,0,0"
+                HorizontalAlignment="Center"
+                Orientation="Horizontal">
+                <local:MyButton
+                    Width="100"
+                    Height="35"
+                    Margin="5,0,5,0"
+                    ColorType="Highlight"
+                    EventType="刷新主页"
+                    Text="🔄 刷新更新"
+                    ToolTip="从 API 拉取最新内容" />
+                <local:MyButton
+                    Width="100"
+                    Height="35"
+                    Margin="5,0,5,0"
+                    ColorType="Highlight"
+                    EventData="https://zh.minecraft.wiki/"
+                    EventType="打开网页"
+                    Text="📖 查看 Wiki"
+                    ToolTip="官方中文 Wiki" />
+                <local:MyButton
+                    Width="100"
+                    Height="35"
+                    Margin="5,0,5,0"
+                    ColorType="Red"
+                    EventData="26.4-pre-2"
+                    EventType="启动游戏"
+                    Text="▶️ 启动游戏"
+                    ToolTip="启动 26.4-pre-2 版本" />
+            </StackPanel>
+        </StackPanel>
+    </local:MyCard>
+</StackPanel>

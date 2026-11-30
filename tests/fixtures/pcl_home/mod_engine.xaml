@@ -1,0 +1,1575 @@
+<!--
+  ═══════════════════════════════════════════════
+   PCL 整合包推荐引擎 · 暗黑中世纪风格设计
+   数据源: B站 + BBSMC + CurseForge + Modrinth
+   📥BBSMC:0 🎬B站视频:62 📥直链下载:19
+   更新: 2026-10-07 06:16
+  ═══════════════════════════════════════════════
+-->
+
+<!-- ================================ -->
+<!-- ================================ -->
+<!--  顶部横幅  -->
+<!-- ================================ -->
+<local:MyCard Margin="0,0,0,16" Title="">
+     <StackPanel Margin="20,22,20,20">
+          <TextBlock Text="PCL 整合包推荐引擎" FontSize="18" FontWeight="Bold"
+               Foreground="{DynamicResource ColorBrush1}"
+               HorizontalAlignment="Center" />
+          <TextBlock Text="聚合 B站 / BBSMC / CurseForge / Modrinth" FontSize="10"
+               Foreground="{DynamicResource ColorBrush5}"
+               HorizontalAlignment="Center" Margin="0,6,0,0" />
+     </StackPanel>
+</local:MyCard>
+
+<!-- ================================ -->
+<!--  🏗 整合包推荐 · 方块精选   -->
+<!-- ================================ -->
+<local:MyCard Margin="0,0,0,20" Title="">
+     <StackPanel Margin="24,35,24,18">
+          <TextBlock Text="整合包推荐" FontSize="22" FontWeight="Bold"
+               Foreground="{DynamicResource ColorBrush1}"
+               HorizontalAlignment="Center" Margin="0,0,0,12" />
+          <Grid>
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <StackPanel Grid.Column="0">
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Grass.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Fabulously Optimized"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/fabulously-optimized"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="All the Mods 10 - ATM10"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/all-the-mods-10"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/GoldBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="The Pixelmon Modpack"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/the-pixelmon-modpack"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Cobblestone.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Better MC [FORGE] BMC4"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/better-mc-forge-bmc4"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Anvil.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="DawnCraft - Echoes of Leg…"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/dawn-craft"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/CommandBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="DeceasedCraft - Urban Zom…"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/deceasedcraft"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOn.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Cursed Walking - A Modern…"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/cursed-walking-a-modern-zombie-apocalypse"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Fabric.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="SevTech: Ages"
+                    Info="▸ 🎬B站 · 8万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1JHWZe7ESM"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOff.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Cisco's Fantasy Medieval …"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/ciscos-adventure-rpg-ultimate"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Egg.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Beyond Depth"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/beyond-depth"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Grass.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="FTB StoneBlock 4"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/ftb-stoneblock-4"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Craftoria"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/craftoria"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/GoldBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Better MC [NEOFORGE] BMC5"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/better-mc-neoforge-bmc5"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Cobblestone.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Homestead - A Cozy Surviv…"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/homestead-cozy"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Anvil.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="DREAD - A Horror Survival…"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/dread-arrenek"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/CommandBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="RLCraft Dregora"
+                    Info="▸ 🎬B站 · 29万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1c6QVYyEPj"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOn.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Prehistoric World"
+                    Info="▸ 🎬B站 · 9万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV189ZdY4EFp"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Fabric.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="All the Mons - ATMons"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/all-the-mons"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOff.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="NightfallCraft - The Cask…"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/nightfallcraft-the-casket-of-reveries"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Egg.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="All of Create"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/aoc"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Grass.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="养老 整合包 推荐"
+                    Info="▸ 🎬B站 · 2,544,307播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1Ke41127bg"
+                    Type="Clickable" />
+          </Grid>
+
+               </StackPanel>
+               <StackPanel Grid.Column="2">
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Fabric 整合包 推荐"
+                    Info="▸ 🎬B站 · 2,894,964播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1p1421C75Q"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/GoldBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="勇者之章3"
+                    Info="▸ 🎬B站 · 201万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV11N2JBCEbv"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Cobblestone.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Cobblemon Delta"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/cobblemondelta"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Anvil.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Pokemon Elysium"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/pokemon-elysium"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/CommandBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Better MC [FABRIC] - BMC2"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/better-mc-fabric-bmc2"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOn.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="重生之夜"
+                    Info="▸ 🎬B站 · 76万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1oe4y1H7Sn"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Fabric.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="FPS Modpack"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/fps"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOff.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Sodium Plus"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/sodiumplus"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Egg.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="BattleArmory TACZ"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/battlearmorytacz"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Grass.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="魔之逆鳞"
+                    Info="▸ 🎬B站 · 72万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1EeLpzpEQa"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="殉道之路"
+                    Info="▸ 🎬B站 · 59万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1U1LxzrEnE"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/GoldBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="咒次元"
+                    Info="▸ 🎬B站 · 47万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1UxKWz5ErG"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Cobblestone.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="远梦之棺2"
+                    Info="▸ 🎬B站 · 48万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1wbP8zSEEK"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Anvil.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Vanilla Perfected"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/vanilla-perfected"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/CommandBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="随机空岛"
+                    Info="▸ 🎬B站 · 46万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1hqioYrEwX"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOn.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="SkyBlock Plus"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/skyblock-plus"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Fabric.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Fantasy Realm"
+                    Info="▸ 🎬B站 · 54万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1rZ4y1Q7cx"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOff.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="One block horror"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/one-block-horror-dweller"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Egg.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="OptiFabric"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/optifabric-modpack"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Grass.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="BlockFront"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/blockfront-mod-pack"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Wynncraft for Lunar Clien…"
+                    Info="▸ 📥Modrinth"
+                    EventType="打开网页"
+                    EventData="https://modrinth.com/modpack/wynncraft-for-lunar-client"
+                    Type="Clickable" />
+          </Grid>
+
+               </StackPanel>
+               <StackPanel Grid.Column="4">
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/GoldBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="恐惧深渊"
+                    Info="▸ 🎬B站 · 49万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1fg4y1X7KG"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Cobblestone.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="All The Mods 10"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/all-the-mods-10"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Anvil.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="ATM10"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/all-the-mods-10"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/CommandBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Cisco's Fantasy"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/ciscos-adventure-rpg-ultimate"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOn.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Prominence II: Hasturian …"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/prominence-2-hasturian-era"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Fabric.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Cave Horror Project"
+                    Info="▸ 📥CurseForge"
+                    EventType="打开网页"
+                    EventData="https://www.curseforge.com/minecraft/modpacks/cave-horror-project"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOff.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Integrated Minecraft"
+                    Info="▸ 🎬B站 · 21万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV14F2nY4ERS"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Egg.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="惊变100天 加强版"
+                    Info="▸ 🎬B站 · 4,346,496播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1v94y1T7R9"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Grass.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="机械动力 整合包 推荐"
+                    Info="▸ 🎬B站 · 1,331,937播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1iTUWB1ELT"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="森罗万藏"
+                    Info="▸ 🎬B站 · 42万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1FsE2ztEEA"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/GoldBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="凡人修仙传"
+                    Info="▸ 🎬B站 · 25万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1KEu4ztEQH"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Cobblestone.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="龙之冒险"
+                    Info="▸ 🎬B站 · 12万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1X1421S7WG"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Anvil.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Eternal MC2"
+                    Info="▸ 🎬B站 · 8万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1a4421S7Qc"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/CommandBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Nomifactory"
+                    Info="▸ 🎬B站 · 7万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1YTvieqE9y"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOn.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Omnifactory"
+                    Info="▸ 🎬B站 · 12万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1Cf4y1i7fB"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Fabric.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="生命的准则"
+                    Info="▸ 🎬B站 · 11万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1Qa411Q7vV"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOff.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Project Ozone 3"
+                    Info="▸ 🎬B站 · 8万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1nh411D7ca"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Egg.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Divine Journey 2"
+                    Info="▸ 🎬B站 · 8万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV15F411h7az"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/Grass.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Stoneblock 2"
+                    Info="▸ 🎬B站 · 5万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1S4411C7jc"
+                    Type="Clickable" />
+          </Grid>
+
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="18" Height="18"
+                    Source="pack://application:,,,/images/Blocks/RedstoneBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="Enigmatica 6"
+                    Info="▸ 🎬B站 · 5万播放"
+                    EventType="打开网页"
+                    EventData="https://www.bilibili.com/video/BV1YP4y1V7Ud"
+                    Type="Clickable" />
+          </Grid>
+
+               </StackPanel>
+          </Grid>
+     </StackPanel>
+</local:MyCard>
+
+<!-- ================================ -->
+<!--  🎬 视频推荐 · 映像大厅   -->
+<!-- ================================ -->
+<local:MyCard Margin="0,0,0,20" Title="">
+     <StackPanel Margin="24,32,24,18">
+          <TextBlock Text="视频推荐" FontSize="22" FontWeight="Bold"
+               Foreground="{DynamicResource ColorBrush1}"
+               HorizontalAlignment="Center" Margin="0,0,0,10" />
+<Grid>
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <StackPanel Grid.Column="0">
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Grass.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="籽岷 · MC模组推荐合集"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="https://space.bilibili.com/686127/video"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/RedstoneBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="黑山大叔 · 红石科技"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="https://space.bilibili.com/19428259/video"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/GoldBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="老迪来咯 · MC搞笑实况"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="https://space.bilibili.com/27996286/video"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Cobblestone.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="我的世界java版目前最帅的轨道炮模组 [1,175,883]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117383234651352"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Anvil.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="我让AI建造了最安全的基地！但它居然囚禁了我… [4,372,358]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117363018040189"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/CommandBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="【我的世界】一口气看完30分钟随机空岛生存大合集（1~15） [779,602]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117378788626560"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOn.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="我找了一些奇葩问题！去坑害科普博主恒某人与莱里！！ [1,284,459]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117375349361584"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Fabric.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="出淤泥而不染。。 [392,524]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117382597050752"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOff.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="十颗特殊的自定义红心，拥有各种不同的效果！ [624,949]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117382563496903"
+                    Type="Clickable" />
+          </Grid>
+               </StackPanel>
+               <StackPanel Grid.Column="2">
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Egg.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="幸运之柱：当我遇到布吉岛服主 [223,245]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117387579889298"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Grass.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="【我的世界】随机空岛生存第二季第21期 #我的世界 #随机空岛生存 [533,683]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117376154733345"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/RedstoneBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="高人将整个MC全搬到老头环里 并正常游玩 [2,062,292]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117356156163818"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/GoldBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="你们觉得在我的世界里加辅助模组算开科技么？ [816,937]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117371020776994"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Cobblestone.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="超变态！当我能悄悄偷走他人任何槽位？！ [484,593]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117372430128471"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Anvil.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="2026年最刺激的恐怖游戏之一《Rehaunted》全流程攻略解说 [1,220,177]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117358270094025"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/CommandBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="我把你们对【冰块】的想法添加进了MC里#14 [990,930]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117365148748122"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOn.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="我终于得到了这个服务器最强大的工具... [587,976]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117367698884455"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Fabric.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="我把你们奇怪的想法都做到了我的世界里#16 [46,321]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117392730494206"
+                    Type="Clickable" />
+          </Grid>
+               </StackPanel>
+               <StackPanel Grid.Column="4">
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOff.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="恐 怖 生 物 [945,032]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117356391108890"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Egg.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="我的世界：BetterMC53，探索幽匿维度，打造监守者套装 [380,665]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117363756308661"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Grass.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="我在玩我的世界版的三角洲有感觉吗 [353,062]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117366574875578"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/RedstoneBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="每二十分钟随机切换版本并加入一位新UP？一场新朋旧友跨越MC17年的旅程 [119,317]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117379778479902"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/GoldBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="看完视频不笑的可以暴打主包了！ [111,398]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117382043403458"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Cobblestone.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="你 是 我 的 眼 [105,745]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117378637629382"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/Anvil.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="物理电路图：我不理解换成MC红石：哦，这我熟！原来我的电学是红石教的 [177,856]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117372413285812"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/CommandBlock.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="我觉得我的我的世界带病毒了……(anime engine    steam) [253,037]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117366306440342"
+                    Type="Clickable" />
+          </Grid>
+          <Grid Margin="-2,0,10,2" VerticalAlignment="Center">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22" />
+                    <ColumnDefinition Width="*" />
+               </Grid.ColumnDefinitions>
+               <local:MyImage Grid.Column="0" Width="16" Height="16"
+                    Source="pack://application:,,,/images/Blocks/RedstoneLampOn.png"
+                    VerticalAlignment="Center" HorizontalAlignment="Left" />
+               <local:MyListItem Grid.Column="1"
+                    Title="被困在1000米高空缆车上该如何生存？！「缆车末日惊变100天」第二集 [394,455]"
+                    Info="▸ 点击前往 B站观看"
+                    EventType="打开网页"
+                    EventData="http://www.bilibili.com/video/av117363655576522"
+                    Type="Clickable" />
+          </Grid>
+               </StackPanel>
+          </Grid>
+     </StackPanel>
+</local:MyCard>
+
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!-- ================================ -->
+
+<!-- ================================ -->
+<!--  ⛏ 关于 · 匹配栏目风格         -->
+<!-- ================================ -->
+<local:MyCard Margin="0,0,0,0" Title="">
+     <StackPanel>
+          <Grid Margin="24,22,14,22">
+               <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+               </Grid.ColumnDefinitions>
+                              <!-- 左侧：纯文本标题 + 数据源 -->
+               <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <!-- 标题 -->
+                    <StackPanel Orientation="Horizontal">
+                         <TextBlock Text="PCL" FontSize="18"
+                              Foreground="{DynamicResource ColorBrush1}" FontWeight="Bold" VerticalAlignment="Center" />
+                         <TextBlock Text=" 整合包推荐引擎" 
+                              FontSize="18" FontWeight="Bold"
+                              Foreground="{DynamicResource ColorBrush1}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <!-- 作者 + 数据源 -->
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                         <TextBlock Text="By GDSGDHG" FontSize="11"
+                              Foreground="{DynamicResource ColorBrush5}" FontWeight="Bold" />
+                         <TextBlock Text=" · " FontSize="11"
+                              Foreground="{DynamicResource ColorBrush5}" FontWeight="Bold" />
+                         <TextBlock Text="数据源" FontSize="11"
+                              Foreground="{DynamicResource ColorBrush5}" FontWeight="Bold" />
+                         <TextBlock Text=" B站 · BBSMC · CF · MR" FontSize="11"
+                              Foreground="{DynamicResource ColorBrush5}" FontWeight="Bold" />
+                    </StackPanel>
+               </StackPanel>
+                              <!-- 右侧：刷新 + 反馈（MyListItem 模式，同列表项） -->
+               <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <!-- 刷新主页 -->
+                    <Grid Margin="-2,0,4,2" VerticalAlignment="Center">
+                         <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="22" />
+                              <ColumnDefinition Width="Auto" />
+                         </Grid.ColumnDefinitions>
+                         <local:MyImage Grid.Column="0" Width="16" Height="16"
+                              Source="pack://application:,,,/images/Blocks/CommandBlock.png"
+                              VerticalAlignment="Center" HorizontalAlignment="Left" />
+                         <local:MyListItem Grid.Column="1"
+                              Title="刷新主页"
+                              EventType="刷新主页"
+                              Type="Clickable" />
+                    </Grid>
+                    <!-- 提交反馈 -->
+                    <Grid Margin="0,4,0,0" VerticalAlignment="Center">
+                         <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="22" />
+                              <ColumnDefinition Width="Auto" />
+                         </Grid.ColumnDefinitions>
+                         <local:MyImage Grid.Column="0" Width="16" Height="16"
+                              Source="pack://application:,,,/images/Blocks/Beacon.png"
+                              VerticalAlignment="Center" HorizontalAlignment="Left" />
+                         <local:MyListItem Grid.Column="1"
+                              Title="提交 Feedback"
+                              EventType="打开网页"
+                              EventData="https://github.com/Meloong-Git/PCL/discussions/8588"
+                              Type="Clickable" />
+                    </Grid>
+               </StackPanel>
+          </Grid>
+     </StackPanel>
+</local:MyCard>

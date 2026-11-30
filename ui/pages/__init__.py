@@ -1,8 +1,5 @@
-from .home_page import HomePage
-from .version_page import VersionPage
-from .account_page import AccountPage
-from .settings_page import SettingsPage
-from .version_detail_page import VersionDetailPage
-from .game_settings_page import GameSettingsPage
-from .about_page import AboutPage
-from .news_page import NewsPage
+"""页面包：按需导入具体页面模块。
+
+不要在包入口一次性 import 所有页面：首次打开设置会因此连带加载主页、
+版本页、账号页和 requests 栈，表现为明显卡顿。
+"""

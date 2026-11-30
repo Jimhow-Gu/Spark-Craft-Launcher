@@ -52,19 +52,23 @@ class MainWindow(QMainWindow):
         width = 1500
         if available is not None:
             width = min(width, int(available.width() * 0.86), int(available.height() * 0.86 * 16 / 9))
-        width = max(816, int(width * 6 / 7))
+        width = max(1200, int(width))
         width = width // 16 * 16
         try:
             from core.config import ConfigManager
             saved_width = int(ConfigManager().get('launcher_window_width', 0) or 0)
         except Exception:
             saved_width = 0
-        if saved_width >= 816:
+        # 过小的历史尺寸（例如窗口曾压缩到 816）不再作为下次启动尺寸。
+        if saved_width >= 1200:
             width = saved_width
         if available is not None:
             max_width = int(available.height() * 16 / 9)
             width = min(width, available.width(), max_width)
-        width = max(816, width)
+        min_open_width = 1200
+        if available is not None:
+            min_open_width = min(min_open_width, available.width())
+        width = max(min_open_width, width)
         height = max(459, int(round(width * 9 / 16)))
         self._aspect_guard = False
         self._ui_scale = 0.0
@@ -716,10 +720,8 @@ class MainWindow(QMainWindow):
                     break
 
     def show_download_section(self, section):
-        self._ensure_page_index(1)
         self._select_nav(1, section)
-        self.page_stack.setCurrentIndex(1)
-        self.version_page.show_section(section)
+        self._open_page(1, section)
 
     def _apply_title(self, title=None):
         try:
@@ -806,11 +808,17 @@ class MainWindow(QMainWindow):
             self._page_placeholders[index] = placeholder
         self._page_animation = None
         self._page_fade_overlay = None
+        self._page_loading_overlay = None
+        self._page_open_token = 0
+        self._page_build_index = None
         self._first_show_done = False
         self._delayed_background_started = False
         self._last_page_data = None
         self.page_stack.currentChanged.connect(self._animate_page_change)
         self.page_stack.currentChanged.connect(self._style_current_page)
+        self.page_stack.currentChanged.connect(
+            lambda _index: QTimer.singleShot(0, self._raise_page_loading)
+        )
         QTimer.singleShot(0, self._build_home_page)
         self._apply_ui_depth()
         self._apply_title()
@@ -912,6 +920,115 @@ class MainWindow(QMainWindow):
             self.refresh_account_card()
         return page
 
+    def _page_widget_for_index(self, index):
+        if index == 0:
+            return self.__dict__.get('home_page')
+        attr = self._page_attrs.get(index) if hasattr(self, '_page_attrs') else None
+        return self.__dict__.get(attr) if attr else None
+
+    def _page_placeholder_for_index(self, index):
+        if index == 0:
+            return self.__dict__.get('_home_page_placeholder')
+        return self._page_placeholders.get(index)
+
+    def _show_page_loading(self, text='正在加载页面'):
+        if self._page_loading_overlay is None:
+            from ui.widgets.loading_overlay import LoadingOverlay
+            self._page_loading_overlay = LoadingOverlay(self.page_stack)
+            self._page_loading_overlay.attach_to(self.page_stack)
+        try:
+            self._page_loading_overlay.start_auto(text)
+        except RuntimeError:
+            pass
+
+    def _raise_page_loading(self):
+        overlay = getattr(self, '_page_loading_overlay', None)
+        if overlay is None:
+            return
+        try:
+            if overlay.isVisible():
+                overlay.raise_()
+        except RuntimeError:
+            pass
+
+    def _finish_page_loading(self):
+        overlay = getattr(self, '_page_loading_overlay', None)
+        if overlay is None:
+            return
+        try:
+            overlay.finish()
+        except RuntimeError:
+            pass
+
+    def _open_page(self, index, section=None, *, focus_account=False):
+        '''切换导航项：已建页面立即显示；未建页面先显示加载模块再构建。'''
+
+        self._page_open_token += 1
+        token = self._page_open_token
+        self._last_page_data = (index, section)
+        page = self._page_widget_for_index(index)
+        if page is not None:
+            self._page_build_index = None
+            self.page_stack.setCurrentIndex(index)
+            self._after_page_opened(index, section, focus_account)
+            self._finish_page_loading()
+            return
+        placeholder = self._page_placeholder_for_index(index)
+        if placeholder is not None:
+            self.page_stack.setCurrentWidget(placeholder)
+        self._page_build_index = index
+        self._show_page_loading('正在加载页面')
+        # 先让加载卡片完成一次绘制，再开始同步构建页面。
+        QTimer.singleShot(
+            45,
+            lambda: self._build_page_deferred(
+                index, section, focus_account, token
+            ),
+        )
+
+    def _build_page_deferred(self, index, section, focus_account, token):
+        if token != self._page_open_token or getattr(self, '_closing', False):
+            return
+        try:
+            if index == 0:
+                self._ensure_home_page()
+            else:
+                self._ensure_page_index(index)
+            self._last_page_data = (index, section)
+            self.page_stack.setCurrentIndex(index)
+            self._raise_page_loading()
+            self._after_page_opened(index, section, focus_account)
+        except Exception:
+            import logging
+            logging.getLogger('Navigation').exception('页面创建失败')
+            self._last_page_data = None
+            try:
+                from ui.widgets.toast import show_toast
+                show_toast('页面加载失败，请重试', 'error', self, 4200)
+            except Exception:
+                pass
+        finally:
+            if token == self._page_open_token:
+                self._page_build_index = None
+                self._finish_page_loading()
+
+    def _after_page_opened(self, index, section=None, focus_account=False):
+        self._style_current_page(index)
+        try:
+            if index == 6:
+                self.news_page.show_news_home()
+            elif index == 0:
+                self.home_page.refresh_versions()
+            elif index == 1 and section:
+                self.version_page.show_section(section)
+            elif index == 2 and focus_account:
+                login_type = self.account_page.config.get('login_type', 'offline')
+                if login_type == 'offline':
+                    self.account_page.focus_offline_name()
+        except Exception:
+            import logging
+            logging.getLogger('Navigation').exception('页面初始化动作失败')
+
     def _create_version_page(self):
         from ui.pages.version_page import VersionPage
         page = VersionPage(self)
@@ -931,7 +1048,10 @@ class MainWindow(QMainWindow):
         page.background_refresh.connect((lambda: self._refresh_background(force=True)))
         page.title_changed.connect(self._apply_title)
         page.settings_changed.connect(self._on_settings_changed)
-        page.homepage_mode_changed.connect(self._on_homepage_mode_changed)
+        page.homepage_changed.connect(self._on_homepage_changed)
+        page.homepage_refresh_requested.connect(
+            self._on_homepage_refresh_requested
+        )
         page.video_music_changed.connect(self._on_video_music_changed)
         page.video_volume_changed.connect(self.central.set_video_volume)
         page.theme_changed.connect(self._on_theme_changed)
@@ -950,8 +1070,8 @@ class MainWindow(QMainWindow):
         return page
 
     def _create_news_page(self):
-        from ui.pages.news_page import NewsPage
-        return NewsPage(self)
+        from ui.pages.pcl_home_host import PclHomeHost
+        return PclHomeHost(self)
 
     def _on_theme_changed(self, theme):
         try:
@@ -1274,6 +1394,63 @@ class MainWindow(QMainWindow):
                 paths.append(str(path))
         return paths
 
+    @staticmethod
+    def _xaml_paths_from_mime(mime):
+        if mime is None or not mime.hasUrls():
+            return []
+        paths = []
+        for url in mime.urls():
+            if not url.isLocalFile():
+                continue
+            path = Path(url.toLocalFile())
+            if path.is_file() and path.suffix.lower() == '.xaml':
+                paths.append(str(path))
+        return paths
+
+    def _import_dropped_homepage(self, source):
+        from core.config import ConfigManager
+        from core.paths import launcher_base_dir
+        source = Path(source)
+        target = launcher_base_dir() / 'PCL' / 'Custom.xaml'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists() and source.resolve() != target.resolve():
+            answer = QMessageBox.question(
+                self, '覆盖主页文件',
+                'PCL/Custom.xaml 已存在，是否用拖入的文件覆盖？',
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+            )
+            if answer != QMessageBox.Yes:
+                return
+        if source.resolve() != target.resolve():
+            try:
+                target.write_bytes(source.read_bytes())
+            except OSError as exc:
+                QMessageBox.warning(
+                    self, '导入主页失败', f'无法写入 {target}：{exc}'
+                )
+                return
+        config = ConfigManager()
+        config.set('homepage_mode', 'local', auto_save=False)
+        config.set('homepage_custom_path', str(target), auto_save=False)
+        config.save()
+        try:
+            self.settings_page.home_settings_widget.reload_from_config()
+        except Exception:
+            pass
+        try:
+            from ui.pages.pcl_home_host import settings_from_config
+            self.news_page.apply_homepage_settings(
+                settings_from_config(), force=True
+            )
+        except Exception:
+            pass
+        self._switch_page(6)
+        try:
+            from ui.widgets.toast import show_toast
+            show_toast('已切换到本地 Custom.xaml 主页', 'success', self, 3500)
+        except Exception:
+            pass
+
     def _import_dropped_modpack(self, path):
         try:
             self.show_download_section('modpack')
@@ -1292,10 +1469,18 @@ class MainWindow(QMainWindow):
             if self._is_sidebar_widget(obj):
                 self._sidebar_collapse_timer.start()
         elif event_type in (QEvent.DragEnter, QEvent.DragMove):
-            if self._modpack_paths_from_mime(event.mimeData()):
+            if (
+                self._modpack_paths_from_mime(event.mimeData())
+                or self._xaml_paths_from_mime(event.mimeData())
+            ):
                 event.acceptProposedAction()
                 return True
         elif event_type == QEvent.Drop:
+            xaml_paths = self._xaml_paths_from_mime(event.mimeData())
+            if xaml_paths:
+                event.acceptProposedAction()
+                self._import_dropped_homepage(xaml_paths[0])
+                return True
             paths = self._modpack_paths_from_mime(event.mimeData())
             if paths:
                 event.acceptProposedAction()
@@ -1485,11 +1670,10 @@ class MainWindow(QMainWindow):
             page = 'home'
         if page == 'launch':
             self._select_nav(0)
-            self.page_stack.setCurrentIndex(0)
+            self._open_page(0)
         else:
-            self._ensure_page_index(6)
             self._select_nav(6)
-            self.page_stack.setCurrentIndex(6)
+            self._open_page(6)
 
     def _on_homepage_mode_changed(self, mode):
         try:
@@ -1497,9 +1681,26 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
 
+    def _on_homepage_changed(self, settings):
+        try:
+            self.news_page.apply_homepage_settings(settings)
+        except Exception:
+            pass
+
+    def _on_homepage_refresh_requested(self):
+        try:
+            self.news_page.refresh_current()
+        except Exception:
+            pass
+
     def _on_settings_changed(self):
         '''全局设置里切换了游戏目录等：同步首页与版本页的版本列表。'''
 
+        page = self.__dict__.get('settings_page')
+        if page is not None and getattr(page, '_initializing', False):
+            # 首次打开设置时正在回填控件；此时同步会顺手创建版本页，
+            # 造成明显的首次打开卡顿。
+            return
         try:
             mc_dir = self.settings_page.config.get_mc_dir()
         except Exception:
@@ -1607,17 +1808,7 @@ class MainWindow(QMainWindow):
         ):
             # 重复点击/重复选中同一导航项：不重建页面，也不触发版本扫描。
             return
-        self._ensure_page_index(page_index)
-        self._last_page_data = data
-        self.page_stack.setCurrentIndex(page_index)
-        if page_index == 6:
-            self.news_page.show_news_home()
-            return
-        if page_index == 0:
-            self.home_page.refresh_versions()
-            return
-        if page_index == 1 and section:
-            self.version_page.show_section(section)
+        self._open_page(page_index, section)
 
     def _style_current_page(self, _index=None):
         manager = getattr(self, 'theme_manager', None)
@@ -1677,25 +1868,41 @@ class MainWindow(QMainWindow):
         anim.start()
 
     def _switch_page(self, index):
-        self._ensure_page_index(index)
         if index == 1:
             self.show_download_section('available')
             return
         self._select_nav(index)
-        self.page_stack.setCurrentIndex(index)
-        if index == 2:
-            try:
-                login_type = self.account_page.config.get('login_type', 'offline')
-                if login_type == 'offline':
-                    self.account_page.focus_offline_name()
-                return
-            except Exception:
-                pass
+        self._open_page(index, focus_account=(index == 2))
 
     def _schedule_startup_tasks(self):
         # 启动不做整窗透明渐显，避免透出其他应用并减少 DWM 合成卡顿。
         QTimer.singleShot(1500, self._on_startup_update_notice)
         QTimer.singleShot(1200, self._enable_page_fade)
+        # 设置页首次打开会导入 requests/version_meta 等模块；在后台预热，
+        # 避免用户第一次点设置时同步加载造成卡顿。
+        QTimer.singleShot(500, self._prewarm_settings_modules)
+
+    def _prewarm_settings_modules(self):
+        if getattr(self, '_closing', False):
+            return
+        import threading
+
+        def warm():
+            import importlib
+            for name in (
+                'core.net',
+                'core.skin',
+                'ui.version_meta',
+                'ui.pages.settings_page',
+            ):
+                try:
+                    importlib.import_module(name)
+                except Exception:
+                    pass
+
+        threading.Thread(
+            target=warm, name='SettingsPrewarm', daemon=True
+        ).start()
 
     def _enable_page_fade(self):
         self._page_fade_ready = True
@@ -1763,7 +1970,11 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        if not getattr(self, '_aspect_guard', False):
+        if (
+            not getattr(self, '_aspect_guard', False)
+            and not self.isMaximized()
+            and not self.isFullScreen()
+        ):
             width = self.width()
             height = self.height()
             if width > 0 and height > 0:
@@ -2124,6 +2335,12 @@ class MainWindow(QMainWindow):
         if player is not None:
             try:
                 player.shutdown()
+            except Exception:
+                pass
+        home = self.__dict__.get('news_page')
+        if home is not None:
+            try:
+                home.shutdown()
             except Exception:
                 pass
 

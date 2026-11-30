@@ -7,16 +7,19 @@ import os
 import subprocess
 import re
 import sys
+import threading
+import time
 from pathlib import Path
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox, QFileDialog, QScrollArea, QListWidget, QListWidgetItem, QMessageBox, QApplication, QRadioButton, QButtonGroup, QSlider, QCheckBox, QLineEdit, QSpinBox, QTabWidget, QGraphicsOpacityEffect, QProgressBar)
 from ui.widgets.themed_checkbox import ThemedCheckBox
 from ui.widgets.persistent_combo import PersistentComboBox
-from PySide6.QtCore import (Qt, Signal, QUrl, QTimer, QEasingCurve, QPropertyAnimation)
+from PySide6.QtCore import (Qt, Signal, QUrl, QTimer, QEasingCurve, QPropertyAnimation, QEventLoop)
 from PySide6.QtGui import (QFont, QDesktopServices, QColor, QPainter, QPalette, QPainterPath, QPixmap)
 from PySide6.QtCore import QRectF
 from ui.widgets.rounded_combo import RoundedComboBox
 from core.app_font import ui_font
 from core.config import ConfigManager
+from core.paths import launcher_base_dir
 from core.memory import safe_memory_limit_mb
 from core.launch import (
     LaunchManager, format_java_label, normalize_java_executable,
@@ -36,6 +39,8 @@ from ui.widgets.collapsible_section import CollapsibleSection
 from ui.widgets.rounded_surface import RoundedGroupBox
 from ui.widgets.offline_skin_settings import OfflineSkinSettings
 from ui.widgets.settings_widgets import MemoryUsageBar
+from ui.widgets.loading_overlay import LoadingOverlay
+from ui.pcl_home.settings_widget import HomeSettingsWidget
 
 class SettingsPage(QWidget):
     settings_changed = Signal()
@@ -44,8 +49,12 @@ class SettingsPage(QWidget):
     title_changed = Signal(str)
     theme_changed = Signal(str)
     homepage_mode_changed = Signal(str)
+    homepage_changed = Signal(object)
+    homepage_refresh_requested = Signal()
     video_music_changed = Signal(bool)
     video_volume_changed = Signal(int)
+    memory_calculated = Signal(int, int, int)  # token, 建议内存 MB, Mod 数
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName('SettingsPage')
@@ -55,7 +64,15 @@ class SettingsPage(QWidget):
         self._settings_tab_animation = None
         self._settings_tab_effect = None
         self._settings_tab_effect_widget = None
-        self._init_ui()
+        self._suppress_settings_emit = True
+        self._initializing = True
+        self._build_started = False
+        self._loading_overlay = LoadingOverlay(self)
+        self._loading_overlay.attach_to(self)
+        self._loading_overlay.start_auto('正在加载设置')
+        # 先把设置页本身（含加载卡片）挂到页面栈，等页面切换/侧栏动画
+        # 走完再构建分组；不能用上一页做背景，否则看起来像启动器卡住。
+        QTimer.singleShot(220, self._build_ui_deferred)
         self._bg_timer = QTimer(self)
         self._bg_timer.setSingleShot(True)
         self._bg_timer.setInterval(140)
@@ -77,9 +94,34 @@ class SettingsPage(QWidget):
         self._mem_live_timer.timeout.connect(self._update_live_memory)
         self._manual_java_detect = False
         self._last_iso_value = 'off'
+        self._mem_calc_token = 0
+        self._mem_calc_running = False
+        self._mem_calc_last_request = 0.0
+        self._mem_calc_value = None
+        self._personal_tab_loaded = False
+        self.memory_calculated.connect(self._on_memory_calculated)
         self.java_scan = JavaScanService.instance()
         self.java_scan.finished.connect(self._on_java_scan_finished)
-        self._load_settings()
+
+    def _build_ui_deferred(self):
+        if self._build_started:
+            return
+        self._build_started = True
+        try:
+            self._init_ui()
+            self._load_settings()
+        except Exception:
+            self._initializing = False
+            self._suppress_settings_emit = False
+            try:
+                self._loading_overlay.stop()
+            except RuntimeError:
+                pass
+            raise
+        try:
+            self._loading_overlay.finish()
+        except RuntimeError:
+            pass
 
     def _refresh_settings_tab_icons(self, *_args):
         names = getattr(self, '_settings_tab_icon_names', None)
@@ -97,6 +139,16 @@ class SettingsPage(QWidget):
     def set_light(self, light):
         self._refresh_settings_tab_icons()
 
+    def _yield_ui(self):
+        """构建设置分组时让加载遮罩继续动画，避免整页假死。"""
+
+        app = QApplication.instance()
+        if app is not None:
+            try:
+                app.processEvents(QEventLoop.ExcludeUserInputEvents)
+            except Exception:
+                pass
+
     def _init_ui(self):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
@@ -113,6 +165,7 @@ class SettingsPage(QWidget):
         title.setFont(ui_font(24, QFont.DemiBold))
         title.setStyleSheet('color: palette(text);')
         layout.addWidget(title)
+        self._yield_ui()
         theme_group = self._create_group('主题')
         theme_layout = theme_group.layout()
         theme_row = QHBoxLayout()
@@ -149,6 +202,7 @@ class SettingsPage(QWidget):
         theme_row.addStretch(1)
         theme_layout.addLayout(theme_row)
         layout.addWidget(theme_group)
+        self._yield_ui()
 
         nav_group = self._create_group('默认导航页')
         nav_layout = nav_group.layout()
@@ -169,29 +223,22 @@ class SettingsPage(QWidget):
         nav_row.addStretch(1)
         nav_layout.addLayout(nav_row)
         layout.addWidget(nav_group)
+        self._yield_ui()
 
         home_group = self._create_group('主页')
         home_layout = home_group.layout()
-        home_row = QHBoxLayout()
-        home_row.setSpacing(20)
-        self.home_mode_group = QButtonGroup(self)
-        self.home_mode_group.setExclusive(True)
-        self.home_mode_buttons = {}
-        for value, label in (('blank', '空白'), ('preset', '预设')):
-            radio = QRadioButton(label)
-            radio.setStyleSheet(RADIO_BUTTON_STYLE)
-            radio.setToolTip(
-                '不显示标题和内容，仅欣赏背景' if value == 'blank' else '显示 Minecraft 新闻主页'
-            )
-            radio.toggled.connect(
-                lambda checked, key=value: self._on_homepage_mode_changed(key, checked)
-            )
-            self.home_mode_group.addButton(radio)
-            self.home_mode_buttons[value] = radio
-            home_row.addWidget(radio)
-        home_row.addStretch(1)
-        home_layout.addLayout(home_row)
+        self.home_settings_widget = HomeSettingsWidget(
+            launcher_base_dir(), self.config
+        )
+        self.home_settings_widget.changed.connect(
+            self._on_homepage_settings_changed
+        )
+        self.home_settings_widget.refresh_requested.connect(
+            self.homepage_refresh_requested.emit
+        )
+        home_layout.addWidget(self.home_settings_widget)
         layout.addWidget(home_group)
+        self._yield_ui()
 
         java_group = self._create_group('Java 列表')
         java_group_layout = java_group.layout()
@@ -216,6 +263,7 @@ class SettingsPage(QWidget):
         self.java_status.setWordWrap(True)
         java_group_layout.addWidget(self.java_status)
         layout.addWidget(java_group)
+        self._yield_ui()
         mem_group = self._create_group('内存分配')
         mem_group_layout = mem_group.layout()
         self.mem_mode_group = QButtonGroup()
@@ -263,6 +311,7 @@ class SettingsPage(QWidget):
         self.memory_usage_bar = MemoryUsageBar()
         mem_group_layout.addWidget(self.memory_usage_bar)
         layout.addWidget(mem_group)
+        self._yield_ui()
         thread_group = self._create_group('最大线程数')
         thread_layout = thread_group.layout()
         thread_tip = QLabel('最大线程数：默认 64，和 PCL 一致。这是并发上限，不是固定开启 64 个线程；实际并发会按任务数量自动调整。')
@@ -308,6 +357,7 @@ class SettingsPage(QWidget):
         thread_layout.addWidget(speed_tip)
         self._threads_warned = False
         layout.addWidget(thread_group)
+        self._yield_ui()
         launch_group = self._create_group('启动选项')
         launch_layout = launch_group.layout()
         def add_launch_row(label, widget):
@@ -374,6 +424,7 @@ class SettingsPage(QWidget):
         self.custom_size_widget.hide()
         launch_layout.addWidget(self.custom_size_widget)
         layout.addWidget(launch_group)
+        self._yield_ui()
         advanced_group = CollapsibleSection('高级选项', expanded=False)
         self.advanced_panel = AdvancedOptionsPanel(self._get_advanced_value, self._set_advanced_value, show_java=True)
         advanced_group.content_layout.addWidget(self.advanced_panel)
@@ -382,6 +433,7 @@ class SettingsPage(QWidget):
         adv_note.setStyleSheet('QLabel { background: rgba(136,221,221,0.18); color: #A8E6E6; padding: 7px 10px; border-radius: 4px; font-size: 12px; }')
         advanced_group.content_layout.addWidget(adv_note)
         layout.addWidget(advanced_group)
+        self._yield_ui()
         title_group = self._create_group('标题栏')
         title_layout = title_group.layout()
         self.title_mode_group = QButtonGroup(self)
@@ -460,6 +512,7 @@ class SettingsPage(QWidget):
         image_row.addWidget(choose_title_image_btn)
         title_layout.addWidget(self.title_image_widget)
         layout.addWidget(title_group)
+        self._yield_ui()
         bg_group = self._create_group('背景图片')
         bg_layout = bg_group.layout()
         self.bg_count_label = QLabel('背景图片/视频（0 个）')
@@ -561,6 +614,7 @@ class SettingsPage(QWidget):
         bg_btn_row.addStretch(1)
         bg_layout.addLayout(bg_btn_row)
         layout.addWidget(bg_group)
+        self._yield_ui()
         music_group = self._create_group('背景音乐')
         music_layout = music_group.layout()
         self.music_count_label = QLabel('音乐文件（0 首）')
@@ -606,6 +660,7 @@ class SettingsPage(QWidget):
         self.music_pause_check.toggled.connect(self._on_music_pause_toggled)
         music_layout.addWidget(self.music_pause_check)
         layout.addWidget(music_group)
+        self._yield_ui()
         community_group = self._create_group('社区资源')
         community_layout = community_group.layout()
         source_row = QHBoxLayout()
@@ -641,6 +696,7 @@ class SettingsPage(QWidget):
         manage_row.addWidget(self.mod_manage_combo, 1)
         community_layout.addLayout(manage_row)
         layout.addWidget(community_group)
+        self._yield_ui()
         mirror_group = self._create_group('下载镜像')
         mirror_layout = mirror_group.layout()
         source_options = [('优先使用官方源，在加载缓慢时换用镜像源', 'auto'), ('优先使用 BMCLAPI 镜像源', 'bmclapi'), ('仅使用官方源', 'official')]
@@ -671,6 +727,7 @@ class SettingsPage(QWidget):
         version_row.addWidget(self.version_source_combo, 1)
         mirror_layout.addLayout(version_row)
         layout.addWidget(mirror_group)
+        self._yield_ui()
         lang_group = self._create_group('语言设置')
         lang_layout = QHBoxLayout()
         self.chinese_checkbox = ThemedCheckBox('启动时自动设置游戏语言为简体中文')
@@ -679,6 +736,7 @@ class SettingsPage(QWidget):
         lang_layout.addStretch(1)
         lang_group.layout().addLayout(lang_layout)
         layout.addWidget(lang_group)
+        self._yield_ui()
         log_group = self._create_group('日志')
         log_layout = QVBoxLayout()
         log_desc = QLabel(f'所有启动器、安装器和游戏输出日志统一保存在：\n{LOG_DIR}')
@@ -699,6 +757,7 @@ class SettingsPage(QWidget):
         log_layout.addLayout(log_btn_row)
         log_group.layout().addLayout(log_layout)
         layout.addWidget(log_group)
+        self._yield_ui()
         reset_group = self._create_group('恢复默认设置')
         reset_layout = QVBoxLayout()
         reset_hint = QLabel('将启动器设置恢复为默认值；账号、登录凭据、游戏目录和本地背景文件会保留。')
@@ -714,6 +773,7 @@ class SettingsPage(QWidget):
         reset_layout.addLayout(reset_row)
         reset_group.layout().addLayout(reset_layout)
         layout.addWidget(reset_group)
+        self._yield_ui()
 
         self.offline_skin = OfflineSkinSettings(self)
         self.offline_skin_section = CollapsibleSection('离线皮肤', expanded=False)
@@ -768,6 +828,7 @@ class SettingsPage(QWidget):
         self._settings_tab_icon_names = ['play', 'shirt', 'grid']
         self.settings_tabs.currentChanged.connect(self._refresh_settings_tab_icons)
         self._refresh_settings_tab_icons()
+        self._yield_ui()
 
         while layout.count():
             item = layout.takeAt(0)
@@ -856,6 +917,9 @@ class SettingsPage(QWidget):
             return
         self._stop_settings_tab_animation()
         QTimer.singleShot(0, lambda w=widget: self._fade_settings_tab(w))
+        if index == 1:
+            # 等切换淡入动画开始后再加载背景/音乐数据，避免首帧掉帧。
+            QTimer.singleShot(120, self._load_personal_tab_data)
 
     def _stop_settings_tab_animation(self):
         animation = self._settings_tab_animation
@@ -912,16 +976,23 @@ class SettingsPage(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         self._update_version_settings_button()
-        # Java 扫描会遍历安装目录并运行 java -version，不在启动阶段执行；
-        # 首次打开设置页时再后台检测。
+        # Java 扫描会遍历安装目录并运行 java -version。等设置页切换
+        # 动画和首帧稳定后再在后台检测，避免和侧栏/视频抢资源。
+        QTimer.singleShot(1200, self._start_java_scan_if_needed)
+        self._mem_live_timer.start()
+        # 首次内存建议放到后台计算，且等页面切换动画稳定后再启动，
+        # 避免 Mod 扫描和侧栏/背景视频抢主线程。
+        QTimer.singleShot(900, self._update_live_memory)
+
+    def _start_java_scan_if_needed(self):
+        if not self.isVisible():
+            return
         try:
             if (self.launch_mgr.peek_cached_java_list() is None
                     and not self.java_scan.is_running()):
                 self.java_scan.start()
         except Exception:
             pass
-        self._mem_live_timer.start()
-        self._update_live_memory()
 
     def hideEvent(self, event):
         self._mem_live_timer.stop()
@@ -1014,24 +1085,111 @@ class SettingsPage(QWidget):
             f'游戏分配 {self._format_mem(alloc_mb)}'
         )
 
-    def _auto_calculate_mem(self):
-        """按 PCL 的动态内存算法计算：可用内存 + 版本 Mod 数量分阶段分配。"""
+    @staticmethod
+    def _calculate_memory(mc_dir, version_id):
+        """按 PCL 的动态内存算法计算；纯数据计算，可安全放到后台线程。"""
 
         try:
             from core.memory import count_mods, recommended_ram_mb
-            mc_dir = self.config.get_mc_dir()
-            version_id = str(self.config.get('selected_version') or '')
-            loader = ''
-            try:
-                from ui.version_meta import detect_installed_loader
-                loader = detect_installed_loader(mc_dir, version_id) if version_id else ''
-            except Exception:
-                loader = ''
+            version_id = str(version_id or '')
+            # 只从版本名做轻量判断；不要在这里导入 version_meta/core.version，
+            # 那会连带加载 requests。
+            lowered = version_id.lower()
+            loader = next(
+                (
+                    name for name in (
+                        'neoforge', 'forge', 'fabric', 'quilt',
+                        'optifine', 'liteloader',
+                    )
+                    if name in lowered
+                ),
+                '',
+            )
             mod_count = count_mods(mc_dir, version_id)
-            recommended = recommended_ram_mb(mc_dir, version_id, loader, mod_count)
-            return int(recommended), mod_count
+            recommended = recommended_ram_mb(
+                mc_dir, version_id, loader, mod_count
+            )
+            return int(recommended), int(mod_count)
         except Exception:
             return 2048, 0
+
+    def _auto_calculate_mem(self):
+        return self._calculate_memory(
+            self.config.get_mc_dir(),
+            str(self.config.get('selected_version') or ''),
+        )
+
+    def _request_memory_calculation(self, force=False):
+        """在后台计算自动内存，避免扫描 Mod 时卡住侧栏/背景视频动画。"""
+
+        if not hasattr(self, 'mem_slider'):
+            return
+        now = time.monotonic()
+        if self._mem_calc_running and not force:
+            return
+        if (
+            not force
+            and self._mem_calc_value is not None
+            and now - self._mem_calc_last_request < 60.0
+        ):
+            return
+        self._mem_calc_running = True
+        self._mem_calc_last_request = now
+        self._mem_calc_token += 1
+        token = self._mem_calc_token
+        if self._mem_calc_value is None:
+            try:
+                self.auto_info_label.setText(
+                    'PCL 动态分配：正在计算建议内存…'
+                )
+            except RuntimeError:
+                return
+        mc_dir = self.config.get_mc_dir()
+        version_id = str(self.config.get('selected_version') or '')
+
+        def work():
+            recommended, mod_count = self._calculate_memory(mc_dir, version_id)
+            try:
+                self.memory_calculated.emit(token, recommended, mod_count)
+            except RuntimeError:
+                pass
+
+        threading.Thread(
+            target=work, name='SettingsMemoryCalc', daemon=True
+        ).start()
+
+    def _on_memory_calculated(self, token, recommended, mod_count):
+        if token != self._mem_calc_token:
+            return
+        self._mem_calc_running = False
+        self._mem_calc_value = (recommended, mod_count)
+        if not hasattr(self, 'mem_slider'):
+            return
+        try:
+            if not self.auto_radio.isChecked():
+                return
+            changed = abs(recommended - self.mem_slider.value()) >= 256
+            if changed:
+                self.mem_slider.blockSignals(True)
+                self.mem_slider.setValue(recommended)
+                self.mem_slider.blockSignals(False)
+                self._update_mem_label()
+                self.config.set(
+                    'memory_max', self._format_mem(recommended),
+                    auto_save=False,
+                )
+            self.auto_info_label.setText(
+                f'PCL 动态分配：检测到 {mod_count} 个 Mod，'
+                f'建议 {self._format_mem(recommended)}'
+            )
+            if (
+                changed
+                and not getattr(self, '_suppress_settings_emit', False)
+            ):
+                self.config.save()
+                self.settings_changed.emit()
+        except RuntimeError:
+            pass
 
     def _update_live_memory(self):
         if not self.isVisible():
@@ -1041,16 +1199,10 @@ class SettingsPage(QWidget):
         try:
             if not self.auto_radio.isChecked():
                 return
-            recommended, mod_count = self._auto_calculate_mem()
-            current = self.mem_slider.value()
-            if abs(recommended - current) >= 256:
-                self.mem_slider.setValue(recommended)
-                self.config.set('memory_max', self._format_mem(recommended), auto_save=False)
-                self.config.save()
-                self.settings_changed.emit()
-            self.auto_info_label.setText(
-                f'PCL 动态分配：检测到 {mod_count} 个 Mod，按当前可用内存建议 {self._format_mem(recommended)}'
-            )
+            if self._mem_calc_value is None:
+                self._request_memory_calculation()
+            elif not self._mem_calc_running:
+                self._request_memory_calculation()
         except RuntimeError:
             pass
         except Exception:
@@ -1064,12 +1216,12 @@ class SettingsPage(QWidget):
             self.config.set('memory_max', self._format_mem(self.mem_slider.value()), auto_save=False)
         else:
             self.mem_slider.setEnabled(False)
-            recommended, mod_count = self._auto_calculate_mem()
-            self.mem_slider.setValue(recommended)
             self._update_mem_label()
-            self.auto_info_label.setText(f'PCL 动态分配：检测到 {mod_count} 个 Mod，建议 {self._format_mem(recommended)}')
             self.config.set('mem_mode', 'auto', auto_save=False)
-            self.config.set('memory_max', self._format_mem(recommended), auto_save=False)
+            if not getattr(self, '_suppress_settings_emit', False):
+                self._request_memory_calculation(force=True)
+        if getattr(self, '_suppress_settings_emit', False):
+            return
         self.config.save()
         self.settings_changed.emit()
 
@@ -1084,8 +1236,9 @@ class SettingsPage(QWidget):
         self.thread_value_label.setText(str(value))
         self.config.set('download_threads', value, auto_save=False)
         self._download_save_timer.start()
-        from core.net import DownloadGate
-        DownloadGate.configure(value)
+        net = sys.modules.get('core.net')
+        if net is not None:
+            net.DownloadGate.configure(value)
         if value > 64:
             if not getattr(self, '_threads_warned', False):
                 self._threads_warned = True
@@ -1394,8 +1547,22 @@ class SettingsPage(QWidget):
         self._sync_advanced_java()
         self.settings_changed.emit()
 
+    def _apply_network_limits(self, threads, speed):
+        # core.net 首次导入会连带加载 requests/urllib3（约 0.3–0.4 秒）。
+        # 设置页只需要把值写进配置；等真正开始下载、core.net 被导入时，
+        # HttpClient 会按最新配置初始化下载闸门和限速器。
+        net = sys.modules.get('core.net')
+        if net is None:
+            return
+        try:
+            net.DownloadGate.configure(int(threads))
+            net.DownloadSpeedLimiter.configure(float(speed))
+        except Exception:
+            pass
+
     def _load_settings(self):
         self._refresh_dir_list()
+        self._yield_ui()
         theme = str(self.config.get('theme', 'dark') or 'dark')
         if theme not in self.theme_buttons:
             theme = 'system'
@@ -1410,13 +1577,8 @@ class SettingsPage(QWidget):
             button.blockSignals(True)
             button.setChecked(key == default_nav)
             button.blockSignals(False)
-        homepage_mode = str(self.config.get('homepage_mode', 'preset') or 'preset')
-        if homepage_mode not in self.home_mode_buttons:
-            homepage_mode = 'preset'
-        for key, button in self.home_mode_buttons.items():
-            button.blockSignals(True)
-            button.setChecked(key == homepage_mode)
-            button.blockSignals(False)
+        self.home_settings_widget.reload_from_config()
+        self._yield_ui()
         java_list = self.launch_mgr.peek_cached_java_list()
         if java_list is None:
             self.java_combo.blockSignals(True)
@@ -1442,6 +1604,7 @@ class SettingsPage(QWidget):
         self.memory_optimize_check.setChecked(optimize)
         self.memory_optimize_check.blockSignals(False)
         self._update_mem_label()
+        self._yield_ui()
         threads = int(self.config.get('download_threads', 64) or 64)
         threads = max(1, min(256, threads))
         self.thread_slider.blockSignals(True)
@@ -1454,12 +1617,12 @@ class SettingsPage(QWidget):
         self.speed_limit_slider.setValue(1000 if speed <= 0 else min(999, int(round(speed * 10))))
         self.speed_limit_slider.blockSignals(False)
         self.speed_limit_label.setText('无限制' if speed <= 0 else f'{speed:.1f} MB/s')
-        try:
-            from core.net import DownloadGate, DownloadSpeedLimiter
-            DownloadGate.configure(threads)
-            DownloadSpeedLimiter.configure(speed)
-        except Exception:
-            pass
+        # core.net 会连带导入 requests/urllib3；首次打开设置时推迟到页面
+        # 完成首帧后再配置，避免 0.3–0.5 秒的同步卡顿。
+        QTimer.singleShot(
+            120,
+            lambda t=threads, s=speed: self._apply_network_limits(t, s),
+        )
         for combo, key in (self.file_source_combo, 'file_download_source'), (self.version_source_combo, 'version_list_source'):
             combo.blockSignals(True)
             idx = combo.findData(self.config.get(key, 'auto') or 'auto')
@@ -1484,15 +1647,43 @@ class SettingsPage(QWidget):
         self.game_height_spin.setValue(int(self.config.get('game_window_height', 480) or 480))
         self.game_height_spin.blockSignals(False)
         self.custom_size_widget.setVisible(self.game_window_size_combo.currentData() == 'custom')
+        self._yield_ui()
         self.chinese_checkbox.blockSignals(True)
         auto_chinese = self.config.get('auto_set_chinese', True)
         self.chinese_checkbox.setChecked(auto_chinese)
         self.chinese_checkbox.blockSignals(False)
-        self._on_mem_mode_toggled()
-        self._load_background_ui()
-        self._load_music_ui()
+        # 自动内存建议会读取版本 JSON 并导入 version_meta（连带 requests）。
+        # 延后到设置页首帧之后再计算，避免第一次打开设置时同步卡顿。
+        self._suppress_settings_emit = True
+
+        def finish_memory_load():
+            try:
+                self._on_mem_mode_toggled()
+            finally:
+                self._suppress_settings_emit = False
+                self._initializing = False
+            # Mod 扫描放在首帧和侧栏动画都结束之后，避免后台 Python
+            # 线程抢 GIL 导致加载遮罩/视频背景掉帧。
+            QTimer.singleShot(650, self._update_live_memory)
+
+        QTimer.singleShot(150, finish_memory_load)
+        # 「个性化」页的背景/音乐控件首次显示时再绑定，避免创建
+        # QMediaPlayer/扫描背景目录拖慢设置页首帧和背景视频。
+        self._personal_tab_loaded = False
+        if getattr(self, 'settings_tabs', None) is not None and (
+            self.settings_tabs.currentIndex() == 1
+        ):
+            self._load_personal_tab_data()
+        self._yield_ui()
         self._load_community_ui()
         self._update_version_settings_button()
+
+    def _load_personal_tab_data(self):
+        if getattr(self, '_personal_tab_loaded', False):
+            return
+        self._personal_tab_loaded = True
+        self._load_background_ui()
+        self._load_music_ui()
 
     def _save_chinese_opt(self):
         val = self.chinese_checkbox.isChecked()
@@ -1704,12 +1895,12 @@ class SettingsPage(QWidget):
             return
         self.config.set('default_nav_page', str(value or 'home'))
 
-    def _on_homepage_mode_changed(self, value, checked):
-        if not checked:
-            return
-        mode = 'blank' if str(value) == 'blank' else 'preset'
-        self.config.set('homepage_mode', mode)
-        self.homepage_mode_changed.emit(mode)
+    def _on_homepage_settings_changed(self, settings):
+        self.homepage_changed.emit(settings)
+        try:
+            self.homepage_mode_changed.emit(settings.mode.value)
+        except Exception:
+            pass
 
     def _on_theme_selected(self, theme):
         theme = str(theme or 'system')

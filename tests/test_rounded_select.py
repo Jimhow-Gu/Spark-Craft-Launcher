@@ -21,6 +21,10 @@ class RoundedSelectTests(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def setUp(self):
+        # 前面的页面测试可能留下大量 deleteLater 控件；在创建弹出层前
+        # 先清掉，避免 offscreen 平台在弹层关闭时析构这些控件而崩溃。
+        self.app.sendPostedEvents(None, QEvent.DeferredDelete)
+        self.app.processEvents()
         self._widgets = []
 
     def tearDown(self):

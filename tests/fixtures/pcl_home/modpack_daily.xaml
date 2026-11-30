@@ -1,0 +1,345 @@
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false">
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,-175,0,0" Panel.ZIndex="2">
+        <Image Height="10" HorizontalAlignment="Left" Margin="0,85,0,0" Source="https://i.sodamc.com/test/info.png" />
+        <Image Height="10" HorizontalAlignment="Left" Margin="-10,85,0,0" Source="https://i.sodamc.com/test/info.png" />
+        <Image Height="10" HorizontalAlignment="Left" Margin="-10,85,0,0" Source="https://i.sodamc.com/test/info.png" />
+    </StackPanel>
+    <Rectangle Width="2000" Height="100" Panel.ZIndex="1">
+        <Rectangle.Fill>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#13A9FF" Offset="0.0" />
+                <GradientStop Color="#95FF94" Offset="0.5" />
+            </LinearGradientBrush>
+        </Rectangle.Fill>
+    </Rectangle>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Panel.ZIndex="2">
+        <Image Height="10" HorizontalAlignment="Left" Margin="0,90,0,0" Source="https://i.sodamc.com/test/info.png" />
+        <Image Height="10" HorizontalAlignment="Left" Margin="-10,90,0,0" Source="https://i.sodamc.com/test/info.png" />
+        <Image Height="10" HorizontalAlignment="Left" Margin="-10,90,0,0" Source="https://i.sodamc.com/test/info.png" />
+    </StackPanel>
+    <TextBlock Margin="50,20,0,15" Panel.ZIndex="2" Text="每日整合包推荐 " Foreground="#fff" FontSize="24">
+        <TextBlock.Effect>
+            <DropShadowEffect Color="#fff" Direction="320" ShadowDepth="0" BlurRadius="30" Opacity="1" />
+        </TextBlock.Effect>
+    </TextBlock>
+    <TextBlock Margin="50,50,0,15" FontFamily="Ink Free" Panel.ZIndex="2" Text="Thank you for subscribing to this page！！" Foreground="#fff" FontSize="13">
+        <TextBlock.Effect>
+            <DropShadowEffect Color="#fff" Direction="320" ShadowDepth="0" BlurRadius="30" Opacity="1" />
+        </TextBlock.Effect>
+    </TextBlock>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="right" Margin="86,66,0,0" Panel.ZIndex="3">
+        <local:MyTextButton HorizontalAlignment="right" Text="[反馈贴]   " Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/31402-29042412.html" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=7923">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/409/584/256/256/637624912631865788.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="Trinket&apos;s Hardcore Revival" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="“Hardcore Revival”是我对传统硬核高奇幻冒险模组包的打造。它旨在为普通模组包玩家提供更多魅力，并保持挑战性。这款模组包从零开始构建，添加了全新且…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=7923" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=20635">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/842/252/256/256/638237491274870572.jpeg" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="AVD Forge Modpack (AVD锻造模组包)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="该模组包为玩家带来了一种类似基岩版的游戏体验，允许玩家进行一些使游戏体验更加丰富的活动。玩家可以通过添加机械设备、建筑、装饰以及电力系统等元素，提升游戏体验。 …" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=20635" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=7475">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/377/230/256/256/637554917292448846.jpeg" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="僵尸末日 (Zombie Apocalypse)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="这是一个惊险的生存模组包，包含超过50个独特有趣的模组！在这里你将面对单个僵尸、成群的僵尸，甚至有机会在血月时遭遇数百只僵尸的围攻。你需要用手持武器或者制作霰弹…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=7475" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=22267">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/1108/113/256/256/638658285456418648_animated.gif" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="The CUBE : Technology" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="A Sky是一个1.18.2的模组包，专为那些想尝试多个模组却不希望变得过于复杂（例如魔法、机械）的玩家而制作。当我们决定创建这个模组包时，是为了让原版Mine…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=22267" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=40247">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/813/145/256/256/638187355185707643.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="Thing&apos;s Crafter Pack (物品工匠包)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="物品工匠包是一个集魔法、工艺等多种元素于一体的模组包。除了新增的村庄和宠物外，还包含强力的剑和工具，以及新的生物群系和其他有趣的元素。这个模组包几乎涵盖了你在游…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=40247" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=19381">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/759/360/256/256/638095655624360814.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="Project Terranova: Evolved Edition (项目泰诺瓦: 进化版)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="Project Terranova: Evolved Edition 是一个庞大的模组包，未来我将发布一个体积更小的版本。目前，玩这个模组包的要求是： CPU:…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=19381" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=18237">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/645/581/256/256/638045785714052102.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="魔法新纪元 (Magic New Era)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="魔法新纪元是一款全新的模组包，旨在为玩家带来愉悦的游戏体验。本模组包包含了一款有趣又易于学习的魔法模组以及其他一些精彩的内容。 Ars Nouveau - 提供…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=18237" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=8195">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/385/152/256/256/637572491687143662.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="僵尸末日模组包 (Zombie Apocalypse Modpack)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="这个模组包是针对Minecraft 1.12.2版本的生存模组包，设定在一个被僵尸充斥的末日世界。这些僵尸比普通僵尸更加危险，拥有更高的防御力和增强的能力。然而…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=8195" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=27923">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/564/508/256/256/637920956588208749.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="创世纪 (Genesis)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="这个模组包为《我的世界》带来全新的游戏体验。这是我第一次尝试制作模组包，我认为这是一个很好的开始。 包含了众多受欢迎的模组，主要包括Create、Create …" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=27923" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=39006">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/583/791/256/256/637950988886812062.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="SnoyCraft" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="该模组包旨在提供技术模组以吸引有经验的玩家，同时还包含各种探索模组以吸引没那么有经验的玩家。其中的一个主要目标是尽可能减少模组包的体积，让任何拥有现代电脑的人都…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=39006" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=37794">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/817/562/256/256/638195772780272400.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="染木林 (WyrmWoods)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="染木林是一个关于狩猎怪物、探索世界、寻找地下城堡，并最终成为你的对手所见过的最强大存在的模组包。 你可以与龙和神话生物战斗，收集赋予你各种不同能力的文物和遗物，…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=37794" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=42098">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/860/329/256/256/638266799734205339.jpeg" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="J.C.A.R（创造者中心）" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="这是一个围绕Create mod（创造者模组）的模组包。您可以在这里建造并学习不同类型的机器、搭建自动存储系统，探索世界并与不同类型的怪物战斗。尝试理解各种模组…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=42098" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=32574">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/636/503/256/256/638039137377521759.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="另一个僵尸启示录 (Another Zombie Apocalypse)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="模组包介绍： &quot;另一个僵尸启示录 (Another Zombie Apocalypse)&quot; 是一个充满挑战性的末日模组包，其中包含口渴和辐射等令人挑战的要素。僵…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=32574" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=35039">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/890/407/256/256/638330871488716508.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="TwitterosCraft" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="TwitterosCraft（SupportOSCRAFT）是一个支持社区开发的模组包，它旨在建设、创造和展望未来。 想要加入吗？" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=35039" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=28914">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/895/252/256/256/638339589417194260.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="Minecraft: Evolved (进化版)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="Mod包介绍： Minecraft: Evolved是一个致力于让Minecraft变得更加出色的模组包。该模组包包含了大量精心挑选的mod，旨在提供全新的游戏…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=28914" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=37176">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/456/109/256/256/637725951032008582.jpeg" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="Vexuer&apos;s Destiny (Vexuer的命运)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="这个模组包不需要完成一个模组才能进行另一个模组的进度。模组包分为两个主要方面。这个模组包是为了和朋友一起玩而制作的，并且让多人游戏变得更有趣，但这并不妨碍你一个…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=37176" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=18579">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/515/312/256/256/637837678080310438.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="HeroCraft 社区模组包（Community pack for the Herocraft server）" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="宏模组专为英雄技能而设计，为英雄们提供更加强大的技能的使用与操控。无论是平A还是技能释放，都能带来更为精准的攻击效果。 该模组包含了一个被批准的 PvP 友好迷…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=18579" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=6539">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/809/5/256/256/638179527902190338.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="魔法之旅 (Magic Journey)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="魔法之旅是为提供全新的游戏体验而设计的modpack，结合了数十种神秘模组。在这个游戏中，你可以施放法术、获取强大的武器，与新的boss和生物战斗成为日常。当然…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=6539" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=36396">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/559/470/256/256/637909140831667461.jpeg" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="Sebo Craft (Sebo工艺)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="Sebo Craft是一个集美丽的世界、惊人的地狱、史诗级怪物和强大而有助益的技术于一体的模组包。通过Biomes o&apos; Plenty、Dynamic Surr…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=36396" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=41421">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/640/166/256/256/638041382752526429.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="杀手的无尽 (Killer&apos;s Ad Infinitum)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="探险与科技，一体化模组包 无尽的探险与科技，杀手的无尽是一款绝对不会让你感到无聊的模组包。包含FTB任务，完成各种任务来获得丰厚奖励，无论是与朋友一起还是独自完…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=41421" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=32141">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/848/785/256/256/638249046676478688.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="project-888519" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="Zyncraft 2是第二部旨在还原Twitch流媒体主KardinalZyn的游戏风格的模组包。这个模组包专注于各种各样的生物群系（其中大部分是为Twitch…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=32141" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=37694">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/376/282/256/256/637552430333567620.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="穷人包2 (PauperPack-2)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="穷人包2是为原版体验添加了一些 mod 的模组包，包括 ironchests（铁箱子）、create（创造模组）和 twilight forest（暮色森林）。…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=37694" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=36061">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/838/860/256/256/638231479893325642.png" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="Project Ex-perimental (实验计划)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="Project Ex-perimental是一个基于Project E模组的冒险模组包，故事背景设定在一个世界中，这个世界中的生存非常艰难（普通生物随机变成Bo…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=36061" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False" IsSwaped="false" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=6130">
+    <Border Width="75" Height="75" CornerRadius="6" HorizontalAlignment="Left" Margin="8,8,5,8">
+        <Border.Background>
+            <ImageBrush ImageSource="https://media.forgecdn.net/avatars/thumbnails/506/269/256/256/637824479871095216.jpeg" Stretch="UniformToFill" />
+        </Border.Background>
+    </Border>
+    <TextBlock FontSize="18" FontWeight="Bold" FontFamily="微软雅黑" Margin="89,8,5,4" Text="进击的巨人 \/ 恶魔层级屠戮 (Attack on Titan \/ Demon Tiered Carnage)" />
+    <TextBlock FontSize="11" FontFamily="微软雅黑" Margin="90,13,0,0" TextWrapping="Wrap" Height="36" Text="这个模组包不适合胆小的玩家，一些曾经容易制作的物品现在会变得更加具有挑战性。您将在一个毫无头绪的世界中开始生存。 。 《进击的巨人》的故事发生在一个被三道墙包围…" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="86,66,0,0">
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[点击查看/下载]" Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/pcl_sub_file_v2_go?id=6130" />
+        <local:MyTextButton FontWeight="Bold" HorizontalAlignment="Left" Text="[源帖]" Margin="3,0,0,0" EventType="打开网页" EventData="https://www.curseforge.com/minecraft/search?class=modpacks&amp;page=1&amp;pageSize=20&amp;sortBy=relevancy" />
+    </StackPanel>
+</local:MyCard>

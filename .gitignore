@@ -5,6 +5,7 @@ __pycache__/
 .idea/
 .minecraft/
 SCL/
+PCL/
 build/
 dist/
 _recovery_backup_core/

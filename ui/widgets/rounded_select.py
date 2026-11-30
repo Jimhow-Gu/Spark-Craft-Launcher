@@ -49,8 +49,16 @@ class _SelectItemDelegate(QStyledItemDelegate):
         painter.save()
         painter.setRenderHint(QPainter.Antialiasing, True)
         rect = option.rect.adjusted(3, 2, -3, -2)
-        selected = bool(option.state & QStyle.State_Selected)
         view = option.widget
+        current_row = (
+            view.currentRow()
+            if view is not None and hasattr(view, 'currentRow')
+            else -1
+        )
+        selected = (
+            bool(option.state & QStyle.State_Selected)
+            and index.row() == current_row
+        )
         hovered = index.row() == getattr(view, '_hover_index', -1)
         if selected or hovered:
             painter.setPen(Qt.NoPen)

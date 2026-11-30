@@ -1,0 +1,249 @@
+    <StackPanel Margin="25,0,25,5">
+
+<StackPanel Orientation="Horizontal" Margin="0,2,0,12">
+    <TextBlock Text="Minecraft 模组推荐" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource ColorBrush2}" VerticalAlignment="Center" />
+    <local:MyButton Margin="15,0,0,0" Height="28" Padding="15,0,15,0"
+                    Text="刷新"
+                    EventType="刷新页面"
+                    EventData="-" />
+</StackPanel>
+
+    <Grid>
+        <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="1*" />
+        <ColumnDefinition Width="1*" />
+        </Grid.ColumnDefinitions>
+        <local:MyCard Grid.Row="0" Grid.Column="0" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/create-deep-seas.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Create Deep Seas [BETA]" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 622K · 关注 301 · MC 1.21.1" Text="下载 622K · 关注 301 · MC 1.21.1" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="机制 · 科技 · 世界生成" Text="机制 · 科技 · 世界生成" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="Create Aeronautics 中的潜水艇和船！" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/mva5q4qZ/versions/ZL3n46XL/create_submarine-3.4.8.jar" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/create-deep-seas" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="0" Grid.Column="1" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/cool-rain-reforged.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Cool Rain Reforged" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 370K · 关注 112 · MC 26.1.2" Text="下载 370K · 关注 112 · MC 26.1.2" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="装饰" Text="装饰" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="在下雨时为特定方块创建环境音效。" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/IgftU6Mn/versions/SwSSfJQQ/coolrain-1.21.1-NeoForge-1.0.2.jar" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/cool-rain-reforged" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="1" Grid.Column="0" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/warrior-cats-events.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Warrior Cats Events" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 11K · 关注 75 · MC 1.21.1" Text="下载 11K · 关注 75 · MC 1.21.1" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="冒险 · 装饰 · 装备" Text="冒险 · 装饰 · 装备" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="战争猫事件是一个以战争猫为灵感的模组，添加了不同的草药、方块、实体和功能。将你的原版世界转变为真正的战争猫生存体验！" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/pB9iyPat/versions/wyrSmc5p/warriorcats_events-forge-1.20.1-1.13.0.jar" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/warrior-cats-events" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="1" Grid.Column="1" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/shadow-drop.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Shadow Drop" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 69K · 关注 176 · MC 26.3" Text="下载 69K · 关注 176 · MC 26.3" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="装饰" Text="装饰" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="在 GUI 中为物品添加投影效果。" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/COZRUliI/versions/5GFo0ET6/shadowdrop-3.0.4%2B26.3-neoforge.jar" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/shadow-drop" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="2" Grid.Column="0" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/bbs-fs.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="BBS FS" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 91K · 关注 138 · MC 1.21.11" Text="下载 91K · 关注 138 · MC 1.21.11" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="机制 · 社交" Text="机制 · 社交" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="BBS mod 的忠实继承者（分支）" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/ZeRO0IDA/versions/7AU5TRrl/bbs-fs-2.8-1.12.2-alpha.1.jar" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/bbs-fs" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="2" Grid.Column="1" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/viltrumite.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Viltrumite" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 285K · 关注 218 · MC 1.21.1" Text="下载 285K · 关注 218 · MC 1.21.1" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="冒险 · 机制 · 魔法" Text="冒险 · 机制 · 魔法" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="成为无敌少侠中的全能侠或任何维特鲁姆人，永远不欠气场债。此模组作为我的 YouTube 视频系列（土耳其语）的一部分进行更新，该系列中我将把它变为现实。" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/qEZofcZM/versions/CeE41Tlb/viltrumitecore-1.12.1-neoforge-1.21.1.jar" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/viltrumite" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="3" Grid.Column="0" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/lets-do-lilis-pottery.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="[Let&apos;s Do] Lili&apos;s Pottery" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 148K · 关注 149 · MC 1.21.1" Text="下载 148K · 关注 149 · MC 1.21.1" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="装饰" Text="装饰" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="Lili’s Pottery 为 Minecraft 带来手工陶器，将黏土和釉料转化为精心制作的陶器作品。" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/sHiqiJIU/versions/rVL93Byz/letsdo-lilis_pottery-fabric-1.0.3.jar" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/lets-do-lilis-pottery" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="3" Grid.Column="1" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/sable-create-aeronautics-collision-damage.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Sable: Collision damage  (Create Aeronautics)" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 73K · 关注 114 · MC 1.21.1" Text="下载 73K · 关注 114 · MC 1.21.1" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="恶搞 · 机制 · 交通" Text="恶搞 · 机制 · 交通" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="为物体添加来自 Sable 引擎的伤害" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/Jm4nvDTr/versions/snRIIWNz/sablecollisiondamage-1.0.8.jar" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/sable-create-aeronautics-collision-damage" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="4" Grid.Column="0" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/wavify.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Wavify" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 94K · 关注 296 · MC 26.3" Text="下载 94K · 关注 296 · MC 26.3" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="冒险 · 装饰 · 机制" Text="冒险 · 装饰 · 机制" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="为沙滩、海洋和河流添加环境波浪！" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/yTjEgNSm/versions/HSmR8XbP/wavify-1.5.0-26.3-fab.jar" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/wavify" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="4" Grid.Column="1" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/ly-fishing-expansion.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Fishing Expansion" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 50K · 关注 125 · MC 26.3" Text="下载 50K · 关注 125 · MC 26.3" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="冒险 · 装备 · 机制" Text="冒险 · 装备 · 机制" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="提升钓鱼体验，增加更多掉落物、新附魔、新 Boss、真实怪物钓鱼、特殊鱼类、乌龟护甲等！" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/83SXQBJK/versions/viV7ZxDR/ly-fishing-expansion-1.3.2.jar" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/ly-fishing-expansion" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="5" Grid.Column="0" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/epic-structures-dungeons.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Epic Structures: Dungeons" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 170K · 关注 261 · MC 26.3" Text="下载 170K · 关注 261 · MC 26.3" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="冒险 · 装备 · 生物" Text="冒险 · 装备 · 生物" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="增加各种稀有度和规模的地下迷宫" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/t0YT91nL/versions/VeKiSZzY/Epic%20Dungeons%20v1.2.7%20%2826.3%29.zip" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/epic-structures-dungeons" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="5" Grid.Column="1" Margin="5" UseAnimation="False">
+    <StackPanel Margin="10" VerticalAlignment="Center">
+        <local:MyImage Source="https://g-fish.dpdns.org/download/images/animal-garden-western-gorilla.png" Stretch="Uniform" Height="110" />
+        <StackPanel Margin="0,10,0,0">
+            <TextBlock FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Animal Garden - Western Gorilla" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" TextWrapping="Wrap" ToolTip="下载 96K · 关注 75 · MC 26.3" Text="下载 96K · 关注 75 · MC 26.3" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource ColorBrush4}" TextWrapping="Wrap" ToolTip="生物" Text="生物" />
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource ColorBrush2}" TextWrapping="Wrap" MaxHeight="38" Text="这个模组将西方大猩猩作为生物添加到你的世界中。" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+<local:MyIconTextButton Height="30" Margin="0,0,3,0" Text="下载" EventType="下载文件" EventData="https://cdn.modrinth.com/data/OezYkPKQ/versions/XayFImhn/animalgarden-westerngorilla-1.0.1-fabric-26.3-0.161.0.jar" LogoScale="1" Logo="M19,9h-4V3H9v6H5l7,7L19,9zM5,18v2h14v-2H5z" />
+<local:MyIconTextButton Height="30" Margin="3,0,0,0" Text="查看详情" EventType="打开网页" EventData="https://modrinth.com/mod/animal-garden-western-gorilla" LogoScale="1" Logo="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+</StackPanel>
+        </StackPanel>
+    </StackPanel>
+</local:MyCard>
+
+    </Grid>
+<local:MyCard Margin="5,18,5,5" UseAnimation="False">
+    <Grid Margin="14,10">
+        <TextBlock TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"
+                   FontSize="14" FontWeight="Bold"
+                   Foreground="Black"
+                   Text="作者:llsgllsg · 本主页使用 CC BY-NC-SA 4.0 协议" />
+    </Grid>
+</local:MyCard>
+</StackPanel>

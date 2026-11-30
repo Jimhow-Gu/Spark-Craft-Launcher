@@ -17,6 +17,10 @@ hiddenimports = [
     "core.seasonal",
     "ui.widgets.java_download_dialog",
     "ui.widgets.update_dialog",
+    "ui.pcl_home",
+    "ui.pcl_home.downloads",
+    "ui.pages.pcl_home_host",
+    "defusedxml.ElementTree",
 ]
 hiddenimports += collect_submodules("minecraft_launcher_lib")
 
@@ -56,6 +60,7 @@ a = Analysis(
     binaries=[],
     datas=[
         ("ui/imgs", "ui/imgs"),
+        ("ui/pcl_home/assets", "ui/pcl_home/assets"),
         ("data/fool_versions.json", "data"),
         # 仅打包实际使用的两个字重，且是 GB2312 + 界面文本子集。
         ("font/subset/HarmonyOS_Sans_SC_Black.ttf", "font"),
@@ -95,10 +100,6 @@ _drop_names = {
     "qt6opengl.dll",
     # 触摸屏插件未使用。
     "qtuiotouchplugin.dll",
-    # 改用 Windows Media Foundation，完整移除 Qt 自带的 FFmpeg 栈。
-    "ffmpegmediaplugin.dll",
-    "avcodec-61.dll", "avformat-61.dll", "avutil-59.dll",
-    "swscale-8.dll", "swresample-5.dll",
 }
 
 
@@ -126,12 +127,16 @@ a.datas = [
     and str(entry[0]).replace(chr(92), "/").lower() not in _drop_datas
 ]
 
-# Windows Media Foundation 插件必须保留；FFmpeg 播放器插件已在上面剔除。
-if not any(
-    os.path.basename(str(entry[0])).lower() == "windowsmediaplugin.dll"
+# Win11 使用 Windows Media Foundation；Win10 回退到随包 FFmpeg 解码器。
+# 两个插件都必须保留，启动时再按系统版本选择后端。
+_media_plugins = {
+    os.path.basename(str(entry[0])).lower()
     for entry in a.binaries
-):
+}
+if "windowsmediaplugin.dll" not in _media_plugins:
     raise SystemExit("Windows Media Foundation 多媒体插件未被收集")
+if "ffmpegmediaplugin.dll" not in _media_plugins:
+    raise SystemExit("FFmpeg 多媒体插件未被收集")
 
 # PyInstaller 会在 PySide6/shiboken6 下重复收集同一份 VC 运行时。
 # 同名只保留一份，并统一放到解包根目录，避免 onefile 多解压约 1.2 MB。

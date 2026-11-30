@@ -17,6 +17,10 @@ hiddenimports = [
     "core.seasonal",
     "ui.widgets.java_download_dialog",
     "ui.widgets.update_dialog",
+    "ui.pcl_home",
+    "ui.pcl_home.downloads",
+    "ui.pages.pcl_home_host",
+    "defusedxml.ElementTree",
 ]
 hiddenimports += collect_submodules("minecraft_launcher_lib")
 
@@ -53,6 +57,7 @@ a = Analysis(
     binaries=[],
     datas=[
         ("ui/imgs", "ui/imgs"),
+        ("ui/pcl_home/assets", "ui/pcl_home/assets"),
         ("data/fool_versions.json", "data"),
         # 仅打包实际使用的两个字重，且是 GB2312 + 界面文本子集。
         ("font/subset/HarmonyOS_Sans_SC_Black.ttf", "font"),

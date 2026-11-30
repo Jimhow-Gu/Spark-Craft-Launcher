@@ -1019,6 +1019,7 @@ _CACHE_REFRESH_ITEMS = (
     'mcnews_images',
     'mcnews_details',
     'mcnews_detail_images',
+    'pcl_home',
     'community_translations.json',
     'optifabric',
 )

@@ -1,0 +1,418 @@
+<!--
+    Plain Craft Launcher 2 - Minecraft 芝士站主页 ( Minecraft Knowledge Sharing Site Homepage, MKSS )
+    (C) 2026 awa_Eric233. Under the MIT License.
+-->
+
+
+
+
+
+
+
+
+<StackPanel.Resources>
+    <ResourceDictionary>
+        <Geometry x:Key="LogoGeometry">M956.629333 370.048c-49.408-98.816-148.224-222.293333-255.146666-280.362667a35.584 35.584 0 0 0-34.133334 0L102.997333 395.946667A74.112 74.112 0 0 0 42.666667 468.864v395.221333c0 40.96 33.194667 74.112 74.112 74.112h790.442666c40.96 0 74.112-33.194667 74.112-74.112v-395.221333a307.285333 307.285333 0 0 0-24.704-98.816z m-271.701333-205.013333a435.754667 435.754667 0 0 1 193.152 229.717333H260.522667l424.405333-229.717333z m123.477333 303.786666a91.392 91.392 0 0 1-98.773333 98.858667c-61.269333 0-123.52-37.546667-123.52-98.816h222.293333z m98.816 395.264H116.778667v-391.253333l7.68-3.968H512c0 101.973333 95.36 172.885333 197.632 172.885333 148.181333 0 172.885333-172.885333 172.885333-172.885333 8.234667-0.512 16.469333-0.512 24.746667 0v395.221333z M339.072 542.976a123.52 123.52 0 1 0 0 247.04 123.52 123.52 0 0 0 0-247.04z m0 172.885333a49.408 49.408 0 1 1 0-98.816 49.408 49.408 0 0 1 0 98.816zM623.146667 295.936a37.034667 37.034667 0 1 0 74.112 0 37.034667 37.034667 0 0 0-74.112 0z</Geometry>
+        <Geometry x:Key="PostGeometry">M1014.543678 9.459202a32.239736 32.239736 0 0 0-34.383718-7.30394L20.66383 371.592232a32.295735 32.295735 0 0 0-20.367832 25.783788 32.303735 32.303735 0 0 0 12.799895 30.255752L348.557141 675.493739l247.813967 335.437248a32.327735 32.327735 0 0 0 30.247752 12.783895 32.255735 32.255735 0 0 0 25.791788-20.367833L1021.847618 43.84292a32.279735 32.279735 0 0 0-7.30394-34.383718zM98.639191 410.663911l762.833742-293.70959-493.019955 493.051955L98.639191 410.663911z m514.699778 514.699778L414.036604 655.589902l493.003955-493.035955-293.70159 762.809742z</Geometry>
+        <Geometry x:Key="RefreshGeometry">M895.701333 391.424h-172.629333a39.850667 39.850667 0 1 1 0-79.701333h69.333333a344.490667 344.490667 0 0 0-281.813333-146.048 345.258667 345.258667 0 1 0 345.301333 345.258666 39.850667 39.850667 0 1 1 79.658667 0c0 234.666667-190.293333 424.96-424.96 424.96-234.666667 0-424.96-190.293333-424.96-424.96 0-234.666667 190.293333-424.96 424.96-424.96a423.765333 423.765333 0 0 1 345.301333 177.834667V192.213333a39.850667 39.850667 0 1 1 79.658667 0V351.573333a39.850667 39.850667 0 0 1-39.850667 39.850667z</Geometry>
+        <Geometry x:Key="LicenseGeometry">M1013.44039 528c-0.2-0.3-0.3-0.6-0.4-0.9L892.84039 196.9c-1-2.6 1-5.4 3.8-5.4H973.34039c2.2 0 4-1.8 4-4 0-16.6-6.7-31.5-17.6-42.4-10.9-10.9-25.9-17.6-42.4-17.6H560.34039c-8.8 0-16-7.2-16-16V64.1c0-17.5-13.8-32.2-31.3-32.6-9.1-0.2-17.4 3.4-23.4 9.4-5.8 5.8-9.4 13.8-9.4 22.6v48c0 8.8-7.2 16-16 16H108.34039c-33.1 0-60 26.9-60 60 0 1.1 0.5 2.1 1.2 2.8 0.7 0.7 1.7 1.2 2.8 1.2h73.8c2.8 0 4.7 2.8 3.8 5.4L9.64039 527.1c-0.3 0.8-0.6 1.6-1 2.4C-3.75961 555-3.05961 584.9 12.34039 608.7c12 18.5 27.2 35 45 48.9 36.9 28.7 84.7 46 137 46 81.4 0 152-41.9 187.2-103.4 12.9-22.5 11.3-49.8-2-72.1-0.2-0.3-0.3-0.6-0.4-0.9L258.84039 196.9c-1-2.6 1-5.4 3.8-5.4H384.34039c53 0 96 43 96 96v583.6c0 23.6-17.2 43.8-40.5 47.4-63.4 9.8-115.2 30.9-143.6 58h448.3c-30.6-29.1-88-51.2-157.9-60-24.1-3-42.2-23.4-42.2-47.6V287.5c0-53 43-96 96-96h120.5c2.8 0 4.7 2.8 3.8 5.4L644.34039 527.1c-0.2 0.5-0.4 1-0.7 1.5-13.3 24.4-13.8 53.6 0.8 77.2 36.2 58.4 105 97.8 183.9 97.8 81.3 0 151.8-41.8 187-103.1 13.1-22.7 11.4-50.2-1.9-72.5z m-696.6 15.5h-245l118.8-326.4c1.3-3.5 6.2-3.5 7.5 0l118.7 326.4z m389.7 0l118.4-325.4c1.3-3.5 6.2-3.5 7.5 0l118.4 325.4H706.54039z</Geometry>
+        <Geometry x:Key="LinksGeometry">M607.934444 417.856853c-6.179746-6.1777-12.766768-11.746532-19.554358-16.910135l-0.01228 0.011256c-6.986111-6.719028-16.47216-10.857279-26.930349-10.857279-21.464871 0-38.864146 17.400299-38.864146 38.864146 0 9.497305 3.411703 18.196431 9.071609 24.947182l-0.001023 0c0.001023 0.001023 0.00307 0.00307 0.005117 0.004093 2.718925 3.242857 5.953595 6.03853 9.585309 8.251941 3.664459 3.021823 7.261381 5.997598 10.624988 9.361205l3.203972 3.204995c40.279379 40.229237 28.254507 109.539812-12.024871 149.820214L371.157763 796.383956c-40.278355 40.229237-105.761766 40.229237-146.042167 0l-3.229554-3.231601c-40.281425-40.278355-40.281425-105.809861 0-145.991002l75.93546-75.909877c9.742898-7.733125 15.997346-19.668968 15.997346-33.072233 0-23.312962-18.898419-42.211381-42.211381-42.211381-8.797363 0-16.963347 2.693342-23.725354 7.297197-0.021489-0.045025-0.044002-0.088004-0.066515-0.134053l-0.809435 0.757247c-2.989077 2.148943-5.691629 4.669346-8.025791 7.510044l-78.913281 73.841775c-74.178443 74.229608-74.178443 195.632609 0 269.758863l3.203972 3.202948c74.178443 74.127278 195.529255 74.127278 269.707698 0l171.829484-171.880649c74.076112-74.17435 80.357166-191.184297 6.282077-265.311575L607.934444 417.856853z M855.61957 165.804257l-3.203972-3.203972c-74.17742-74.178443-195.528232-74.178443-269.706675 0L410.87944 334.479911c-74.178443 74.178443-78.263481 181.296089-4.085038 255.522628l3.152806 3.104711c3.368724 3.367701 6.865361 6.54302 10.434653 9.588379 2.583848 2.885723 5.618974 5.355985 8.992815 7.309476 0.025583 0.020466 0.052189 0.041956 0.077771 0.062422l0.011256-0.010233c5.377474 3.092431 11.608386 4.870938 18.257829 4.870938 20.263509 0 36.68962-16.428158 36.68962-36.68962 0-5.719258-1.309832-11.132548-3.645017-15.95846l0 0c-4.850471-10.891048-13.930267-17.521049-20.210297-23.802102l-3.15383-3.102664c-40.278355-40.278355-24.982998-98.79612 15.295358-139.074476l171.930791-171.830507c40.179095-40.280402 105.685018-40.280402 145.965419 0l3.206018 3.152806c40.279379 40.281425 40.279379 105.838513 0 146.06775l-75.686796 75.737962c-10.296507 7.628748-16.97358 19.865443-16.97358 33.662681 0 23.12365 18.745946 41.87062 41.87062 41.87062 8.048303 0 15.563464-2.275833 21.944801-6.211469 0.048095 0.081864 0.093121 0.157589 0.141216 0.240477l1.173732-1.083681c3.616364-2.421142 6.828522-5.393847 9.529027-8.792247l79.766718-73.603345C929.798013 361.334535 929.798013 239.981676 855.61957 165.804257z</Geometry>
+        <Geometry x:Key="ThanksGeometry">M917.333333 0v774.592H247.082667c-42.218667 0-76.693333 32.149333-79.018667 71.637333l-0.149333 4.266667v35.626667c0 40 33.066667 73.557333 74.666666 75.818666l4.501334 0.128H917.333333V1024H247.082667C171.818667 1024 109.610667 965.12 106.773333 891.413333L106.666667 886.122667V173.504C106.666667 79.701333 183.253333 3.2 277.717333 0.106667L283.690667 0H917.333333z m-64 65.365333H285.504c-61.568 0-111.936 47.786667-114.709333 106.602667L170.666667 177.024 170.666667 740.757333l1.386666-0.917333a139.328 139.328 0 0 1 71.829334-23.104l5.333333-0.085333L853.333333 716.586667V65.365333z M298.666667 43.584v718.976H234.666667V43.584h64zM917.333333 849.706667v65.365333H234.666667V849.706667h682.666666z</Geometry>
+    </ResourceDictionary>
+</StackPanel.Resources>
+
+
+
+<local:MyCard Margin="0,0,0,15">
+    <Border Padding="12" Background="{DynamicResource ColorBrush4}" CornerRadius="3"
+        BorderThickness="3,0,0,0" BorderBrush="{DynamicResource ColorBrush3}">
+        <StackPanel Orientation="Horizontal">
+            <Path VerticalAlignment="Center" Stretch="Uniform" Height="15" Width="15"
+                Margin="0,0,10,0" Fill="White" Data="{DynamicResource LogoGeometry}" />
+            <!-- 感谢您订阅 Minecraft 芝士站 -->
+            <TextBlock Foreground="White" TextWrapping="Wrap" Text="它回不来了......"
+                FontWeight="Bold" />
+        </StackPanel>
+    </Border>
+</local:MyCard>
+
+
+<local:MyCard Title="Powder Snow - 游戏冷知识" Margin="0,0,0,15" CanSwap="True">
+    <StackPanel Margin="25,40,23,15">
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="这不是 Bug......"
+            Info="贡献者：&lt;MKSS 管理员&gt; &lt;MKSS 审核&gt; awa_Eric233"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="这不是 Bug......|在下界睡觉时，使用的床会爆炸，这是常识。&#xA;然而，早期一位玩家却在遇到这个问题时将其上报，&#xA;并且还被 Mojang 引用在了死亡信息中，即 MCPE-28723。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="自动保存"
+            Info="贡献者：&lt;MKSS 管理员&gt; &lt;MKSS 审核&gt; awa_Eric233"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="自动保存|在正常游戏中，游戏会进行自动保存。&#xA;但是，在 Minecraft 莫名其妙爆炸时，它也会进行保存。&#xA;如果你足够在意，你可以在游戏崩溃前看到一闪而过的“保存世界中”字样。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="猫的冷知识"
+            Info="贡献者：ENDER_ASVAL"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="猫的冷知识|在之前的版本中，让猫在粘液块上坐下时，&#xA;猫会因为有粘液块被弹回站立状态，系统就会让它再次坐下，然后又被弹起来。&#xA;循环往复，越来越快。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="原版机械动力？"
+            Info="贡献者：&lt;超高频贡献者&gt; PeCxy"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="原版机械动力？|当蜂蜜块被推动时在蜂蜜块上的实体也会跟着动，&#xA;这意味着你可以用蜂蜜块来做一个传送带。（因为掉落物也是实体）" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="标准银河词汇"
+            Info="贡献者：&lt;超高频贡献者&gt; PeCxy"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="标准银河词汇|其实附魔台中的神秘字体是可以被翻译的，&#xA;它们来自一款叫《指挥官基恩》的游戏。&#xA;遗憾的是这些字母翻译出来的词汇是一些乱七八糟诸如类似&#xA;“气球”“棒棒糖”“空气”的无意义词汇，不能用来预测附魔效果。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="新的经验机"
+            Info="贡献者：&lt;超高频贡献者&gt; PeCxy"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="新的经验机|在熔炉炼制物品时会生成少许经验值。&#xA;但是用漏斗取走烧好的物品并且炼制相当多的物品时，&#xA;一旦手动取出一个物品，那将会有大量经验值涌出。（注意别让电脑死机了" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="下台！下台！"
+            Info="贡献者：&lt;超高频贡献者&gt; PeCxy"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="下台！下台！|在 1.8.9 以下的版本中，如果你不喜欢末影龙，&#xA;你可以朝他扔鸡蛋或者雪球，这会对他造成伤害，&#xA;甚至可以用鸡蛋扔死末影龙。（尽管伤害太低了" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="护仔的北极熊"
+            Info="贡献者：&lt;超高频贡献者&gt; PeCxy"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="护仔的北极熊|一般情况下北极熊很和蔼。&#xA;但如果你靠近他们的幼崽，你就会得到一个愤怒的母亲。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="岩浆的用处"
+            Info="贡献者：ENDER_ASVAL"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="岩浆的用处|从高处下落时保命的除了水和细雪还有深一点的岩浆。&#xA;只不过你可能会被烧死。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="持证上岗的战斗狐"
+            Info="贡献者：心情平静的creeper"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="持证上岗的战斗狐|狐狸会用道具！它能叼剑攻击、用不死图腾保命，&#xA;甚至用火焰附加剑点燃小鸡！" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="爬行者的诞生"
+            Info="贡献者：心情平静的creeper"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="爬行者的诞生|在早期 Classic 版本中，爬行者是一个编程错误的产物，&#xA;它原本是一头猪，却因为模型错误变成了我们现在熟悉的样子。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="奇怪的生物"
+            Info="贡献者：吃喝小酸奶"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="奇怪的生物|其实每一个掉落物都是一个生物，&#xA;这也是为什么掉落物多的时候游戏运行卡顿。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="多种多样的图标头颅"
+            Info="贡献者：&lt;超高频贡献者&gt; PeCxy"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="多种多样的图标头颅|Mojang 的一位制作人曾经大量创作了一些带有生物和方块纹理的闲置账号。&#xA;这些账号名称以 MHF 开头，只要在游戏中输入&#xA;/give minecraft:player_head{SkullOwner:&quot;[头颅名字]&quot;} 就可以获得相应的头颅。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="真 • 云玩家"
+            Info="贡献者：Xichi"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="真 • 云玩家|天上的云是客户端单独渲染的。&#xA;所以联机时，你和朋友站在同一个坐标，抬头看到的云可能完全不一样！&#xA;但你自己两个存档的同一位置，云却一模一样。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="终末之诗的由来"
+            Info="贡献者：神秘的蓝某人"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="终末之诗的由来|终末之诗由一位作家 Julian Gough 所作，并非 Mojang 原作。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="被删除的红宝石"
+            Info="贡献者：kKelvin_"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="被删除的红宝石|在快照 12w21a (1.3.1) 中，Minecraft 曾短暂加入过红宝石，&#xA;本是作为与村民交易的货币。但仅在一个快照后就因与红石矿混淆，&#xA;被替换成了我们熟悉的绿宝石。&#xA;红宝石的材质文件直到 1.17 版本才被彻底移除。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="命名也救不了流浪商人"
+            Info="贡献者：B站Eason零MC"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="命名也救不了流浪商人|几乎所有被命名的生物都不会自然消失，&#xA;但流浪商人是个例外 —— 即使你给它起了名字，它到时间还是会被刷掉。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="妙哉！天公作美"
+            Info="贡献者：CH114514"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="妙哉！天公作美|在 Minecraft 1.17.1-pre2 版本中加入了一些语言，其中就有文言文选择这个语言。&#xA;它会将各个词条改为古中文，例如“金刚石”（钻石）、“艸方”（草方块），&#xA;在切换天气至晴天时聊天框里会弹出“妙哉！天公作美”。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="深板岩是有方向的！"
+            Info="贡献者：&lt;MKSS 管理员&gt; &lt;MKSS 审核&gt; awa_Eric233"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="深板岩是有方向的！|如果你不知道的话，深板岩是有方向的，&#xA;其两侧和四方的纹理也并非完全一致。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="龙蛋在哪？"
+            Info="贡献者：&lt;匿名&gt; "
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="龙蛋在哪？|龙蛋在传送时会留下粒子，&#xA;但是粒子并不在正确的位置上。（于 26.3 失效）" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="请严格按照顺序"
+            Info="贡献者：&lt;超高频贡献者&gt; PeCxy"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="请严格按照顺序|如果你在建造铁傀儡时南瓜不是最后放置的，&#xA;那么它将无法生成。（雪傀儡也是一样的）" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="信息时代"
+            Info="贡献者：&lt;超高频贡献者&gt; PeCxy"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="信息时代|按下 F3+H 可以看到物品精确的耐久值。（老生常谈了" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="下界麦秆床不会爆炸！"
+            Info="贡献者：&lt;匿名&gt; "
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="下界麦秆床不会爆炸！|床会爆炸，那麦秆床呢？不会！" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Grass.png"
+            Title="幸运在生存"
+            Info="贡献者：&lt;MKSS 管理员&gt; &lt;MKSS 审核&gt; awa_Eric233"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="幸运在生存|幸运会影响战利品表的抽取。&#xA;这似乎是对生存来说十分有用的功能，&#xA;但它却只能通过作弊来在生存模式中获得......" />
+    </StackPanel>
+</local:MyCard>
+
+<local:MyCard Title="Firefly Bush - 特性收藏夹" Margin="0,0,0,15" CanSwap="True">
+    <StackPanel Margin="25,40,23,15">
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/GrassPath.png"
+            Title="你难道看得见？"
+            Info="贡献者：&lt;超高频贡献者&gt; PeCxy"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="你难道看得见？|出于某种原因，在蜘蛛网下的骷髅不会因为阳光而燃烧。&#xA;虽然蜘蛛网实际上可以透光。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/GrassPath.png"
+            Title="跳伞运动员"
+            Info="贡献者：&lt;超高频贡献者&gt; PeCxy"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="跳伞运动员|在单人模式下，如果你在超过 35 格高的边缘冲刺按住跳跃并在落地的瞬间潜行，&#xA;你将不会受到任何伤害。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/GrassPath.png"
+            Title="中日韩文卡输入法是 Bug！"
+            Info="贡献者：ji_pi"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="中日韩文卡输入法是 Bug！|中日韩文卡输入法是 Bug！&#xA;该 Bug 于 26.1-snapshot-10 被修复，编号 MC-91132。&#xA;大家肯定都用习惯了。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/GrassPath.png"
+            Title="磁悬浮"
+            Info="贡献者：&lt;超高频贡献者&gt; PeCxy"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="磁悬浮|如果你尝试在一个动力铁轨上放置三个矿车并激活它，&#xA;那你将得到一个不需要铁轨也能行动的磁悬浮矿车。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/GrassPath.png"
+            Title="挖掘疲劳 III 也是 Bug！"
+            Info="贡献者：那维莱特"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="挖掘疲劳 III 也是 Bug！|挖掘疲劳 III 本应该让玩家挖掘速度变为原本的 2.7%，&#xA;不过 Mojang 敲代码时不小心写错了，&#xA;导致挖掘速度变为了原本的 0.27%！&#xA;该 Bug 已在 26.3 Snapshot 3 被修复，编号 MC-279819。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/GrassPath.png"
+            Title="水火不相容......真的么？"
+            Info="贡献者：&lt;匿名&gt; "
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="水火不相容......真的么？|在游戏中倒一桶水，在水里放上篝火，篝火会被熄灭，这是符合常理的。&#xA;下挖两格，在上面的一格倒上水，在水下方（流动水）里放一个篝火，&#xA;神奇的事发生了，篝火没灭 awa。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/GrassPath.png"
+            Title="消失的它"
+            Info="贡献者：gym123"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="消失的它|因为土径是一个不完整方块，所以它上面的掉落物可以被下方的漏斗吸收，&#xA;类似的还有耕地，台阶和楼梯等等。&#xA;或许这可以整蛊你的好友。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/GrassPath.png"
+            Title="？！羊毛台阶和楼梯？！"
+            Info="贡献者：xdsmx1145"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="？！羊毛台阶和楼梯？！|众所周知，羊毛是能烧的，真能吗？&#xA;（MC-309067 羊毛台阶和楼梯不能用作燃料，漏洞状态为“已修复”）" />
+    </StackPanel>
+</local:MyCard>
+
+<local:MyCard Title="Candle - 旧版本时光机" Margin="0,0,0,15" CanSwap="True">
+    <StackPanel Margin="25,40,23,15">
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Cobblestone.png"
+            Title="玩家数据"
+            Info="贡献者：&lt;MKSS 管理员&gt; &lt;MKSS 审核&gt; awa_Eric233"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="玩家数据|在早期的 Indev 0.31 版本中，&#xA;玩家物品栏中合成栏的位置放置的是&#xA;ATK、DEF 和 SPD 三个数据值，&#xA;即攻击、防御和速度统计值。&#xA;Notch 认为这只是“模糊的计划”中的占位符。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Cobblestone.png"
+            Title="玻璃柱"
+            Info="贡献者：&lt;MKSS 管理员&gt; &lt;MKSS 审核&gt; awa_Eric233"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="玻璃柱|在 B1.9-pre3 游戏版本中，&#xA;加入了一根从要塞一直延伸到建筑高度极限的玻璃柱，&#xA;用于定位要塞的位置。不过，该特性很快被末影之眼取代。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Cobblestone.png"
+            Title="贴图分界线"
+            Info="贡献者：吃喝小酸奶"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="贴图分界线|在 1.14 时更改过纹理的方块占据了游戏的 96%！" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Cobblestone.png"
+            Title="1.3 の 雷石东直放站"
+            Info="贡献者：Jeffrey"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="1.3 の 雷石东直放站|这是 2012 年 1.3 最著名的奇葩翻译，MC 翻译界的巅峰之作，&#xA;由精通多国语言的 Capedkid 大师翻译。原因是 Redstone 根据音译确定为雷石东，&#xA;而 Repeater 当时有两个主流翻译，一个是中继器一个是直放站（作用都是扩大信号传输距离）。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Cobblestone.png"
+            Title="村庄 の 生成"
+            Info="贡献者：Jeffrey"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="村庄 の 生成|在老版本里，村庄是从水井开始生成的，&#xA;所以有时候整个村庄只有一个水井。（真 · 村庄）" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Cobblestone.png"
+            Title="反叛"
+            Info="贡献者：山顶巨人"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="反叛|曾经一个老版本用弓射自己，&#xA;自己的狼会攻击自己。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Cobblestone.png"
+            Title="最早的版本长什么样？"
+            Info="贡献者：B站Eason零MC"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="最早的版本长什么样？|最古老的 Minecraft 版本中，只能左键放置方块、右键破坏方块，&#xA;世界只有超平坦模式，地下没有基岩 —— 掉下去不会死亡，而是一直往下掉。&#xA;截屏功能？那时候还没有。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Cobblestone.png"
+            Title="G 键召唤 “抽搐” 史蒂夫"
+            Info="贡献者：B站Eason零MC"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="G 键召唤 “抽搐” 史蒂夫|在 rd-20090515 版本中，按 G 键可以凭空生成无数个史蒂夫（生物），&#xA;它们会在世界里乱跑并疯狂挥舞四肢。&#xA;这个功能如今早已消失。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Cobblestone.png"
+            Title="君临天下！"
+            Info="贡献者：22445"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="君临天下！|在 1.9 快照 15w37a 之前，附魔金苹果可以提供生命恢复 V 而不是 II，&#xA;只要你一直吃附魔金苹果，虚空伤害都赶不上你的回血速度！" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/Cobblestone.png"
+            Title="苹果"
+            Info="贡献者：VCSER"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="苹果|在 Infdev 20100227-1414 中，杀死名为 “Notch” 的玩家会掉落一个苹果。&#xA;你可以把自己的名字更改为 “Notch”，让自己死亡，就可以得到一个苹果了！" />
+    </StackPanel>
+</local:MyCard>
+
+<local:MyCard Title="Lectern - Mojang 有话说" Margin="0,0,0,15" CanSwap="True">
+    <StackPanel Margin="25,40,23,15">
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/GoldBlock.png"
+            Title="官方认证！"
+            Info="贡献者：丰川小彭友"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="官方认证！|在 Meet the Nitwit 这篇官方文章中提到，&#xA;傻子村民和蝙蝠是 Minecraft 中最 “没用” 的生物。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/GoldBlock.png"
+            Title="每天都要微笑呀 qwq"
+            Info="贡献者：丰川小彭友"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="每天都要微笑呀 qwq|Mojang 在 1.20.1 的 Minecraft Live 中提到，&#xA;嗅探兽将是 MC 第四个会微笑的生物。&#xA;可你知道吗？前三个分别是苦力怕，恶魂和炽足兽……" />
+    </StackPanel>
+</local:MyCard>
+
+
+<local:MyCard Title="Book and Quill - 芝士新闻" Margin="0,0,0,15">
+    <StackPanel Margin="25,40,23,15">
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/CommandBlock.png"
+            Title="已更换投稿平台"
+            Info="MS Forms -&gt; 飞书！"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="已更换投稿平台|已将投稿平台换为飞书，以便自动化。" />
+        <local:MyListItem
+            Logo="pack://application:,,,/images/Blocks/CommandBlock.png"
+            Title="官方交流群已上线！"
+            Info="加入 QQ 群或 Discord 来和各位用户聊天吧！"
+            Type="Clickable"
+            EventType="弹出窗口"
+            EventData="官方交流群已上线！|开通了一些交流群！&#xA;现在打开“链接”即可查看入群链接。" />
+    </StackPanel>
+</local:MyCard>
+
+<local:MyCard Margin="0,0,0,15">
+    <Border Padding="20,20,20,10" BorderThickness="0,0,0,7"
+        BorderBrush="{DynamicResource ColorBrush3}" CornerRadius="5" Margin="-0.6">
+        <StackPanel>
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource ColorBrush3}" FontSize="20">
+                <Bold>PCL2</Bold>
+                <Run>Minecraft 芝士站主页（MKSS）</Run>
+            </TextBlock>
+            <TextBlock Text="By awa_Eric233 - Powered by MKSS.Next Server"
+                Foreground="{DynamicResource ColorBrush3}" Margin="0,5,0,0" />
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <local:MyIconTextButton Height="35" ColorType="Highlight" Text="投稿"
+                    ToolTip="芝士站需要你的帮助！&#xA;来为本主页贡献你找到的冷知识吧！"
+                    EventType="打开网页" EventData="https://my.feishu.cn/share/base/form/shrcnGf5DokX7AzbnJN2dSDXZre"
+                    Logo="M1014.543678 9.459202a32.239736 32.239736 0 0 0-34.383718-7.30394L20.66383 371.592232a32.295735 32.295735 0 0 0-20.367832 25.783788 32.303735 32.303735 0 0 0 12.799895 30.255752L348.557141 675.493739l247.813967 335.437248a32.327735 32.327735 0 0 0 30.247752 12.783895 32.255735 32.255735 0 0 0 25.791788-20.367833L1021.847618 43.84292a32.279735 32.279735 0 0 0-7.30394-34.383718zM98.639191 410.663911l762.833742-293.70959-493.019955 493.051955L98.639191 410.663911z m514.699778 514.699778L414.036604 655.589902l493.003955-493.035955-293.70159 762.809742z" />
+                <local:MyIconTextButton Height="35" Text="刷新"
+                    ToolTip="重新加载主页，以便更新或调试。" EventType="刷新主页"
+                    Logo="M895.701333 391.424h-172.629333a39.850667 39.850667 0 1 1 0-79.701333h69.333333a344.490667 344.490667 0 0 0-281.813333-146.048 345.258667 345.258667 0 1 0 345.301333 345.258666 39.850667 39.850667 0 1 1 79.658667 0c0 234.666667-190.293333 424.96-424.96 424.96-234.666667 0-424.96-190.293333-424.96-424.96 0-234.666667 190.293333-424.96 424.96-424.96a423.765333 423.765333 0 0 1 345.301333 177.834667V192.213333a39.850667 39.850667 0 1 1 79.658667 0V351.573333a39.850667 39.850667 0 0 1-39.850667 39.850667z" />
+                <local:MyIconTextButton Height="35" Text="链接" ToolTip="主页的各类链接。"
+                    EventType="打开帮助"
+                    EventData="https://mkss-services.awaeric.xyz/sub/links.json"
+                    Logo="M607.934444 417.856853c-6.179746-6.1777-12.766768-11.746532-19.554358-16.910135l-0.01228 0.011256c-6.986111-6.719028-16.47216-10.857279-26.930349-10.857279-21.464871 0-38.864146 17.400299-38.864146 38.864146 0 9.497305 3.411703 18.196431 9.071609 24.947182l-0.001023 0c0.001023 0.001023 0.00307 0.00307 0.005117 0.004093 2.718925 3.242857 5.953595 6.03853 9.585309 8.251941 3.664459 3.021823 7.261381 5.997598 10.624988 9.361205l3.203972 3.204995c40.279379 40.229237 28.254507 109.539812-12.024871 149.820214L371.157763 796.383956c-40.278355 40.229237-105.761766 40.229237-146.042167 0l-3.229554-3.231601c-40.281425-40.278355-40.281425-105.809861 0-145.991002l75.93546-75.909877c9.742898-7.733125 15.997346-19.668968 15.997346-33.072233 0-23.312962-18.898419-42.211381-42.211381-42.211381-8.797363 0-16.963347 2.693342-23.725354 7.297197-0.021489-0.045025-0.044002-0.088004-0.066515-0.134053l-0.809435 0.757247c-2.989077 2.148943-5.691629 4.669346-8.025791 7.510044l-78.913281 73.841775c-74.178443 74.229608-74.178443 195.632609 0 269.758863l3.203972 3.202948c74.178443 74.127278 195.529255 74.127278 269.707698 0l171.829484-171.880649c74.076112-74.17435 80.357166-191.184297 6.282077-265.311575L607.934444 417.856853z M855.61957 165.804257l-3.203972-3.203972c-74.17742-74.178443-195.528232-74.178443-269.706675 0L410.87944 334.479911c-74.178443 74.178443-78.263481 181.296089-4.085038 255.522628l3.152806 3.104711c3.368724 3.367701 6.865361 6.54302 10.434653 9.588379 2.583848 2.885723 5.618974 5.355985 8.992815 7.309476 0.025583 0.020466 0.052189 0.041956 0.077771 0.062422l0.011256-0.010233c5.377474 3.092431 11.608386 4.870938 18.257829 4.870938 20.263509 0 36.68962-16.428158 36.68962-36.68962 0-5.719258-1.309832-11.132548-3.645017-15.95846l0 0c-4.850471-10.891048-13.930267-17.521049-20.210297-23.802102l-3.15383-3.102664c-40.278355-40.278355-24.982998-98.79612 15.295358-139.074476l171.930791-171.830507c40.179095-40.280402 105.685018-40.280402 145.965419 0l3.206018 3.152806c40.279379 40.281425 40.279379 105.838513 0 146.06775l-75.686796 75.737962c-10.296507 7.628748-16.97358 19.865443-16.97358 33.662681 0 23.12365 18.745946 41.87062 41.87062 41.87062 8.048303 0 15.563464-2.275833 21.944801-6.211469 0.048095 0.081864 0.093121 0.157589 0.141216 0.240477l1.173732-1.083681c3.616364-2.421142 6.828522-5.393847 9.529027-8.792247l79.766718-73.603345C929.798013 361.334535 929.798013 239.981676 855.61957 165.804257z" />
+                <local:MyIconTextButton Height="35" Text="致谢"
+                    ToolTip="排名不分先后，感谢所有为主页建设做出贡献的人！"
+                    EventType="打开帮助" EventData="https://mkss-services.awaeric.xyz/sub/thanks.json"
+                    Logo="M917.333333 0v774.592H247.082667c-42.218667 0-76.693333 32.149333-79.018667 71.637333l-0.149333 4.266667v35.626667c0 40 33.066667 73.557333 74.666666 75.818666l4.501334 0.128H917.333333V1024H247.082667C171.818667 1024 109.610667 965.12 106.773333 891.413333L106.666667 886.122667V173.504C106.666667 79.701333 183.253333 3.2 277.717333 0.106667L283.690667 0H917.333333z m-64 65.365333H285.504c-61.568 0-111.936 47.786667-114.709333 106.602667L170.666667 177.024 170.666667 740.757333l1.386666-0.917333a139.328 139.328 0 0 1 71.829334-23.104l5.333333-0.085333L853.333333 716.586667V65.365333z M298.666667 43.584v718.976H234.666667V43.584h64zM917.333333 849.706667v65.365333H234.666667V849.706667h682.666666z" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</local:MyCard>
+

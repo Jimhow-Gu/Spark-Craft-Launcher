@@ -7,11 +7,14 @@ import unittest
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
-from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
+from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import (
+    QApplication, QAbstractItemView, QComboBox,
+)
 
-from ui.widgets.rounded_combo import RoundedComboBox
+from ui.widgets.rounded_combo import ComboSelectionGuard, RoundedComboBox
 
 
 class ComboPopupTests(unittest.TestCase):
@@ -84,7 +87,7 @@ class ComboPopupTests(unittest.TestCase):
             self.app.processEvents()
             self.assertEqual(combo._hover_index, row)
             self.assertEqual(view._hover_index, row)
-        QTest.mouseMove(viewport, QPoint(viewport.width() - 2, viewport.height() - 2))
+        QApplication.sendEvent(viewport, QEvent(QEvent.Leave))
         self.app.processEvents()
         self.assertEqual(combo._hover_index, -1)
         self.assertEqual(view._hover_index, -1)
@@ -104,6 +107,72 @@ class ComboPopupTests(unittest.TestCase):
         self.assertTrue(popup.isVisible())
         top = combo.mapToGlobal(QPoint(0, 0)).y()
         self.assertLess(popup.y(), top)
+        combo.hidePopup()
+        combo.close()
+
+    def test_popup_height_is_capped_for_long_lists(self):
+        combo = RoundedComboBox()
+        combo.addItems([f'Item {index}' for index in range(21)])
+        combo.move(100, 100)
+        combo.resize(180, 34)
+        combo.show()
+        self.app.processEvents()
+        combo.showPopup()
+        self.app.processEvents()
+        popup = combo.view().window()
+        row_h = combo.view().sizeHintForRow(0)
+        self.assertLessEqual(
+            popup.height(), row_h * combo.maxVisibleItems() + 20
+        )
+        combo.hidePopup()
+        combo.close()
+
+    def test_full_selection_only_highlights_current_row(self):
+        combo = RoundedComboBox()
+        combo.addItems(['A', 'B', 'C'])
+        combo.move(100, 100)
+        combo.resize(180, 34)
+        combo.show()
+        self.app.processEvents()
+        combo.showPopup()
+        self._wait(260)
+        view = combo.view()
+        view.setSelectionMode(QAbstractItemView.MultiSelection)
+        view.selectAll()
+        self.app.processEvents()
+        popup = view.window()
+        image = popup.grab().toImage()
+        accent = QColor('#88DDDD')
+        colors = []
+        for row in range(3):
+            rect = view.visualRect(view.model().index(row, 0))
+            point = view.viewport().mapTo(
+                popup, QPoint(8, rect.center().y())
+            )
+            colors.append(image.pixelColor(point))
+        self.assertEqual(colors[0].name(), accent.name())
+        self.assertNotEqual(colors[1].name(), accent.name())
+        self.assertNotEqual(colors[2].name(), accent.name())
+        combo.hidePopup()
+        combo.close()
+
+    def test_guard_repairs_plain_combo_multiselect_popup(self):
+        combo = QComboBox()
+        combo.addItems(['A', 'B', 'C'])
+        combo.move(100, 100)
+        combo.resize(180, 34)
+        combo.show()
+        self.app.processEvents()
+        combo.showPopup()
+        self.app.processEvents()
+        view = combo.view()
+        view.setSelectionMode(QAbstractItemView.MultiSelection)
+        view.selectAll()
+        self.assertEqual(len(view.selectionModel().selectedRows()), 3)
+        guard = ComboSelectionGuard()
+        guard.eventFilter(view, QEvent(QEvent.Show))
+        rows = [index.row() for index in view.selectionModel().selectedRows()]
+        self.assertEqual(rows, [view.currentIndex().row()])
         combo.hidePopup()
         combo.close()
 

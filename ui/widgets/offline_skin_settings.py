@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
     QPushButton, QVBoxLayout, QWidget,
@@ -86,9 +87,17 @@ class OfflineSkinSettings(QWidget):
         custom_layout.addWidget(choose_skin_btn)
         layout.addWidget(self.skin_custom_row)
 
-        self.load_settings()
+        self._settings_loaded = False
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not self._settings_loaded:
+            # 首次展开/显示时再导入 core.skin 和 requests，避免第一次
+            # 打开设置页时被皮肤/网络模块拖慢。
+            QTimer.singleShot(0, self.load_settings)
 
     def load_settings(self):
+        self._settings_loaded = True
         try:
             from core.skin import SkinManager
             settings = SkinManager().get_settings()

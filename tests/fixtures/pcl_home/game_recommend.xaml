@@ -1,0 +1,572 @@
+    <StackPanel Margin="25,0,25,5">
+
+<StackPanel Orientation="Horizontal" Margin="0,2,0,12">
+    <TextBlock Text="每日游戏推荐" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource ColorBrush2}" VerticalAlignment="Center" />
+    <local:MyButton Margin="15,0,0,0" Height="28" Padding="15,0,15,0"
+                    Text="刷新"
+                    EventType="刷新页面"
+                    EventData="-" />
+</StackPanel>
+
+    <Grid>
+        <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="1*" />
+        <ColumnDefinition Width="1*" />
+        </Grid.ColumnDefinitions>
+        <local:MyCard Grid.Row="0" Grid.Column="0" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/3124340.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="德米欧 x 龙与地下城：战痕 (Demeo x Dungeons &amp;amp; Dragons: Battlemarked)" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="特别好评 81%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥70.20" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥108.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-35%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/3124340"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="0" Grid.Column="1" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/4576490.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="未知伤亡" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="特别好评 94%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥66.30" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥78.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-15%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/4576490"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="1" Grid.Column="0" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/457140.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="缺氧" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="好评如潮 97%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥17.40" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥58.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-70%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/457140"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="1" Grid.Column="1" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/302670.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Call to Arms" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="多半好评 73%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥5.80" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥58.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-90%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/302670"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="2" Grid.Column="0" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/285920.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="TerraTech" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="特别好评 92%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥20.00" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥80.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-75%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/285920"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="2" Grid.Column="1" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/227300.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Euro Truck Simulator 2" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="好评如潮 96%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥23.24" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥92.99" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-75%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/227300"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="3" Grid.Column="0" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/499170.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="沉星之序" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="好评如潮 97%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥78.40" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥98.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-20%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/499170"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="3" Grid.Column="1" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/4459590.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="转运军团 - Slotbound" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="多半好评 79%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥37.80" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥42.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-10%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/4459590"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="4" Grid.Column="0" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/774861.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Project Winter" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="多半好评 77%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥7.40" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥37.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-80%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/774861"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="4" Grid.Column="1" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/3280350.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="死亡搁浅2" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="特别好评 94%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥199.66" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥298.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-33%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/3280350"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="5" Grid.Column="0" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/2205850.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="矮人军团自走棋" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="多半好评 79%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥31.20" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥52.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-40%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/2205850"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="5" Grid.Column="1" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/2052410.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="魔法使之夜" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="好评如潮 98%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥99.00" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥198.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-50%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/2052410"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="6" Grid.Column="0" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/887570.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="星云：战舰指挥官 NEBULOUS: Fleet Command" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="特别好评 81%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥49.50" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥99.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-50%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/887570"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="6" Grid.Column="1" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/17390.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="SPORE™" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="特别好评 85%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥19.60" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥98.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-80%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/17390"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="7" Grid.Column="0" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/3777060.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="黄金矿工" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="特别好评 84%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥6.67" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥16.69" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-60%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/3777060"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="7" Grid.Column="1" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/2290180.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="极限国度" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="多半好评 78%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥16.80" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥168.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-90%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/2290180"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="8" Grid.Column="0" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/2499860.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="勇者斗恶龙 VII Reimagined" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="特别好评 86%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥226.20" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥348.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-35%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/2499860"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="8" Grid.Column="1" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/412020.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="地铁：离乡" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="特别好评 84%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥14.80" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥148.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-90%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/412020"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="9" Grid.Column="0" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/315810.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="eden*" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="好评如潮 99%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥34.00" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥68.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-50%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/315810"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    <local:MyCard Grid.Row="9" Grid.Column="1" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://g-fish.dpdns.org/download/images/1934680.jpg" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Age of Mythology: Retold" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ColorBrush3}" Text="特别好评 80%" />
+            <StackPanel Margin="0,4,0,0">
+                <TextBlock Text="¥44.00" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="原价 ¥88.00" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" TextDecorations="Strikethrough" Foreground="{DynamicResource ColorBrush1}" />
+<TextBlock Text="-50%" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource ColorBrush3}" />
+            </StackPanel>
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="查看商店" EventType="打开网页" EventData="https://store.steampowered.com/app/1934680"
+                                    LogoScale="1"
+                                    Logo="M908 182.464c-46.208-46.24-101.856-69.344-166.976-69.344-64.736 0-120.224 22.848-166.432 68.544s-69.664 100.928-70.368 165.664l-147.52 211.392a206.336 206.336 0 0 0-18.176-1.024 169.92 169.92 0 0 0-89.856 24.928l-202.016-81.536v222.816l119.456 47.776c8.64 40.16 29.088 73.408 61.28 99.712s69.248 39.456 111.136 39.456c45.696 0 85.344-15.424 118.912-46.24s52.448-68.544 56.608-113.216l226.944-165.664c65.088 0 120.736-23.04 166.976-69.056s69.344-101.792 69.344-167.232c0-65.088-23.104-120.736-69.344-166.976z m-37.536 296.544c-36.16 36.032-78.496 53.568-129.44 53.568h-17.344l-260.352 190.048-2.208 23.904c-2.912 31.328-15.872 57.184-39.616 78.944-23.616 21.696-50.784 32.224-82.976 32.224a117.888 117.888 0 0 1-77.472-27.456 119.424 119.424 0 0 1-42.944-69.76L212.16 732.8l-112.288-44.928v-107.968l153.664 62.016 22.784-13.824a116.48 116.48 0 0 1 62.24-17.216c3.328 0 7.776 0.32 13.376 0.832l30.752 2.784 174.528-250.144 0.192-16.416c0.544-50.624 18.4-92.64 54.56-128.416s78.4-53.184 129.056-53.184c50.88 0 93.216 17.6 129.376 53.76s53.76 78.496 53.76 129.376c0 51.2-17.536 93.568-53.696 129.568z M741.568 222.208c-34.976 0-64.832 12.384-89.568 37.12s-37.12 54.624-37.12 89.568c0 34.976 12.384 64.832 37.12 89.568s54.624 37.12 89.568 37.12c34.976 0 64.832-12.384 89.6-37.12s37.12-54.624 37.12-89.568-12.384-64.832-37.12-89.568a122.048 122.048 0 0 0-89.6-37.12z m51.968 178.688c-14.688 14.72-31.232 21.568-51.968 21.568s-37.28-6.848-51.968-21.568c-14.688-14.72-21.568-31.232-21.568-51.968s6.848-37.28 21.568-51.968c14.688-14.72 31.232-21.568 51.968-21.568s37.28 6.848 51.968 21.568c14.688 14.72 21.568 31.232 21.568 51.968s-6.848 37.28-21.568 51.968zM338.976 654.816c-22.016 0-40.8 7.808-56.384 23.36s-23.36 34.368-23.36 56.384 7.808 40.8 23.36 56.384 34.368 23.36 56.384 23.36 40.8-7.808 56.384-23.36 23.36-34.368 23.36-56.384-7.808-40.8-23.36-56.384-34.368-23.36-56.384-23.36z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    </Grid>
+<TextBlock Text="Epic本周免费" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource ColorBrush2}" Margin="0,18,0,12" VerticalAlignment="Center" />
+    <Grid>
+        <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="1*" />
+        <ColumnDefinition Width="1*" />
+        </Grid.ColumnDefinitions>
+        <local:MyCard Grid.Row="0" Grid.Column="0" Margin="5" UseAnimation="False">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <local:MyImage Grid.Row="0" Source="https://cdn1.epicgames.com/spt-assets/83a240506a884c10ad8fb99694e57a0d/mark-of-the-deep-w1ygr.png" Stretch="Uniform" />
+        <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="{DynamicResource ColorBrush1}" Text="Mark of the Deep" VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center"
+                       FontSize="14" FontWeight="Bold"
+                       Foreground="{DynamicResource ColorBrush3}" Text="免费领取中" />
+            <TextBlock Margin="0,2,0,0" HorizontalAlignment="Center" TextAlignment="Center"
+                       FontSize="12"
+                       Foreground="{DynamicResource ColorBrush3}" Text="截止 2026/11/26 16:00:00" />
+            <local:MyIconTextButton Height="32" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                    Text="前往 Epic 领取" EventType="打开网页" EventData="https://store.epicgames.com/zh-CN/p/mark-of-the-deep-f7dc08"
+                                    LogoScale="1"
+                                    Logo="M256 8C119 8 8 119 8 256s111 248 248 248 248-111 248-248S393 8 256 8zm121.6 313.6c4.7 4.7 4.7 12.3 0 17L338 377.6c-4.7 4.7-12.3 4.7-17 0L256 312.6l-65.1 65.1c-4.7 4.7-12.3 4.7-17 0L142.4 343.6c-4.7-4.7-4.7-12.3 0-17l65.1-65.1-65.1-65.1c-4.7-4.7-4.7-12.3 0-17l39.6-39.6c4.7-4.7 12.3-4.7 17 0l65.1 65.1 65.1-65.1c4.7-4.7 12.3-4.7 17 0l39.6 39.6c4.7 4.7 4.7 12.3 0 17l-65.1 65.1 65.1 65.1z" />
+        </StackPanel>
+    </Grid>
+</local:MyCard>
+
+    </Grid>
+<local:MyCard Margin="5,18,5,5" UseAnimation="False">
+    <Grid Margin="14,10">
+        <TextBlock TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"
+                   FontSize="14" FontWeight="Bold"
+                   Foreground="Black"
+                   Text="作者:llsgllsg · 特别鸣谢:wzyaeu · 本主页使用 CC BY-NC-SA 4.0 协议" />
+    </Grid>
+</local:MyCard>
+</StackPanel>

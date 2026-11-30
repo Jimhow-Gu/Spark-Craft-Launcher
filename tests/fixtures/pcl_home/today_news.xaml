@@ -1,0 +1,148 @@
+<StackPanel>
+<StackPanel.Resources>
+<Style TargetType="local:MyListItem" x:Key="Items">
+<Setter Property="Margin" Value="-5,2,-5,8" />
+<Setter Property="EventType" Value="打开网页" />
+</Style>
+<sys:String x:Key="Urls1">https://pcl.wyc-w.top/images/toutiao/1.PNG</sys:String>
+<sys:String x:Key="Urls2">https://pcl.wyc-w.top/images/toutiao/2.PNG</sys:String>
+<sys:String x:Key="Urls3">https://pcl.wyc-w.top/images/toutiao/3.PNG</sys:String>
+<sys:String x:Key="Urls4">https://pcl.wyc-w.top/images/toutiao/4.PNG</sys:String>
+<sys:String x:Key="Urls5">https://pcl.wyc-w.top/images/toutiao/5.PNG</sys:String>
+<sys:String x:Key="Urls6">https://pcl.wyc-w.top/images/toutiao/6.PNG</sys:String>
+<sys:String x:Key="Urls7">https://pcl.wyc-w.top/images/toutiao/7.PNG</sys:String>
+<sys:String x:Key="Urls8">https://pcl.wyc-w.top/images/toutiao/8.PNG</sys:String>
+<sys:String x:Key="Urls9">https://pcl.wyc-w.top/images/toutiao/9.PNG</sys:String>
+<sys:String x:Key="Urls10">https://pcl.wyc-w.top/images/toutiao/10.PNG</sys:String>
+</StackPanel.Resources>
+<local:MyCard Title="📅 今日" Margin="0,0,0,15" CanSwap="False">
+<StackPanel Margin="25,40,23,15">
+<TextBlock TextWrapping="Wrap" Margin="0,0,0,4" FontSize="16">今天是2026年11月29日，今天是周末！</TextBlock>
+<TextBlock TextWrapping="Wrap" Margin="0,10,0,0" FontSize="11" Foreground="#888"> 更新时间: 2026-11-29 13:22:43 </TextBlock>
+<local:MyIconTextButton Margin="-15,10,0,0" Height="35" HorizontalAlignment="Left" Text="刷新主页" EventType="刷新主页" Grid.Column="1" LogoScale="0.8" ColorType="Highlight" Logo="M256.455,8C322.724,8.119,382.892,34.233,427.314,76.685L463.029,40.97C478.149,25.851,504,36.559,504,57.941L504,192C504,205.255,493.255,216,480,216L345.941,216C324.559,216,313.851,190.149,328.97,175.029L370.72,133.279C339.856,104.38 299.919,88.372 257.49,88.006 165.092,87.208 87.207,161.983 88.0059999999999,257.448 88.764,348.009 162.184,424 256,424 297.127,424 335.997,409.322 366.629,382.444 371.372,378.283 378.535,378.536 382.997,382.997L422.659,422.659C427.531,427.531 427.29,435.474 422.177,440.092 378.202,479.813 319.926,504 256,504 119.034,504 8.001,392.967 8,256.002 7.999,119.193 119.646,7.755 256.455,8z" />
+</StackPanel>
+</local:MyCard>
+<Grid Margin="0,0,0,8">
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="1*" />
+<ColumnDefinition Width="100" />
+<ColumnDefinition Width="1*" />
+</Grid.ColumnDefinitions>
+<Line X1="0" X2="100" Stroke="{DynamicResource ColorBrush3}" StrokeThickness="1.5" Stretch="Fill" Grid.Column="0" />
+<TextBlock Text="🔥 新闻热点" FontSize="15" Foreground="{DynamicResource ColorBrush4}" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" />
+<Line X1="0" X2="100" Stroke="{DynamicResource ColorBrush3}" StrokeThickness="1.5" Stretch="Fill" Grid.Column="2" />
+</Grid>
+<local:MyCard Title="🔥 新闻热点" Margin="0,0,0,15" CanSwap="True" IsSwapped="False">
+<StackPanel Margin="25,40,23,15">
+<UniformGrid Columns="2" Margin="0,0,0,8">
+<StackPanel Margin="0,2,10,8">
+<TextBlock Margin="0,4,0,6" FontWeight="Bold" Text="🔥 微博热搜" />
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls1}" Title="国考难度" Info="🔥" EventData="https://s.weibo.com/weibo?q=%E5%9B%BD%E8%80%83%E9%9A%BE%E5%BA%A6" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls2}" Title="iPhoneDuo直播中爆屏" Info="🔥" EventData="https://s.weibo.com/weibo?q=iPhoneDuo%E7%9B%B4%E6%92%AD%E4%B8%AD%E7%88%86%E5%B1%8F" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls3}" Title="来自天宫的礼物即将抵达地球" Info="🔥" EventData="https://s.weibo.com/weibo?q=%E6%9D%A5%E8%87%AA%E5%A4%A9%E5%AE%AB%E7%9A%84%E7%A4%BC%E7%89%A9%E5%8D%B3%E5%B0%86%E6%8A%B5%E8%BE%BE%E5%9C%B0%E7%90%83" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls4}" Title="乘风2027 文吉儿" Info="🔥" EventData="https://s.weibo.com/weibo?q=%E4%B9%98%E9%A3%8E2027%20%E6%96%87%E5%90%89%E5%84%BF" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls5}" Title="老板让我和分酒器滚出去" Info="🔥" EventData="https://s.weibo.com/weibo?q=%E8%80%81%E6%9D%BF%E8%AE%A9%E6%88%91%E5%92%8C%E5%88%86%E9%85%92%E5%99%A8%E6%BB%9A%E5%87%BA%E5%8E%BB" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls6}" Title="国考图推好难" Info="🔥" EventData="https://s.weibo.com/weibo?q=%E5%9B%BD%E8%80%83%E5%9B%BE%E6%8E%A8%E5%A5%BD%E9%9A%BE" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls7}" Title="超话年度创作" Info="🔥" EventData="https://s.weibo.com/weibo?q=%E8%B6%85%E8%AF%9D%E5%B9%B4%E5%BA%A6%E5%88%9B%E4%BD%9C" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls8}" Title="申论" Info="🔥" EventData="https://s.weibo.com/weibo?q=%E7%94%B3%E8%AE%BA" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls9}" Title="曝Elk加入iG" Info="🔥" EventData="https://s.weibo.com/weibo?q=%E6%9B%9DElk%E5%8A%A0%E5%85%A5iG" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls10}" Title="国考" Info="🔥" EventData="https://s.weibo.com/weibo?q=%E5%9B%BD%E8%80%83" Type="Clickable"/>
+<Grid>
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="1*" />
+</Grid.ColumnDefinitions>
+<local:MyButton Grid.Column="0" Margin="0,10,10,0" Height="35" Text="查看更多……" EventType="打开网页" EventData="https://weibo.com/newlogin?tabtype=search" />
+</Grid>
+</StackPanel>
+<StackPanel Margin="0,2,10,8">
+<TextBlock Margin="0,4,0,6" FontWeight="Bold" Text="🔥 头条热榜" />
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls1}" Title="巴基斯坦航天员返回后会做什么" Info="🔥10298755" EventData="https://www.toutiao.com/trending/7713263419964526106/?category_name=topic_innerflow&amp;event_type=hot_board&amp;log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2213%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713263419964526106%22%2C%22hot_board_impr_id%22%3A%222026112913223549494F3E90BBD7B6C561%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%B7%B4%E5%9F%BA%E6%96%AF%E5%9D%A6%E8%88%AA%E5%A4%A9%E5%91%98%E8%BF%94%E5%9B%9E%E5%90%8E%E4%BC%9A%E5%81%9A%E4%BB%80%E4%B9%88%22%7D&amp;rank=&amp;style_id=40132&amp;topic_id=7713263419964526106" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls2}" Title="梅朗雄称没有人能在军事上击败中国" Info="🔥9318699" EventData="https://www.toutiao.com/trending/7713187886937751571/?category_name=topic_innerflow&amp;event_type=hot_board&amp;log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713187886937751571%22%2C%22hot_board_impr_id%22%3A%222026112913223549494F3E90BBD7B6C561%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%A2%85%E6%9C%97%E9%9B%84%E7%A7%B0%E6%B2%A1%E6%9C%89%E4%BA%BA%E8%83%BD%E5%9C%A8%E5%86%9B%E4%BA%8B%E4%B8%8A%E5%87%BB%E8%B4%A5%E4%B8%AD%E5%9B%BD%22%7D&amp;rank=&amp;style_id=40132&amp;topic_id=7713187886937751571" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls3}" Title="外国观众眼中的高交会：真的太酷了" Info="🔥8431907" EventData="https://www.toutiao.com/article/7713362397422961195" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls4}" Title="国乒夺混团世界杯开门红" Info="🔥7629505" EventData="https://www.toutiao.com/trending/7713447433992146468/?category_name=topic_innerflow&amp;event_type=hot_board&amp;log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%225%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713447433992146468%22%2C%22hot_board_impr_id%22%3A%222026112913223549494F3E90BBD7B6C561%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%9B%BD%E4%B9%92%E5%A4%BA%E6%B7%B7%E5%9B%A2%E4%B8%96%E7%95%8C%E6%9D%AF%E5%BC%80%E9%97%A8%E7%BA%A2%22%7D&amp;rank=&amp;style_id=40132&amp;topic_id=7713447433992146468" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls5}" Title="火箭狂胜残阵76人" Info="🔥6903462" EventData="https://www.toutiao.com/trending/7713435480771005993/?category_name=topic_innerflow&amp;event_type=hot_board&amp;log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%225%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713435480771005993%22%2C%22hot_board_impr_id%22%3A%222026112913223549494F3E90BBD7B6C561%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E7%81%AB%E7%AE%AD%E7%8B%82%E8%83%9C%E6%AE%8B%E9%98%B576%E4%BA%BA%22%7D&amp;rank=&amp;style_id=40132&amp;topic_id=7713435480771005993" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls6}" Title="开舱手苏黎明将迎神二十三乘组回家" Info="🔥6246510" EventData="https://www.toutiao.com/trending/7713394887157334578/?category_name=topic_innerflow&amp;event_type=hot_board&amp;log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2215%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713394887157334578%22%2C%22hot_board_impr_id%22%3A%222026112913223549494F3E90BBD7B6C561%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%BC%80%E8%88%B1%E6%89%8B%E8%8B%8F%E9%BB%8E%E6%98%8E%E5%B0%86%E8%BF%8E%E7%A5%9E%E4%BA%8C%E5%8D%81%E4%B8%89%E4%B9%98%E7%BB%84%E5%9B%9E%E5%AE%B6%22%7D&amp;rank=&amp;style_id=40132&amp;topic_id=7713394887157334578" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls7}" Title="男子失明36年种20亩地养21头猪" Info="🔥5652076" EventData="https://www.toutiao.com/trending/7712457523685441577/?category_name=topic_innerflow&amp;event_type=hot_board&amp;log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%221%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227712457523685441577%22%2C%22hot_board_impr_id%22%3A%222026112913223549494F3E90BBD7B6C561%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E7%94%B7%E5%AD%90%E5%A4%B1%E6%98%8E36%E5%B9%B4%E7%A7%8D20%E4%BA%A9%E5%9C%B0%E5%85%BB21%E5%A4%B4%E7%8C%AA%22%7D&amp;rank=&amp;style_id=40132&amp;topic_id=7712457523685441577" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls8}" Title="马克沁机枪竟成拦截无人机防空利器" Info="🔥5114210" EventData="https://www.toutiao.com/trending/7713408415569022483/?category_name=topic_innerflow&amp;event_type=hot_board&amp;log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2213%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713408415569022483%22%2C%22hot_board_impr_id%22%3A%222026112913223549494F3E90BBD7B6C561%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E9%A9%AC%E5%85%8B%E6%B2%81%E6%9C%BA%E6%9E%AA%E7%AB%9F%E6%88%90%E6%8B%A6%E6%88%AA%E6%97%A0%E4%BA%BA%E6%9C%BA%E9%98%B2%E7%A9%BA%E5%88%A9%E5%99%A8%22%7D&amp;rank=&amp;style_id=40132&amp;topic_id=7713408415569022483" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls9}" Title="国际乒联主席：中国球迷是发展关键" Info="🔥4627529" EventData="https://www.toutiao.com/trending/7713424744628044338/?category_name=topic_innerflow&amp;event_type=hot_board&amp;log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713424744628044338%22%2C%22hot_board_impr_id%22%3A%222026112913223549494F3E90BBD7B6C561%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%9B%BD%E9%99%85%E4%B9%92%E8%81%94%E4%B8%BB%E5%B8%AD%EF%BC%9A%E4%B8%AD%E5%9B%BD%E7%90%83%E8%BF%B7%E6%98%AF%E5%8F%91%E5%B1%95%E5%85%B3%E9%94%AE%22%7D&amp;rank=&amp;style_id=40132&amp;topic_id=7713424744628044338" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls10}" Title="国乒职业生涯不再单行道" Info="🔥4187161" EventData="https://www.toutiao.com/trending/7712892725305065514/?category_name=topic_innerflow&amp;event_type=hot_board&amp;log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%221%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227712892725305065514%22%2C%22hot_board_impr_id%22%3A%222026112913223549494F3E90BBD7B6C561%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%9B%BD%E4%B9%92%E8%81%8C%E4%B8%9A%E7%94%9F%E6%B6%AF%E4%B8%8D%E5%86%8D%E5%8D%95%E8%A1%8C%E9%81%93%22%7D&amp;rank=&amp;style_id=40132&amp;topic_id=7712892725305065514" Type="Clickable"/>
+<Grid>
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="1*" />
+</Grid.ColumnDefinitions>
+<local:MyButton Grid.Column="0" Margin="0,10,10,0" Height="35" Text="查看更多……" EventType="打开网页" EventData="https://www.toutiao.com/" />
+</Grid>
+</StackPanel>
+</UniformGrid>
+</StackPanel>
+</local:MyCard>
+<local:MyCard Title="🔥 新闻热点" Margin="0,0,0,15" CanSwap="True" IsSwapped="False">
+<StackPanel Margin="25,40,23,15">
+<UniformGrid Columns="2" Margin="0,0,0,8">
+<StackPanel Margin="0,2,10,8">
+<TextBlock Margin="0,4,0,6" FontWeight="Bold" Text="🐧 腾讯新闻" />
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls1}" Title="【习声回响·聆听温暖中国】初心如炬 奏响和美乡村幸福曲" Info="2026-11-27 09:03:54 | 天刚蒙蒙亮，江西于都县梓山富硒蔬菜产业园里已经热闹起来。连片蔬菜大棚内绿意盎然，产业园大棚务工组组长曾红梅和乡亲们穿梭其中摘菜，择菜、分拣、装箱……一派繁忙景象。“前几天，我们刚刚收完哈密瓜，打包销往粤港澳大湾区，现在我们又种上了牛心甘蓝，特色作物轮作，村民收入不断。”曾红梅说。于都县梓山富硒蔬菜产..." EventData="https://view.inews.qq.com/a/20261127A057A400" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls2}" Title="歼-35A落地珠海，将首次静态展示！" Info="2026-11-29 09:26:08 | 歼-35A落地珠海，将首次静态展示！" EventData="https://view.inews.qq.com/a/20261129V06SZF00" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls3}" Title="视频丨新疆油田天然气日产突破1700万立方米 创历史新高" Info="2026-11-29 06:16:11 | 记者今天从中石油获悉，我国西部千万吨级大油田——新疆油田天然气日产量首次突破1700万立方米，创下投产以来历史最高水平。地处准噶尔盆地的新疆油田是国家重要油气生产基地。今年以来，多个区块一批新井陆续投入生产，同时深挖老井产气潜力。中国石油新疆油田勘探事业部天山天然气项目经理部经理 杜宗和：通过钻井提速攻..." EventData="https://view.inews.qq.com/a/20261129A05AX800" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls4}" Title="冰雪季来了 解锁今年新玩法" Info="2026-11-28 14:18:00 | 文案：高畅 设计：穆问春（新华网原创新闻作品）..." EventData="https://view.inews.qq.com/a/20261128A09K1Q00" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls5}" Title="央行：大额存单个人认购起点降为10万元" Info="2026-11-29 07:02:12 | 原标题：中国人民银行公布管理办法大额存单个人认购起点降为十万元（政策速递）11月27日，中国人民银行公布《大额存单管理办法》，自2027年3月21日起施行，原《大额存单管理暂行办法》同时废止。根据办法，个人和机构投资人认购大额存单起点金额分别下调至10万元和500万元。数据显示：2025年末，具备大额存单发行资格的金融..." EventData="https://view.inews.qq.com/a/20261129A056O300" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls6}" Title="比利时喜迎中国大熊猫“冉冉”" Info="2026-11-29 06:23:55 | 中国大熊猫“冉冉”28日上午乘机抵达比利时布鲁塞尔机场，并于当天下午抵达位于布吕热莱特的天堂动物园，延续中比大熊猫保护研究合作。11月28日，人们在比利时布吕热莱特的天堂动物园迎接大熊猫“冉冉”。新华社记者 翁忻旸 摄11月28日，人们在比利时布吕热莱特的天堂动物园迎接大熊猫“冉冉”。新华社记者 翁忻旸 摄11月2..." EventData="https://view.inews.qq.com/a/20261129A04VW400" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls7}" Title="视频丨外国观众眼中的高交会：真的太酷了" Info="2026-11-29 07:04:20 | 第二十八届中国国际高新技术成果交易会28日在广东深圳闭幕。高交会一直是科技领域的风向标，下面通过几位外国观众的视角，看看高交会上有哪些新鲜事。在一个新上市的AI同传耳机展位上，记者发现了这位正在体验新品的外国观众。这个全新的产品体验令他非常兴奋。记者也戴上耳机，和他展开了一场借助AI翻译的跨语言交流。记者：像这样的一个产品，你也是第一次体验吗？南非观众 保尔：这是我第一次体验这样的产品。对于经常在世界各地旅行的人来说它太实用了，完全可以改变以往的旅行体验。我真的很想买一个，这是个很棒的产品。他是一位来自南非的投资人，此行专程来中国考察人工智能和机器人产业，寻找潜在的投资机会。他们连续两天沉浸式..." EventData="https://view.inews.qq.com/a/20261129A0578S00" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls8}" Title="汽车改装新规呼之欲出 车企怎样掘金万亿新赛道" Info="2026-11-29 08:42:23 | 本月，工信部等多部门就《汽车改装管理办法（征求意见稿）》公开征求意见，提出建立改装项目清单和“一车一档”制度。这是国家层面第一个系统性的汽车改装管理文件，把长期悬而未决的“什么能改、谁来改、改完算不算数”三个问题，一并给出答案。当改装从“灰色地带”走向规范化，消费者的个性化需求怎么得到更充分的满足？..." EventData="https://view.inews.qq.com/a/20261129A0693P00" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls9}" Title="视频丨入冬旧羽绒服“焕新”走俏，带动绿色消费" Info="2026-11-29 03:57:00 | 冬天一到，几千元的品牌羽绒服让人直呼太贵。今年秋冬，理性省钱新消费在常州走红：羽绒服翻新、改款、补绒、重做，羽绒服翻新小店迎来全年最忙旺季，旧羽绒服焕新成为冬日消费新趋势。 凌晨开工多家羽绒服改造店爆满在常州新北区农贸市场，多家羽绒服翻新门店早早爆满。店主每天清晨6点多开工，咨询电话不断，到店顾客络绎..." EventData="https://view.inews.qq.com/a/20261129A03GB400" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls10}" Title="多地公交不再逢站必停，“响应式停靠”如何提升公交效率" Info="2026-11-29 11:19:10 | 说到公交车，很多人的传统印象还是逢站必停。而这几年国内一些地方已经陆续开始探索、推广公交车的“响应式停靠”，乘客通过车上的按钮发出下车信号，对于没有人上下车的站点，司机可以越站不停。12月1日，这种“响应式停靠”将在浙江杭州的公交车上全面推行。沿途减少停靠，公交车能快多少？乘车体验有什么不同？降本增效..." EventData="https://view.inews.qq.com/a/20261129A080WZ00" Type="Clickable"/>
+<Grid>
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="1*" />
+</Grid.ColumnDefinitions>
+<local:MyButton Grid.Column="0" Margin="0,10,10,0" Height="35" Text="查看更多……" EventType="打开网页" EventData="https://www.qq.com/" />
+</Grid>
+</StackPanel>
+<StackPanel Margin="0,2,10,8">
+<TextBlock Margin="0,4,0,6" FontWeight="Bold" Text="🆕 网易新闻" />
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls1}" Title="17分大逆转，三状元被挤出前10！4战飙19记三分 又一勇士弃将爆种" Info="2026-11-29 12:55:15 | 锅子篮球" EventData="https://m.163.com/news/article/LCTESV1E0529K9AI.html" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls2}" Title="西部排名又变了：雷霆爆冷连败，火箭高歌猛进，4队排名互换" Info="2026-11-29 12:51:00 | 篮球大视野" EventData="https://m.163.com/news/article/LCTEL5P70529AUVU.html" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls3}" Title="“曝柳岩印小天已婚生子”冲上热搜，印小天工作室回应：这也太扯了" Info="2026-11-29 12:51:24 | 极目新闻" EventData="https://m.163.com/news/article/LCTELTKK053469LG.html" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls4}" Title="印小天工作室否认印小天和柳岩已婚生子：这也太扯了" Info="2026-11-29 12:51:24 | 极目新闻" EventData="https://m.163.com/news/article/LCTELTK1053469LG.html" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls5}" Title="38分狂胜76人！阿杜严重摸鱼被DNP！雷霆接下来，该输CBA球队了" Info="2026-11-29 12:48:25 | 贵圈真乱" EventData="https://m.163.com/news/article/LCTEGETT0549MDUM.html" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls6}" Title="男子连赶两场酒局乘出租车回家 中途异常被送医后死亡" Info="2026-11-29 12:41:28 | 上观新闻" EventData="https://m.163.com/news/article/LCTE3NBB055040N3.html" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls7}" Title="11战10胜，火箭狂胜38分创新高！76人战略性放弃，三巨头错峰出行" Info="2026-11-29 12:26:58 | 锅子篮球" EventData="https://m.163.com/news/article/LCTD95PF0529K9AI.html" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls8}" Title="伊朗用“星链”打美军，美军还在蹭“星盾”低价套餐，马斯克大怒" Info="2026-11-29 12:28:50 | 澎湃新闻" EventData="https://m.163.com/news/article/LCTDCJ0400019B3E.html" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls9}" Title="38分惨败！马克西17+2+7，最后11秒，马克西来到场边，提前和谢泼德拥抱致意" Info="2026-11-29 11:55:42 | 担酒" EventData="https://m.163.com/news/article/LCTBFTDQ0529WK40.html" Type="Clickable"/>
+<local:MyListItem Style="{StaticResource Items}" Logo="{StaticResource Urls10}" Title="詹姆斯伤缺，残阵76人93-131惨败火箭！谁是输球罪魁？数据不说谎" Info="2026-11-29 11:50:33 | 小火箭爱体育" EventData="https://m.163.com/news/article/LCTB6GG50552QRY4.html" Type="Clickable"/>
+<Grid>
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="1*" />
+</Grid.ColumnDefinitions>
+<local:MyButton Grid.Column="0" Margin="0,10,0,0" Height="35" Text="查看更多……" EventType="打开网页" EventData="https://www.163.com/" />
+</Grid>
+</StackPanel>
+</UniformGrid>
+</StackPanel>
+</local:MyCard>
+<Grid Margin="0,0,0,8">
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="1*" />
+<ColumnDefinition Width="100" />
+<ColumnDefinition Width="1*" />
+</Grid.ColumnDefinitions>
+<Line X1="0" X2="100" Stroke="{DynamicResource ColorBrush3}" StrokeThickness="1.5" Stretch="Fill" Grid.Column="0" />
+<TextBlock Text="ℹ️ 关于主页" FontSize="15" Foreground="{DynamicResource ColorBrush4}" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" />
+<Line X1="0" X2="100" Stroke="{DynamicResource ColorBrush3}" StrokeThickness="1.5" Stretch="Fill" Grid.Column="2" />
+</Grid>
+<Border Margin="-25,0,-25,-10" CornerRadius="0" BorderThickness="0,0,0,0" Background="#80ffffff">
+<StackPanel Margin="25,25,23,15">
+<TextBlock TextWrapping="Wrap" Margin="0,0,0,10" FontSize="22" FontWeight="Bold">其他</TextBlock>
+<local:MyCard Margin="0,5,0,15" CanSwap="False">
+<StackPanel Margin="5,5,5,5">
+<local:MyListItem Margin="0,0,0,0" EventType="打开帮助" Title="更多……" Info="友情链接、关于作者……" EventData="https://pcl.wyc-w.top/pages/links.json" Type="Clickable"/>
+</StackPanel>
+</local:MyCard>
+<TextBlock TextWrapping="Wrap" Margin="0,0,0,10" FontSize="22" FontWeight="Bold">「今日」新闻热点主页</TextBlock>
+<local:MyIconTextButton Margin="0,0,0,0" Height="35" HorizontalAlignment="Left" Text="GitHub项目主页" EventType="打开网页" EventData="https://github.com/EYicheng/PCL2-TodayHomepage" Grid.Column="1" LogoScale="0.8" ColorType="Highlight" Logo="M41.4395 69.3848C28.8066 67.8535 19.9062 58.7617 19.9062 46.9902C19.9062 42.2051 21.6289 37.0371 24.5 33.5918C23.2559 30.4336 23.4473 23.7344 24.8828 20.959C28.7109 20.4805 33.8789 22.4902 36.9414 25.2656C40.5781 24.1172 44.4062 23.543 49.0957 23.543C53.7852 23.543 57.6133 24.1172 61.0586 25.1699C64.0254 22.4902 69.2891 20.4805 73.1172 20.959C74.457 23.543 74.6484 30.2422 73.4043 33.4961C76.4668 37.1328 78.0937 42.0137 78.0937 46.9902C78.0937 58.7617 69.1934 67.6621 56.3691 69.2891C59.623 71.3945 61.8242 75.9883 61.8242 81.252L61.8242 91.2051C61.8242 94.0762 64.2168 95.7031 67.0879 94.5547C84.4102 87.9512 98 70.6289 98 49.1914C98 22.1074 75.9883 6.69539e-07 48.9043 4.309e-07C21.8203 1.92261e-07 -1.9479e-07 22.1074 -4.3343e-07 49.1914C-6.20631e-07 70.4375 13.4941 88.0469 31.6777 94.6504C34.2617 95.6074 36.75 93.8848 36.75 91.3008L36.75 83.6445C35.4102 84.2188 33.6875 84.6016 32.1562 84.6016C25.8398 84.6016 22.1074 81.1563 19.4277 74.7441C18.375 72.1602 17.2266 70.6289 15.0254 70.3418C13.877 70.2461 13.4941 69.7676 13.4941 69.1934C13.4941 68.0449 15.4082 67.1836 17.3223 67.1836C20.0977 67.1836 22.4902 68.9063 24.9785 72.4473C26.8926 75.2227 28.9023 76.4668 31.2949 76.4668C33.6875 76.4668 35.2187 75.6055 37.4199 73.4043C39.0469 71.7773 40.291 70.3418 41.4395 69.3848Z" />
+<local:MyIconTextButton Margin="0,0,0,0" Height="35" HorizontalAlignment="Left" Text="版权信息" EventType="打开网页" EventData="https://github.com/EYicheng/PCL2-TodayHomepage/blob/main/README.md#%E7%89%88%E6%9D%83%E5%A3%B0%E6%98%8E" Grid.Column="1" LogoScale="0.8" ColorType="Highlight" Logo="M8.75.75V2h.985c.304 0 .603.08.867.231l1.29.736c.038.022.08.033.124.033h2.234a.75.75 0 0 1 0 1.5h-.427l2.111 4.692a.75.75 0 0 1-.154.838l-.53-.53.529.531-.001.002-.002.002-.006.006-.006.005-.01.01-.045.04c-.21.176-.441.327-.686.45C14.556 10.78 13.88 11 13 11a4.498 4.498 0 0 1-2.023-.454 3.544 3.544 0 0 1-.686-.45l-.045-.04-.016-.015-.006-.006-.004-.004v-.001a.75.75 0 0 1-.154-.838L12.178 4.5h-.162c-.305 0-.604-.079-.868-.231l-1.29-.736a.245.245 0 0 0-.124-.033H8.75V13h2.5a.75.75 0 0 1 0 1.5h-6.5a.75.75 0 0 1 0-1.5h2.5V3.5h-.984a.245.245 0 0 0-.124.033l-1.289.737c-.265.15-.564.23-.869.23h-.162l2.112 4.692a.75.75 0 0 1-.154.838l-.53-.53.529.531-.001.002-.002.002-.006.006-.016.015-.045.04c-.21.176-.441.327-.686.45C4.556 10.78 3.88 11 3 11a4.498 4.498 0 0 1-2.023-.454 3.544 3.544 0 0 1-.686-.45l-.045-.04-.016-.015-.006-.006-.004-.004v-.001a.75.75 0 0 1-.154-.838L2.178 4.5H1.75a.75.75 0 0 1 0-1.5h2.234a.249.249 0 0 0 .125-.033l1.288-.737c.265-.15.564-.23.869-.23h.984V.75a.75.75 0 0 1 1.5 0Zm2.945 8.477c.285.135.718.273 1.305.273s1.02-.138 1.305-.273L13 6.327Zm-10 0c.285.135.718.273 1.305.273s1.02-.138 1.305-.273L3 6.327Z" />
+<local:MyHint Margin="12,10,0,4" Text="重要声明：本系统生成的新闻内容来自第三方 API，新闻内容版权属于原始媒体机构。本主页仅提供技术整合，不对第三方内容的版权负责，用户需自行确保合规使用。" />
+<TextBlock TextWrapping="Wrap" Margin="12,4,0,10" FontSize="14">Copyright © EYicheng 2025-2026</TextBlock>
+</StackPanel>
+</Border>
+</StackPanel>

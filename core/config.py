@@ -167,7 +167,9 @@ class ConfigManager:
             'lidong_snow_enabled': True,
             'newyear_fireworks_enabled': True,
             'homepage_mode': 'preset',
-            'homepage_preset': 'minecraft_news',
+            'homepage_preset': 'mcnews',
+            'homepage_online_url': 'https://news.bugjump.net',
+            'homepage_custom_path': '',
             'homepage_local_path': '',
             'version_settings': {},
         }

@@ -38,7 +38,7 @@ from ui.widgets.news_visuals import (
 )
 from ui.widgets.toast import show_toast
 
-NEWS_URL = 'https://mcnews.meloong.com'
+NEWS_URL = 'https://news.bugjump.net'
 NEWS_AUTO_REFRESH_SECONDS = 15 * 60
 REFRESH_COOLDOWN_SECONDS = 5.0
 MAX_NEWS_XAML_BYTES = 8 * 1024 * 1024

@@ -1,0 +1,293 @@
+<local:MyCard Title="" Margin="0,0,0,15" CanSwap="False"  IsSwaped="false">
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,-175,0,0"  Panel.ZIndex="2">
+    <Image Height="10" HorizontalAlignment="Left" Margin="0,85,0,0" Source="https://i.sodamc.com/test/info.png" />
+    <Image Height="10" HorizontalAlignment="Left" Margin="-10,85,0,0" Source="https://i.sodamc.com/test/info.png" />
+    <Image Height="10" HorizontalAlignment="Left" Margin="-10,85,0,0" Source="https://i.sodamc.com/test/info.png" />
+    </StackPanel>
+     <Rectangle Width="2000" Height="100"  Panel.ZIndex="1">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#B837FA" Offset="0.0"/>
+                    <GradientStop Color="#15ECFF" Offset="0.5"/>
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+<StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Panel.ZIndex="2">
+    <Image Height="10" HorizontalAlignment="Left" Margin="0,90,0,0" Source="https://i.sodamc.com/test/info.png" />
+    <Image Height="10" HorizontalAlignment="Left" Margin="-10,90,0,0" Source="https://i.sodamc.com/test/info.png" />
+    <Image Height="10" HorizontalAlignment="Left" Margin="-10,90,0,0" Source="https://i.sodamc.com/test/info.png" />
+</StackPanel>
+ <TextBlock  Margin="50,20,0,15"  Panel.ZIndex="2" Text="MINECRAFT皮肤推荐 " Foreground="#fff" FontSize="24">
+</TextBlock>
+ <TextBlock  Margin="50,50,0,15" FontFamily="Ink Free" Panel.ZIndex="2" Text="Thank you for subscribing to this page！！" Foreground="#fff" FontSize="13">
+    <TextBlock.Effect>
+        <DropShadowEffect  Color="#fff" Direction="320" ShadowDepth="0" BlurRadius="30" Opacity="1" />
+    </TextBlock.Effect>
+</TextBlock>
+    
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="right" Margin="86,66,0,0"  Panel.ZIndex="3" >
+     
+        <local:MyTextButton  HorizontalAlignment="right"
+            Text="[反馈贴]   " Margin="3,0,0,0" EventType="打开网页" EventData="https://sodamc.com/45080-44052300.html" />
+    </StackPanel>
+</local:MyCard><!-- 组 -->
+<Viewbox>
+    <StackPanel Orientation="Horizontal">
+        <!-- 项目1 -->
+        <local:MyCard Margin="0,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/229663?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=229663" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Emily" />
+        </local:MyCard>        <!-- 项目2 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/89390?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=89390" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Louise" />
+        </local:MyCard>        <!-- 项目3 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/350193?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=350193" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Evelyn Watts" />
+        </local:MyCard>        <!-- 项目4 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/413568?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=413568" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Kinney" />
+        </local:MyCard>    </StackPanel>
+</Viewbox>
+<!-- 组 -->
+<Viewbox>
+    <StackPanel Orientation="Horizontal">
+        <!-- 项目5 -->
+        <local:MyCard Margin="0,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/207843?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=207843" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Kendall Chan" />
+        </local:MyCard>        <!-- 项目6 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/202749?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=202749" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Dorsey" />
+        </local:MyCard>        <!-- 项目7 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/355372?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=355372" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Yaretzi Roberson" />
+        </local:MyCard>        <!-- 项目8 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/189496?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=189496" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Monroe" />
+        </local:MyCard>    </StackPanel>
+</Viewbox>
+<!-- 组 -->
+<Viewbox>
+    <StackPanel Orientation="Horizontal">
+        <!-- 项目9 -->
+        <local:MyCard Margin="0,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/370107?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=370107" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Miller" />
+        </local:MyCard>        <!-- 项目10 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/424093?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=424093" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="9744651085686051892" />
+        </local:MyCard>        <!-- 项目11 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/81614?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=81614" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Madeleine" />
+        </local:MyCard>        <!-- 项目12 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/138382?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=138382" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Kyler Burch" />
+        </local:MyCard>    </StackPanel>
+</Viewbox>
+<!-- 组 -->
+<Viewbox>
+    <StackPanel Orientation="Horizontal">
+        <!-- 项目13 -->
+        <local:MyCard Margin="0,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/295591?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=295591" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Jordyn Campos" />
+        </local:MyCard>        <!-- 项目14 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/264502?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=264502" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Molly" />
+        </local:MyCard>        <!-- 项目15 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/57657?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=57657" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Hall" />
+        </local:MyCard>        <!-- 项目16 -->
+        <local:MyCard Margin="20,0,0,50" CanSwap="False" IsSwaped="False">
+            <Image HorizontalAlignment="Center" Margin="0,0,0,100" Source="https://forgepixel.com/preview/94954?height=150&amp;png">
+              
+            </Image>
+            <Rectangle Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#08C0FB" Offset="0.0" />
+                        <GradientStop Color="#44FFD9" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <local:MyButton Width="449" Height="100" HorizontalAlignment="left" Margin="0,0,0,-436" Panel.ZIndex="1" Padding="25,0,25,0" Text="" EventType="打开网页" EventData="https://forgepixel.com/pclview.php?tid=94954" />
+            <TextBlock FontSize="52" FontWeight="Bold" MaxWidth="449" HorizontalAlignment="Center" FontFamily="微软雅黑" Margin="-6,451,0,-0" IsHitTestVisible="False" Panel.ZIndex="2" Text="Bella Ellis" />
+        </local:MyCard>    </StackPanel>
+</Viewbox>

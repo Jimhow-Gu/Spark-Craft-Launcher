@@ -1,9 +1,41 @@
 import os
+import sys
+from pathlib import Path
+
 os.environ["QT_OPENGL"] = "software"   # 降低 OpenGL 栈冲突风险
-# 使用 Windows Media Foundation，避免打包 Qt 自带的 FFmpeg 运行库。
+
+
+def _media_backend() -> str:
+    """Win10 的 Media Foundation 解码器较旧，优先用随包 FFmpeg；Win11 用 WMF。"""
+
+    if sys.platform != 'win32':
+        return 'windows'
+    try:
+        build = int(sys.getwindowsversion().build)
+    except Exception:
+        build = 0
+    if build and build >= 22000:
+        return 'windows'
+    base = getattr(sys, '_MEIPASS', '')
+    if not base:
+        try:
+            import importlib.util
+            spec = importlib.util.find_spec('PySide6')
+            base = str(Path(spec.origin).parent) if spec and spec.origin else ''
+        except Exception:
+            base = ''
+    for root in (
+        os.path.join(str(base), 'PySide6', 'plugins', 'multimedia'),
+        os.path.join(str(base), 'plugins', 'multimedia'),
+    ):
+        if os.path.isfile(os.path.join(root, 'ffmpegmediaplugin.dll')):
+            return 'ffmpeg'
+    return 'windows'
+
+
 # 必须在任何 PySide6.QtMultimedia 导入之前设置；同时清掉可能从父进程
-# 继承的 FFmpeg 专用变量，避免 Qt 仍选 FFmpeg。
-os.environ["QT_MEDIA_BACKEND"] = "windows"
+# 继承的 FFmpeg 专用变量，避免 Qt 误用外部解码器配置。
+os.environ["QT_MEDIA_BACKEND"] = _media_backend()
 for _ffmpeg_env in (
     "QT_FFMPEG_DECODING_HW_DEVICE_TYPES",
     "QT_FFMPEG_ENCODING_HW_DEVICE_TYPES",
@@ -13,8 +45,9 @@ for _ffmpeg_env in (
 
 import ctypes
 import logging
-import sys
-from pathlib import Path
+
+
+_DLL_DIR_HANDLES = []
 
 
 def _prepare_qt_runtime():
@@ -33,6 +66,14 @@ def _prepare_qt_runtime():
             ctypes.windll.kernel32.SetDllDirectoryW(str(base))
         except Exception:
             pass
+        # FFmpeg 回退 DLL 位于 _MEIPASS/PySide6；显式加入 DLL 搜索目录，
+        # 否则 Win10 选择 ffmpeg 后端时可能找不到 avcodec/avformat。
+        for folder in (base, base / "PySide6"):
+            try:
+                if folder.is_dir():
+                    _DLL_DIR_HANDLES.append(os.add_dll_directory(str(folder)))
+            except (AttributeError, OSError):
+                pass
 
 
 _prepare_qt_runtime()

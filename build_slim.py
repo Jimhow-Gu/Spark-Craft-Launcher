@@ -4,7 +4,7 @@
 Requirements:
 - Python 3.10 with PyInstaller 6.x and PySide6 (same environment as the normal build)
 
-Media playback uses Windows Media Foundation, so no FFmpeg DLLs are bundled.
+Media playback uses Windows Media Foundation on Win11 and bundled FFmpeg on Win10.
 The build keeps all static Qt image-format plugins. UPX is disabled.
 The exe icon is sparkler_neutral.ico; runtime taskbar icons are switched by theme.
 """
@@ -76,13 +76,16 @@ def inspect():
         lowered = {str(name).replace("/", "\\").lower(): name for name in toc}
         if "pyside6\\plugins\\multimedia\\windowsmediaplugin.dll" not in lowered:
             fail("Windows Media Foundation 插件丢失")
-        if "pyside6\\plugins\\multimedia\\ffmpegmediaplugin.dll" in lowered:
-            fail("归档中仍包含 FFmpeg 多媒体插件")
-        for name in lowered:
-            base = name.rsplit("\\", 1)[-1]
-            if base.startswith(("avcodec-", "avformat-", "avutil-",
-                                "swscale-", "swresample-")):
-                fail(f"归档中仍包含 FFmpeg DLL: {name}")
+        if "pyside6\\plugins\\multimedia\\ffmpegmediaplugin.dll" not in lowered:
+            fail("FFmpeg 多媒体插件丢失（Win10 回退需要）")
+        ffmpeg_dlls = [
+            name for name in lowered
+            if name.rsplit("\\", 1)[-1].startswith((
+                "avcodec-", "avformat-", "avutil-", "swscale-", "swresample-",
+            ))
+        ]
+        if not ffmpeg_dlls:
+            fail("FFmpeg 运行库丢失（Win10 回退需要）")
         for plugin in IMAGE_PLUGINS:
             name = f"pyside6\\plugins\\imageformats\\{plugin}"
             if name not in lowered:
