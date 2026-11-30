@@ -2,15 +2,16 @@
 
 ## 结论
 
-DLL54 为本地修复构建，已完成测试与冒烟；暂未推送发布。这一版完成 PCL 主页/新闻页 UI 适配、图片加载
-占位、刷新加载模块、页面切换加载遮罩、主页下载事件与按钮交互修复；同时为
-所有 Windows 优先使用随包 FFmpeg 解码（支持 HEVC/hvc1），仅插件缺失时退回 Media Foundation。
-本版增加 HEVC 解码支持并缩小 Black 字体子集，onefile 约 37.7 MB。
+DLL54 为当前正式发布。这一版完成 PCL 主页/新闻页 UI 适配、图片加载占位、
+刷新加载模块、页面切换加载遮罩、主页下载事件与按钮交互修复；同时为所有
+Windows 优先使用随包 FFmpeg 解码（支持 HEVC/hvc1），并加入更新包/组件包
+多源测速、共用 GitHub 候选线路和组件完整性校验。本版增加 HEVC 解码支持并
+缩小 Black 字体子集，onefile 约 37.7 MB。
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
-| DLL54 本地 onefile | 37,680,395 字节 | `a16abc69e924bf9051cd140a3325d9485506e2f3632093adeb0bb7d0ec61fdd2` |
-| DLL54 本地 zip | 37,365,974 字节 | `2f09960e2a1136661435558362a5921383f5ef3fa2f9dd5370ce57836ab7cad3` |
+| DLL54 正式 onefile | 37,695,870 字节 | `6ca50d7818897af07ce212ef65bfb55b7d0b64f85083ee0922dfab9d0837b10a` |
+| DLL54 正式 zip | 37,381,402 字节 | `1ba5125763de83af60d6fa8d1930abd3c7126b6ad479acc9fd8fb65f1ffa7009` |
 | DLL53 正式 onefile | 39,010,885 字节 | `895704191b971b35927c4d75d77619d13f9089e1289247a9e76b380341b02964` |
 | DLL53 正式 zip | 38,696,087 字节 | `453922473e13248137bc296134a409b7eac7fb4bb5600f494f96a1572fac48f0` |
 | DLL52 正式 onefile | 30,032,484 字节 | `e2d5d83e9565f6456ae684578ab9704f17c5cdbd31469e64729eb4fe0236ea27` |
@@ -63,8 +64,11 @@ DLL54 为本地修复构建，已完成测试与冒烟；暂未推送发布。�
 ## DLL54 更新
 
 - 背景视频失败缓存增加解码后端与构建号标记；旧的 WMF 失败记录不再阻止 FFmpeg 重试，`Si.mp4`（HEVC/hvc1）可在 Win10 重新解码。
-- 所有 Windows 优先使用随包 FFmpeg 多媒体后端；仅当随包插件缺失时才退回 WMF。
-- 精简 Black 字重子集（保留 UI 常用字符，缺失字符回退系统字体），onefile 从 39,010,885 字节降至 37,680,395 字节，减少 1,330,490 字节。
+- 所有 Windows 优先使用随包 FFmpeg 多媒体后端；启动时同时检查插件和 `avcodec/avformat/avutil/swscale/swresample`，任一缺失才退回 WMF。
+- 更新包和组件包共用 GitHub 候选线路；自动模式按 Range 测速排序，失败源保留原顺序回退。
+- 新增组件清单、严格大小/SHA-256 校验、ABI 校验、Zip Slip/ADS/压缩炸弹防护和原子安装；组件目录被占用时重试并保留 `.bak`。
+- 精简 Black 字重子集（保留 UI 常用字符），系统字体优先，缺失时才使用内置字体。
+- onefile 从 39,010,885 字节降至 37,695,870 字节，减少 1,315,015 字节。
 - 排除未使用的 pydoc/pydoc_data/win32con/win32api 模块。
 
 ## DLL53 更新
@@ -357,7 +361,8 @@ DLL39 onefile 为 36,662,822 字节；DLL44 为 29,926,348 字节，减少
 - 移除 PyInstaller Tcl/Tk 闪屏（约 1.5 MB 压缩后）；
 - 保留 WMF 插件 `windowsmediaplugin.dll`；
 - 保留 `qgif/qico/qjpeg/qwebp` 四个静态图片插件；
-- 字体仍只打包 HarmonyOS Sans SC Medium/Black 两个字重；
+- 字体仍只打包 HarmonyOS Sans SC Medium/Black 两个字重，但运行时优先使用
+  系统 Microsoft YaHei UI / Segoe UI，内置字体只作为系统字体缺失时的回退；
 - 重复的 VC 运行时按文件名只保留一份。
 
 媒体播放改走 Windows Media Foundation：

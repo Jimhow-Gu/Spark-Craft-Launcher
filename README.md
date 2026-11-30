@@ -162,8 +162,9 @@ Fabric / NeoForge / OptiFine 加载器图标。
 
 ### 标题与字体
 - 全局设置 → 启动器标题可自定义标题文字和颜色，颜色支持 `#RRGGBB` / `#AARRGGBB`，默认 `#4a9eff`。
-- 启动器会自动加载 `font/` 目录中的字体（当前使用 HarmonyOS Sans SC）并应用到整体 UI；
-  文件夹为空时回退到系统 Segoe UI。
+- 启动器优先使用系统 UI 字体（Microsoft YaHei UI / YaHei / JhengHei UI /
+  DengXian / SimHei / Segoe UI），系统没有合适字体时才加载 `font/` 目录中的
+  HarmonyOS Sans SC 作为回退。
 - 标题和标题颜色在输入时实时生效，无需点击应用按钮。
 - 下载完成或本地导入的整合包都会强制启用版本隔离，游戏目录位于 `versions/<整合包名>/`。
 - 整合包导入使用内置页面，不再弹出二级窗口。

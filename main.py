@@ -1,3 +1,4 @@
+import glob
 import os
 import sys
 from pathlib import Path
@@ -18,13 +19,33 @@ def _media_backend() -> str:
             base = str(Path(spec.origin).parent) if spec and spec.origin else ''
         except Exception:
             base = ''
-    for root in (
+    # 只看插件 DLL 不够：插件存在但 avcodec/avformat 被裁剪时，Qt 会在
+    # 播放时才报错。必须同时确认插件和至少一组编解码运行库都在。
+    roots = (
         os.path.join(str(base), 'PySide6', 'plugins', 'multimedia'),
         os.path.join(str(base), 'plugins', 'multimedia'),
-    ):
-        if os.path.isfile(os.path.join(root, 'ffmpegmediaplugin.dll')):
-            return 'ffmpeg'
-    # 随包 FFmpeg 缺失时才退回 Windows Media Foundation。
+    )
+    plugin = any(
+        os.path.isfile(os.path.join(root, 'ffmpegmediaplugin.dll'))
+        for root in roots
+    )
+    runtime_dirs = (
+        os.path.join(str(base), 'PySide6'),
+        str(base),
+        os.path.join(str(base), 'PySide6', 'bin'),
+    )
+    has_codec = any(
+        all(
+            glob.glob(os.path.join(root, f'{name}-*.dll'))
+            for name in (
+                'avcodec', 'avformat', 'avutil', 'swscale', 'swresample',
+            )
+        )
+        for root in runtime_dirs
+    )
+    if plugin and has_codec:
+        return 'ffmpeg'
+    # 随包 FFmpeg 不完整时才退回 Windows Media Foundation。
     return 'windows'
 
 

@@ -24,6 +24,7 @@ from urllib.parse import urlparse
 from core.config import ConfigManager
 from core.net import (DownloadCancelled, DownloadError, DownloadGate, HttpClient, hash_file, is_network_error_text)
 from core.version_sources import OFFICIAL, PISTON
+from core.source_race import SourceRanker
 
 logger = logging.getLogger('Downloading')
 
@@ -608,6 +609,7 @@ class DownloadClient:
         self._host_lock = threading.Lock()
         self._host_failures = {}
         self._host_down_until = {}
+        self._source_ranker = SourceRanker()
 
     @property
     def mode(self):
@@ -705,7 +707,17 @@ class DownloadClient:
             host = (urlparse(url).hostname or '').lower()
             return 1 if down.get(host, 0.0) > now else 0
 
-        return sorted(unique(urls), key=rank)
+        base = sorted(unique(urls), key=rank)
+        # 只有 auto 模式才让“当前网络速度”覆盖静态优先级；用户显式
+        # 选择 official/bmclapi 时尊重用户选择。
+        if self.source == 'auto' and len(base) > 1:
+            healthy_hosts = [u for u in base if rank(u) == 0]
+            down_hosts = [u for u in base if rank(u) == 1]
+            if len(healthy_hosts) > 1:
+                ranked = self._source_ranker.rank(healthy_hosts)
+                if ranked:
+                    base = ranked + down_hosts
+        return base
 
     def _mark_host_failure(self, url, error):
         if not is_network_error_text(str(error)):

@@ -1091,7 +1091,7 @@ class LaunchManager:
 
     def _format_mem(self, mem_str):
         text = str(mem_str or '').strip().upper()
-        match = re.match('^([\d.]+)([GMK]?)$', text)
+        match = re.match(r'^([\d.]+)([GMK]?)$', text)
         if not match:
             return '2G'
         value, unit = match.groups()

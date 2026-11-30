@@ -14,6 +14,7 @@ hiddenimports = [
     "core.single_instance",
     "core.memory",
     "core.update",
+    "core.components",
     "core.seasonal",
     "ui.widgets.java_download_dialog",
     "ui.widgets.update_dialog",

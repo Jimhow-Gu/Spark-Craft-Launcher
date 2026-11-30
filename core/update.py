@@ -17,26 +17,19 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from core.net import DownloadCancelled, DownloadError, HttpClient, hash_file
+from core.source_race import SourceRanker
+from core.download_routes import (
+    API_ACCELERATED, API_KGGITHUB, API_LATEST, asset_candidates,
+)
 from core.paths import safe_rmtree, scl_dir, set_launcher_base_dir
 from core.release_info import (
     CURRENT_VERSION, VERSION_DISPLAY, EXECUTABLE_BUILD,
 )
-REPO = 'Jimhow-Gu/Spark-Craft-Launcher'
-API_LATEST = f'https://api.github.com/repos/{REPO}/releases/latest'
-API_KGGITHUB = f'https://api.kkgithub.com/repos/{REPO}/releases/latest'
-API_ACCELERATED = f'https://gh-proxy.com/{API_LATEST}'
 # Release 元数据并发查询官方接口和可用镜像，避免单个接口超时拖慢检查。
 API_SOURCES = (
     API_KGGITHUB,
     API_LATEST,
     API_ACCELERATED,
-)
-# GitHub 下载加速线路。不同机房对镜像的连通性差异很大，尽量多留回退。
-DOWNLOAD_ACCELERATORS = (
-    'https://gh-proxy.com/',
-    'https://ghfast.top/',
-    'https://ghproxy.cc/',
-    'https://ghproxy.net/',
 )
 
 
@@ -44,90 +37,24 @@ def _download_candidates(info):
     '''生成更新附件的候选下载地址和所需请求头。'''
 
     info = dict(info or {})
-    browser_url = str(info.get('asset_url') or '').strip()
-    api_url = str(info.get('asset_api_url') or '').strip()
-    candidates = []
-    seen = set()
-
-    def add(url, headers=None):
-        url = str(url or '').strip()
-        if not url or url in seen:
-            return
-        seen.add(url)
-        candidates.append((url, dict(headers or {})))
-
-    # releases/download 页面通常由镜像直接缓存，先走这条路线；随后再用
-    # GitHub API 的 asset 接口兜底（它返回二进制流而不是 HTML 错误页）。
-    if browser_url.startswith(('https://github.com/', 'http://github.com/', 'https://objects.githubusercontent.com/')):
-        for prefix in DOWNLOAD_ACCELERATORS:
-            add(prefix + browser_url)
-
-    if api_url:
-        add(
-            'https://gh-proxy.com/' + api_url,
-            {'Accept': 'application/octet-stream'},
-        )
-        if api_url.startswith('https://api.github.com/'):
-            add(
-                api_url.replace('https://api.github.com/', 'https://api.kkgithub.com/', 1),
-                {'Accept': 'application/octet-stream'},
-            )
-        add(api_url, {'Accept': 'application/octet-stream'})
-
-    if browser_url:
-        add(browser_url)
-    return candidates
+    return asset_candidates(
+        str(info.get('asset_url') or ''),
+        str(info.get('asset_api_url') or ''),
+    )
 
 
 def _probe_update_candidates(candidates, timeout=4):
     """用 Range 读取一小段测吞吐，按速度排序；失败候选保留原顺序垫底。"""
 
     candidates = list(candidates or [])
-    if len(candidates) <= 2:
+    if len(candidates) <= 1:
         return candidates
-    from concurrent.futures import ThreadPoolExecutor, as_completed
-
-    def probe(item):
-        url, headers = item
-        client = None
-        try:
-            client = HttpClient(timeout=timeout, retries=1)
-            request_headers = dict(headers or {})
-            request_headers['Range'] = 'bytes=0-262143'
-            start = time.monotonic()
-            resp = client.session.get(
-                url,
-                headers=request_headers,
-                stream=True,
-                timeout=(3, 5),
-                verify=client._verify_certs,
-                allow_redirects=True,
-            )
-            if resp.status_code >= 400:
-                return item, 0.0
-            data = resp.raw.read(262144, decode_content=True) or b''
-            elapsed = max(0.001, time.monotonic() - start)
-            return item, len(data) / elapsed
-        except Exception:
-            return item, 0.0
-        finally:
-            if client is not None:
-                client.close()
-
-    ranked = []
-    with ThreadPoolExecutor(max_workers=max(1, min(4, len(candidates)))) as pool:
-        futures = [pool.submit(probe, item) for item in candidates]
-        for future in as_completed(futures):
-            try:
-                ranked.append(future.result())
-            except Exception:
-                continue
-    if not ranked:
-        return candidates
-    ranked.sort(key=lambda pair: pair[1], reverse=True)
-    return [item for item, speed in ranked if speed > 0] + [
-        item for item, speed in ranked if speed <= 0
-    ]
+    ranker = SourceRanker(
+        ttl=60.0,
+        timeout=(max(2.0, timeout - 1.0), max(4.0, timeout + 1.0)),
+        cache=False,
+    )
+    return ranker.rank_candidates(candidates, force=True)
 
 
 def _download_urls(url):

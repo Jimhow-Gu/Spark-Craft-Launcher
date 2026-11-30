@@ -527,7 +527,7 @@ class SkinManager:
                 skin_path = self._default_skin('slim' if model == 'slim' else 'classic')
                 model = 'slim' if model == 'slim' else 'classic'
             else:
-                safe = re.sub('[^A-Za-z0-9_\-]', '_', name)[:32]
+                safe = re.sub(r'[^A-Za-z0-9_\-]', '_', name)[:32]
                 skin_path = self._download_skin_candidates(premium_skin_urls(name), f'premium_{safe}.png')
                 if skin_path is None:
                     skin_path = self._default_skin('classic')

@@ -167,7 +167,7 @@ def is_windows_reserved_name(name):
 
 def sanitize_version_name(name):
     name = (name or '').strip()
-    name = ''.join('-' if (ord(ch) < 32 or ch in '<>:"/\|?*') else ch for ch in name)
+    name = ''.join('-' if (ord(ch) < 32 or ch in r'<>:"/\|?*') else ch for ch in name)
     name = re.sub(r'\s+', ' ', name).strip(' .')
     if not name:
         return ''

@@ -13,7 +13,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 _HANDLE = None
-_MUTEX_NAME = 'Local\SparkCraftLauncher.SingleInstance.v1'
+_MUTEX_NAME = 'Local\\SparkCraftLauncher.SingleInstance.v1'
 _IPC_NAME = 'SparkCraftLauncher.Activate.v1'
 _SERVER = None
 
