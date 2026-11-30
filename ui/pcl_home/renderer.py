@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontMetrics,
                            QPainter, QPainterPath, QPalette, QPen, QPixmap,
                            QTextCharFormat, QTextCursor)
@@ -813,9 +813,16 @@ class AsyncImageLabel(QWidget):
             y = rect.y() + (rect.height() - pm.height()) // 2
         else:
             y = rect.y()
-        if stretch in {"uniformtofill", "uniform_to_fill"}:
-            # 裁切到控件矩形，避免出血到相邻卡片。
-            p.setClipRect(rect)
+        # 统一裁到圆角矩形：PCL 热点榜单的序号图自带白底方角，
+        # 不裁会在深色卡片上留下四个白角。普通图片也保持同样的圆角。
+        radius = max(0, min(
+            int(self.ctx.theme.image_radius),
+            min(rect.width(), rect.height()) // 2,
+        ))
+        if radius > 0:
+            clip = QPainterPath()
+            clip.addRoundedRect(QRectF(rect.adjusted(0, 0, 1, 1)), radius, radius)
+            p.setClipPath(clip)
         p.drawPixmap(x, y, pm)
         if stretch in {"uniformtofill", "uniform_to_fill"}:
             p.setClipping(False)
