@@ -50,9 +50,11 @@ mc_launcher/
 
 ### 便携版（当前正式发布）
 
-下载 `Spark.Craft.Launcher.exe`（V1.11.4 DLL55）直接运行，或用
+下载 `Spark.Craft.Launcher.exe`（V1.11.4 DLL55 Plan A）直接运行，或用
 `Spark.Craft.Launcher.zip` 解压。`SCL/` 用户数据保持不变。
 
+> DLL55 Plan A 使用系统 Windows Media Foundation，不打包 FFmpeg 和内置字体；
+> Windows 10 上依赖 FFmpeg 的 HEVC 视频以及部分 ogg/opus 音频可能无法播放。
 > 1.11.5–1.11.7 的 onedir/安装包发布已撤回为草稿，当前版本线恢复到
 > 1.11.4，并继续按 DLL 增量发布。
 
