@@ -109,6 +109,11 @@ slim_ffmpeg/*.dll
 build_onedir/
 dist_onedir/
 dist_installer/
+build_onedir_full/
+dist_onedir_full/
+dist_installer_full/
+build_plan_a/
+dist_plan_a/
 build_slim_v1115/
 build_slim_pyi/
 dist_slim_v1115/

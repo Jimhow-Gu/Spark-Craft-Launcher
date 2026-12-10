@@ -1,15 +1,16 @@
-# Spark Craft Launcher V1.11.4 DLL54 构建说明
+# Spark Craft Launcher V1.11.4 DLL55 构建说明
 
 ## 结论
 
-DLL54 为当前正式发布。这一版完成 PCL 主页/新闻页 UI 适配、图片加载占位、
-刷新加载模块、页面切换加载遮罩、主页下载事件与按钮交互修复；同时为所有
-Windows 优先使用随包 FFmpeg 解码（支持 HEVC/hvc1），并加入更新包/组件包
-多源测速、共用 GitHub 候选线路和组件完整性校验。本版增加 HEVC 解码支持并
-缩小 Black 字体子集，onefile 约 37.7 MB。
+DLL55 为当前正式发布。这一版在 DLL54 的 PCL 主页、新闻图片缓存、FFmpeg
+HEVC 回退和多源下载基础上，新增 Mod 文件列表按「Minecraft 版本 + 加载器
+组合」分组，修复浅色主题下分组标题白字白底，并把 rc/beta/pre 等测试版
+排到同基础版本的正式版后面。onefile 约 37.7 MB。
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| DLL55 正式 onefile | 37,697,505 字节 | `5f9a3106841818b10510a2bf366bab38949d65249c79ecaa15e8c7c6a947c6ef` |
+| DLL55 正式 zip | 37,383,250 字节 | `a891cdd5f282116585472d6098f89cba027a1c3e18048b3b55f2fac9fac001a7` |
 | DLL54 正式 onefile | 37,695,870 字节 | `6ca50d7818897af07ce212ef65bfb55b7d0b64f85083ee0922dfab9d0837b10a` |
 | DLL54 正式 zip | 37,381,402 字节 | `1ba5125763de83af60d6fa8d1930abd3c7126b6ad479acc9fd8fb65f1ffa7009` |
 | DLL53 正式 onefile | 39,010,885 字节 | `895704191b971b35927c4d75d77619d13f9089e1289247a9e76b380341b02964` |
@@ -34,7 +35,8 @@ Windows 优先使用随包 FFmpeg 解码（支持 HEVC/hvc1），并加入更新
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.4.R20261130.RP1.DLL54`
+- 构建号：`SCLREL1.11.4.R20261210.RP1.DLL55`
+- DLL55 起：Mod 文件列表按 `(Minecraft 版本, 加载器组合)` 分组，支持 Fabric / Forge / NeoForge / Quilt / LiteLoader / Rift / OptiFine 图标和标题；同一文件的多加载器归入组合板块；rc/beta/pre/snapshot 统一排在同基础版本正式版之后。
 - DLL54 起：修复背景视频失败缓存跨解码器/版本仍生效的问题（Si.mp4 在 Win10 使用 FFmpeg 重试）；精简 Black 字重子集，包体减少约 1.3 MB。
 - DLL53 起：PCL 主页四模式、预设/本地/联网 XAML 安全渲染、Viewbox 缩放、MyCard 叠层、图片占位、下载事件、刷新/切页加载遮罩；Windows 10 使用随包 FFmpeg 后端，Windows 11 使用 WMF。
 - DLL52 起：新闻图片按请求时的新闻签名写入缓存，旧回包不再污染新缓存；手动刷新强制重拉图片；刷新按钮 5 秒冷却。

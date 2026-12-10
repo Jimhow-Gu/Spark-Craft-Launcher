@@ -55,6 +55,24 @@ _CATEGORY_LOADING: 'set' = set()
 # MC百科没有公开的项目 ID 映射；首次点击时解析搜索页首条结果并缓存详情页。
 _MCMOD_DETAIL_CACHE: 'dict' = {}
 
+# rc/beta/pre/snapshot 等测试版按版本号自然排序时容易排在正式版前面
+# （例如 26.4-rc-2 > 26.4）；这里先把正式版整体放在前面，再按原自然序排。
+_PRERELEASE_RE = re.compile(
+    r'(?:^|[._-])(?:alpha|beta|pre|rc|snapshot|dev|experimental)(?:[._-]?\d*)',
+    re.I,
+)
+
+
+def _mc_version_sort_key(value):
+    text = str(value or '')
+    match = _PRERELEASE_RE.search(text)
+    if match:
+        base = text[:match.start()].rstrip('._-')
+        suffix = text[match.start():]
+        # 先按基础版本排序，再让正式版(1)排在同基础版本的测试版(0)前面。
+        return (_natural_key(base), 0, _natural_key(suffix))
+    return (_natural_key(text), 1, [])
+
 def _track_worker(worker):
     _ACTIVE_WORKERS.add(worker)
     def _done(w=worker):
@@ -906,7 +924,8 @@ class _SectionToggle(QToolButton):
 
 
 class CollapsibleSection(QWidget):
-    def __init__(self, title, subtitle='', highlighted=False, expanded=False, parent=None):
+    def __init__(self, title, subtitle='', highlighted=False, expanded=False,
+                 parent=None, icon=None):
         super().__init__(parent)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -916,11 +935,17 @@ class CollapsibleSection(QWidget):
         self._toggle.setChecked(expanded)
         text = title + (f'    {subtitle}' if subtitle else '')
         self._toggle.setText(text)
+        if icon:
+            # 加载器分组的小图标：Fabric / Forge / NeoForge / OptiFine
+            self._toggle.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+            self._toggle.setIcon(QIcon(str(icon)))
+            self._toggle.setIconSize(QSize(16, 16))
+        # 标题行整行可点（原来只占文字宽度，右边一大片空白点不到）。
+        self._toggle.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self._toggle.setCursor(Qt.PointingHandCursor)
-        if highlighted:
-            self._toggle.setStyleSheet('\n                QToolButton {\n                    text-align: left; padding: 8px 34px 8px 10px; border: none;\n                    border-left: 3px solid #88DDDD; border-radius: 6px;\n                    background: rgba(136,221,221,0.18); color: #A8E6E6;\n                    font-weight:900; font-size: 13px;\n                }\n                QToolButton:hover { background: rgba(136,221,221,0.28); }\n            ')
-        else:
-            self._toggle.setStyleSheet('\n                QToolButton {\n                    text-align: left; padding: 8px 34px 8px 10px; border: none;\n                    border-radius: 6px; background: rgba(255,255,255,0.045);\n                    color: rgba(255,255,255,0.85); font-size: 13px;\n                }\n                QToolButton:hover { background: rgba(255,255,255,0.09); }\n            ')
+        self._highlighted = bool(highlighted)
+        self._light = False
+        self._apply_toggle_style()
         outer.addWidget(self._toggle)
         self._content = QWidget()
         self._content_layout = QVBoxLayout(self._content)
@@ -933,6 +958,34 @@ class CollapsibleSection(QWidget):
         self._expanded = bool(expanded)
         self._toggle.toggled.connect(self._on_toggled)
         self._apply_expanded(expanded, animate=False)
+
+    def _apply_toggle_style(self):
+        if self._light:
+            if self._highlighted:
+                self._toggle.setStyleSheet(
+                    'QToolButton { text-align: left; padding: 8px 34px 8px 10px;'
+                    ' border: none; border-left: 3px solid #2F6F6F; border-radius: 6px;'
+                    ' background: rgba(47,111,111,0.12); color: #1F5C5C;'
+                    ' font-weight:900; font-size: 13px; }'
+                    'QToolButton:hover { background: rgba(47,111,111,0.2); }'
+                )
+                return
+            self._toggle.setStyleSheet(
+                'QToolButton { text-align: left; padding: 8px 34px 8px 10px;'
+                ' border: none; border-radius: 6px; background: rgba(0,0,0,0.045);'
+                ' color: rgba(24,32,32,0.85); font-size: 13px; }'
+                'QToolButton:hover { background: rgba(0,0,0,0.08); }'
+            )
+            return
+        if self._highlighted:
+            self._toggle.setStyleSheet('\n                QToolButton {\n                    text-align: left; padding: 8px 34px 8px 10px; border: none;\n                    border-left: 3px solid #88DDDD; border-radius: 6px;\n                    background: rgba(136,221,221,0.18); color: #A8E6E6;\n                    font-weight:900; font-size: 13px;\n                }\n                QToolButton:hover { background: rgba(136,221,221,0.28); }\n            ')
+        else:
+            self._toggle.setStyleSheet('\n                QToolButton {\n                    text-align: left; padding: 8px 34px 8px 10px; border: none;\n                    border-radius: 6px; background: rgba(255,255,255,0.045);\n                    color: rgba(255,255,255,0.85); font-size: 13px;\n                }\n                QToolButton:hover { background: rgba(255,255,255,0.09); }\n            ')
+
+    def apply_light(self, light):
+        self._light = bool(light)
+        self._apply_toggle_style()
+        self._toggle.arrow.set_light(self._light)
 
     def _on_toggled(self, checked):
         self._apply_expanded(checked, animate=True)
@@ -1285,6 +1338,7 @@ class ProjectFilesDialog(QDialog):
         self._files = []
         self._file_rows = []
         self._selected_row = None
+        self._light = False
         self._install_dir_override = None
         self._dep_generation = 0
         self._dep_worker = None
@@ -1515,11 +1569,19 @@ class ProjectFilesDialog(QDialog):
         return False
 
     def set_light(self, light):
+        self._light = bool(light)
         label = getattr(self, 'header_title_label', None)
         if label is not None:
             label.setText(themed_bilingual_html(
                 self.project.translated_title, self.project.english_title, 16, 12
             ))
+        # 文件分组标题原来写死深色配色，浅色主题下会变成白字白底。
+        layout = getattr(self, 'groups_layout', None)
+        if layout is not None:
+            for index in range(layout.count()):
+                widget = layout.itemAt(index).widget()
+                if hasattr(widget, 'apply_light'):
+                    widget.apply_light(light)
 
     def _combo_style(self):
         return '\n            QComboBox {\n                background: rgba(255,255,255,0.06);\n                border: 1px solid rgba(255,255,255,0.12);\n                border-radius: 6px; color: #f0f0f0; padding: 4px 8px;\n            }\n            QComboBox::drop-down { border: none; }\n            \n        '
@@ -1565,6 +1627,57 @@ class ProjectFilesDialog(QDialog):
         ]
         # 来源没有返回 loader 字段时不要误杀；有字段时按目标加载器本地筛选。
         return not loaders or self._files_loader.lower() in loaders
+
+    # 同一个 Minecraft 版本会被不同加载器各发一份文件，所以分组键是
+    # (MC 版本, 加载器组合)，板块标题写成「Fabric 26.3」「Forge 26.3」。
+    _LOADER_TITLES = {
+        'fabric': 'Fabric', 'forge': 'Forge', 'neoforge': 'NeoForge',
+        'quilt': 'Quilt', 'optifine': 'OptiFine',
+        'liteloader': 'LiteLoader', 'rift': 'Rift',
+    }
+    _LOADER_SECTION_ORDER = (
+        'fabric', 'forge', 'neoforge', 'quilt', 'liteloader', 'rift', 'optifine',
+    )
+    _LOADER_SECTION_ICONS = {
+        'fabric': 'fabric.png', 'forge': 'forge.png',
+        'neoforge': 'neo_forge.png', 'optifine': 'optifine.png',
+    }
+
+    def _file_loader_key(self, file) -> tuple:
+        '''该文件支持的加载器集合；非 Mod 项目不分组。'''
+
+        if self.project_type != 'mod':
+            return ()
+        values = {
+            str(value or '').strip().lower()
+            for value in (getattr(file, 'loaders', None) or [])
+        }
+        return tuple(key for key in self._LOADER_SECTION_ORDER if key in values)
+
+    def _loader_section_rank(self, loader_key) -> int:
+        if not loader_key:
+            return len(self._LOADER_SECTION_ORDER) + 1
+        head = loader_key[0]
+        if head in self._LOADER_SECTION_ORDER:
+            return self._LOADER_SECTION_ORDER.index(head)
+        return len(self._LOADER_SECTION_ORDER)
+
+    def _loader_section_title(self, loader_key, mc_key) -> str:
+        if not loader_key:
+            return f'Minecraft {mc_key}'
+        names = ' / '.join(
+            self._LOADER_TITLES.get(key, key.title()) for key in loader_key
+        )
+        return f'{names} {mc_key}'
+
+    def _loader_section_icon(self, loader_key):
+        if not loader_key:
+            return None
+        filename = self._LOADER_SECTION_ICONS.get(loader_key[0])
+        if not filename:
+            return None
+        path = Path(__file__).resolve().parent.parent / 'imgs' / filename
+        return path if path.is_file() else None
 
     def _on_files(self, files):
         try:
@@ -1625,12 +1738,15 @@ class ProjectFilesDialog(QDialog):
                 if target_version and target_version in versions:
                     # 快照/正式版必须完整匹配，不能再把 26.4-snapshot-10
                     # 截成 26.4 后误判为兼容。
-                    key = target_version
+                    mc_key = target_version
                 elif versions:
-                    key = sorted(versions, key=_natural_key)[-1]
+                    mc_key = sorted(versions, key=_mc_version_sort_key)[-1]
                 else:
-                    key = '未知版本'
-                groups.setdefault(key, []).append(file)
+                    mc_key = '未知版本'
+                # 同一个 Minecraft 版本下，Fabric / Forge / NeoForge 的文件
+                # 分成各自的小板块，标题写成「Fabric 26.3」这样的形式。
+                loader_key = self._file_loader_key(file)
+                groups.setdefault((mc_key, loader_key), []).append(file)
         except Exception as exc:
             logger.warning('文件列表解析失败: %s', exc, exc_info=True)
             self.warning_label.setText('文件列表解析失败，请点击重试')
@@ -1651,22 +1767,33 @@ class ProjectFilesDialog(QDialog):
         else:
             self.warning_label.hide()
         keys = list(groups.keys())
-        keys.sort(key=_natural_key, reverse=True)
-        if (
-            compatible and target_version and target_version in keys
-            and not snapshot_target
-        ):
-            keys.remove(target_version)
-            keys.insert(0, target_version)
+        # 先按加载器固定顺序，再按 Minecraft 版本倒序（稳定排序，互不覆盖）。
+        keys.sort(key=lambda item: self._loader_section_rank(item[1]))
+        keys.sort(key=lambda item: _mc_version_sort_key(item[0]), reverse=True)
+        if compatible and target_version and not snapshot_target:
+            preferred = None
+            for item in keys:
+                if item[0] != target_version:
+                    continue
+                if preferred is None:
+                    preferred = item
+                # 当前筛选的加载器优先置顶
+                if self._files_loader and self._files_loader.lower() in item[1]:
+                    preferred = item
+                    break
+            if preferred is not None:
+                keys.remove(preferred)
+                keys.insert(0, preferred)
         for key in keys:
+            mc_key, loader_key = key
             group_files = groups[key]
             group_files.sort(key=(lambda f: f.date or ''), reverse=True)
             group_files.sort(key=(lambda f: self._release_order(f.release_type)))
             highlighted = bool(
-                target_version and key == target_version and not snapshot_target
+                target_version and mc_key == target_version and not snapshot_target
             )
             section = CollapsibleSection(
-                f'Minecraft {key}',
+                self._loader_section_title(loader_key, mc_key),
                 f'{len(group_files)} 个文件'
                 + (' · 当前游戏版本' if highlighted else ''),
                 highlighted=highlighted,
@@ -1674,7 +1801,9 @@ class ProjectFilesDialog(QDialog):
                     highlighted
                     or key == keys[0] and (not target_version or not compatible)
                 ),
+                icon=self._loader_section_icon(loader_key),
             )
+            section.apply_light(getattr(self, '_light', False))
             for mod_file in group_files:
                 row = FileRow(mod_file, target_version, self.project.english_title, self.project.translated_title)
                 row.clicked.connect(self._select_row)
@@ -2926,6 +3055,7 @@ class ModBrowserPage(QWidget):
         page.dependency_selected.connect(self._download_project)
         page.accepted.connect((lambda p=page, pr=project: self._on_files_page_accepted(p, pr)))
         page.rejected.connect(self._close_files_page)
+        page.set_light(getattr(self, '_light', False))
         self._files_page = page
         self.stack.addWidget(page)
         self.stack.setCurrentWidget(page)
@@ -2985,9 +3115,13 @@ class ModBrowserPage(QWidget):
             )
 
     def set_light(self, light):
-        '''主题切换时刷新下载状态文字，避免沿用旧主题颜色。'''
+        '''主题切换时刷新下载状态文字和已打开的文件分组。'''
 
+        self._light = bool(light)
         self._apply_download_status_style()
+        page = getattr(self, '_files_page', None)
+        if page is not None:
+            page.set_light(self._light)
 
     def _refresh_download_bar_visibility(self):
         active = [
