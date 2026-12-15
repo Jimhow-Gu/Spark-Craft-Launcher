@@ -50,7 +50,7 @@ mc_launcher/
 
 ### 便携版（当前正式发布）
 
-下载 `Spark.Craft.Launcher.exe`（V1.11.4 DLL55 Plan A）直接运行，或用
+下载 `Spark.Craft.Launcher.exe`（V1.11.4 DLL56 Plan A）直接运行，或用
 `Spark.Craft.Launcher.zip` 解压。`SCL/` 用户数据保持不变。
 
 > DLL55 Plan A 使用系统 Windows Media Foundation，不打包 FFmpeg 和内置字体；

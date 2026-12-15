@@ -1,15 +1,16 @@
-# Spark Craft Launcher V1.11.4 DLL55 构建说明
+# Spark Craft Launcher V1.11.4 DLL56 构建说明
 
 ## 结论
 
-DLL55 为当前正式发布，采用 Plan A 单文件：不打包 FFmpeg 和内置字体，
-媒体走 Windows Media Foundation。这一版在 DLL54 的 PCL 主页、新闻图片缓存
-和多源下载基础上，新增 Mod 文件列表按「Minecraft 版本 + 加载器组合」分组，
-修复浅色主题下分组标题白字白底，并把 rc/beta/pre 等测试版排到同基础版本
-的正式版后面。onefile 约 27.7 MB。
+DLL56 为当前正式发布，继续采用 Plan A 单文件：不打包 FFmpeg 和内置字体，
+媒体走 Windows Media Foundation；新增可选解码组件面板，用户点击后才会下载
+FFmpeg 组件，未安装时启动与播放逻辑保持不变。本版同时修复 Mod 详情页周快照
+版本（如 `25w46a`）落入“未知版本”的问题。onefile 约 27.7 MB。
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| DLL56 Plan A onefile | 27,752,302 字节 | `e197769b62df07797c1aac0cedb99bf138c6366dc8c7dc6c3b2bb55d9c4a718f` |
+| DLL56 Plan A zip | 27,451,469 字节 | `d3d15d982193d970445a162715ee950af0dfdf42aaa0ce5f51b82378bdeb0589` |
 | DLL55 Plan A onefile | 27,740,952 字节 | `5380ce23d1e1e89758f24b90e4fc353268a15f32e77040ed1dac3ba1d85db37c` |
 | DLL55 Plan A zip | 27,440,046 字节 | `a51cb6495fe9105e07d9e01a2f96fd45cee40ed92b41b3cfffb6f185672d33ba` |
 | DLL54 正式 onefile | 37,695,870 字节 | `6ca50d7818897af07ce212ef65bfb55b7d0b64f85083ee0922dfab9d0837b10a` |
@@ -36,7 +37,8 @@ DLL55 为当前正式发布，采用 Plan A 单文件：不打包 FFmpeg 和内�
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.4.R20261210.RP1.DLL55`
+- 构建号：`SCLREL1.11.4.R20261215.RP1.DLL56`
+- DLL56 起：新增可选 FFmpeg 解码组件面板，用户点击后才下载；组件有效时在导入 Qt 前注入插件和 DLL 目录，不设置 `QT_MEDIA_BACKEND`，失效自动回退 WMF；Mod 文件列表识别 `25w46a` 等周快照版本，未知版本不再错误归入“未知版本”。
 - DLL55 起：Plan A 精简构建，移除随包 FFmpeg 与内置字体，媒体改走系统 WMF；Mod 文件列表按 `(Minecraft 版本, 加载器组合)` 分组，支持 Fabric / Forge / NeoForge / Quilt / LiteLoader / Rift / OptiFine 图标和标题；同一文件的多加载器归入组合板块；rc/beta/pre/snapshot 统一排在同基础版本正式版之后。
 - DLL54 起：修复背景视频失败缓存跨解码器/版本仍生效的问题（Si.mp4 在 Win10 使用 FFmpeg 重试）；精简 Black 字重子集，包体减少约 1.3 MB。
 - DLL53 起：PCL 主页四模式、预设/本地/联网 XAML 安全渲染、Viewbox 缩放、MyCard 叠层、图片占位、下载事件、刷新/切页加载遮罩；Windows 10 使用随包 FFmpeg 后端，Windows 11 使用 WMF。

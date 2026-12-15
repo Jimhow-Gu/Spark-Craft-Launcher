@@ -39,6 +39,7 @@ from ui.widgets.collapsible_section import CollapsibleSection
 from ui.widgets.rounded_surface import RoundedGroupBox
 from ui.widgets.offline_skin_settings import OfflineSkinSettings
 from ui.widgets.settings_widgets import MemoryUsageBar
+from ui.widgets.media_pack_panel import MediaPackPanel
 from ui.widgets.loading_overlay import LoadingOverlay
 from ui.pcl_home.settings_widget import HomeSettingsWidget
 
@@ -138,6 +139,9 @@ class SettingsPage(QWidget):
 
     def set_light(self, light):
         self._refresh_settings_tab_icons()
+        panel = getattr(self, 'media_pack_panel', None)
+        if panel is not None:
+            panel.set_light(light)
 
     def _yield_ui(self):
         """构建设置分组时让加载遮罩继续动画，避免整页假死。"""
@@ -660,6 +664,10 @@ class SettingsPage(QWidget):
         self.music_pause_check.toggled.connect(self._on_music_pause_toggled)
         music_layout.addWidget(self.music_pause_check)
         layout.addWidget(music_group)
+        media_group = self._create_group('视频与音乐解码组件（可选）')
+        self.media_pack_panel = MediaPackPanel()
+        media_group.layout().addWidget(self.media_pack_panel)
+        layout.addWidget(media_group)
         self._yield_ui()
         community_group = self._create_group('社区资源')
         community_layout = community_group.layout()
@@ -847,7 +855,7 @@ class SettingsPage(QWidget):
             startup_layout.addWidget(group)
         startup_layout.addStretch(1)
         startup_layout.addWidget(self.version_settings_btn, 0, Qt.AlignHCenter)
-        for group in (theme_group, nav_group, home_group, bg_group, music_group, title_group):
+        for group in (theme_group, nav_group, home_group, bg_group, music_group, media_group, title_group):
             personal_layout.addWidget(group)
         personal_layout.addStretch(1)
         for group in (java_group, thread_group, community_group, mirror_group, lang_group, log_group, reset_group):

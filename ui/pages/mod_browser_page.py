@@ -1590,9 +1590,41 @@ class ProjectFilesDialog(QDialog):
     def _release_order(kind):
         return {'release': 0, 'beta': 1, 'alpha': 2}.get((kind or '').lower(), 3)
 
-    @staticmethod
-    def _mc_versions(file):
-        return [v for v in file.game_versions if re.match('^\\d+\\.\\d+', str(v))]
+    _MC_FULL_RE = re.compile(r'^\d+(?:\.\d+)+(?:[-_][0-9A-Za-z][0-9A-Za-z._-]*)?$')
+    _MC_SNAPSHOT_RE = re.compile(r'^\d{2}w\d{2}[a-z][0-9a-z_]*$', re.IGNORECASE)
+    _LOADER_TOKENS = frozenset(str(name).strip().lower() for name in LOADERS) | {
+        'forge', 'fabric', 'neoforge', 'neo', 'quilt', 'liteloader', 'rift',
+        'optifine', 'iris', 'canvas', 'datapack',
+    }
+
+    @classmethod
+    def _is_mc_version(cls, value) -> bool:
+        text = str(value or '').strip()
+        if not text:
+            return False
+        if cls._MC_SNAPSHOT_RE.match(text):
+            return True
+        if text.lower() in cls._LOADER_TOKENS:
+            return False
+        return bool(cls._MC_FULL_RE.match(text))
+
+    @classmethod
+    def _mc_versions(cls, file):
+        result = []
+        for value in getattr(file, 'game_versions', None) or []:
+            text = str(value or '').strip()
+            if cls._is_mc_version(text) and text not in result:
+                result.append(text)
+        return result
+
+    @classmethod
+    def _mc_fallback_label(cls, file) -> str:
+        for value in getattr(file, 'game_versions', None) or []:
+            text = str(value or '').strip()
+            if text and text.lower() not in cls._LOADER_TOKENS:
+                return text
+        return '未知版本'
+
 
     def _file_supports_target(self, file):
         target = str(self._files_mc_version or '').strip()
@@ -1663,12 +1695,14 @@ class ProjectFilesDialog(QDialog):
         return len(self._LOADER_SECTION_ORDER)
 
     def _loader_section_title(self, loader_key, mc_key) -> str:
+        known = str(mc_key or '').strip() not in ('', '未知版本')
         if not loader_key:
-            return f'Minecraft {mc_key}'
+            return f'Minecraft {mc_key}' if known else 'Minecraft'
         names = ' / '.join(
             self._LOADER_TITLES.get(key, key.title()) for key in loader_key
         )
-        return f'{names} {mc_key}'
+        return f'{names} {mc_key}' if known else names
+
 
     def _loader_section_icon(self, loader_key):
         if not loader_key:
@@ -1742,7 +1776,7 @@ class ProjectFilesDialog(QDialog):
                 elif versions:
                     mc_key = sorted(versions, key=_mc_version_sort_key)[-1]
                 else:
-                    mc_key = '未知版本'
+                    mc_key = self._mc_fallback_label(file)
                 # 同一个 Minecraft 版本下，Fabric / Forge / NeoForge 的文件
                 # 分成各自的小板块，标题写成「Fabric 26.3」这样的形式。
                 loader_key = self._file_loader_key(file)

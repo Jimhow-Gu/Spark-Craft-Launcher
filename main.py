@@ -6,9 +6,22 @@ from pathlib import Path
 os.environ["QT_OPENGL"] = "software"   # 降低 OpenGL 栈冲突风险
 
 
+def _media_pack_root():
+    """读取已安装的可选解码组件；无效/不存在时返回 None。"""
+
+    try:
+        from core.media_pack import media_pack_root
+        return media_pack_root()
+    except Exception:
+        return None
+
+
 def _media_backend() -> str:
     """优先使用随包 FFmpeg，兼容 Win10 HEVC；缺少时才退回 WMF。"""
 
+    if _media_pack_root() is not None:
+        # 不硬指定后端，交给 Qt 按优先级选；组件失效自动退回 WMF。
+        return ''
     if sys.platform != 'win32':
         return 'windows'
     base = getattr(sys, '_MEIPASS', '')
@@ -51,7 +64,11 @@ def _media_backend() -> str:
 
 # 必须在任何 PySide6.QtMultimedia 导入之前设置；同时清掉可能从父进程
 # 继承的 FFmpeg 专用变量，避免 Qt 误用外部解码器配置。
-os.environ["QT_MEDIA_BACKEND"] = _media_backend()
+_MEDIA_BACKEND = _media_backend()
+if _MEDIA_BACKEND:
+    os.environ["QT_MEDIA_BACKEND"] = _MEDIA_BACKEND
+else:
+    os.environ.pop("QT_MEDIA_BACKEND", None)
 for _ffmpeg_env in (
     "QT_FFMPEG_DECODING_HW_DEVICE_TYPES",
     "QT_FFMPEG_ENCODING_HW_DEVICE_TYPES",
@@ -69,14 +86,29 @@ _DLL_DIR_HANDLES = []
 def _prepare_qt_runtime():
     """固定 Qt 插件和 DLL 搜索到 PyInstaller 解包目录，避免外部同名插件劫持。"""
 
-    if not getattr(sys, "frozen", False):
+    frozen = bool(getattr(sys, "frozen", False))
+    base = None
+    if frozen:
+        base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+        plugins = base / "PySide6" / "plugins"
+        platforms = plugins / "platforms"
+        if platforms.is_dir():
+            os.environ["QT_PLUGIN_PATH"] = str(plugins)
+            os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(platforms)
+    pack = _media_pack_root()
+    if pack is not None:
+        extra_plugins = str(pack / "plugins")
+        current = os.environ.get("QT_PLUGIN_PATH", "")
+        parts = [extra_plugins] + [p for p in current.split(os.pathsep) if p and p != extra_plugins]
+        os.environ["QT_PLUGIN_PATH"] = os.pathsep.join(parts)
+        bin_dir = str(pack / "bin")
+        os.environ["PATH"] = bin_dir + os.pathsep + os.environ.get("PATH", "")
+        try:
+            _DLL_DIR_HANDLES.append(os.add_dll_directory(bin_dir))
+        except (AttributeError, OSError):
+            pass
+    if not frozen:
         return
-    base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
-    plugins = base / "PySide6" / "plugins"
-    platforms = plugins / "platforms"
-    if platforms.is_dir():
-        os.environ["QT_PLUGIN_PATH"] = str(plugins)
-        os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(platforms)
     if sys.platform == "win32":
         try:
             ctypes.windll.kernel32.SetDllDirectoryW(str(base))
