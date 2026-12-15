@@ -50,7 +50,7 @@ mc_launcher/
 
 ### 便携版（当前正式发布）
 
-下载 `Spark.Craft.Launcher.exe`（V1.11.4 DLL58 Plan A）直接运行，或用
+下载 `Spark.Craft.Launcher.exe`（V1.11.4 DLL58）直接运行，或用
 `Spark.Craft.Launcher.zip` 解压。`SCL/` 用户数据保持不变。
 
 > DLL58 已配置可选解码组件的默认加速下载源，并自动测速选择最快的清单线路。
