@@ -1,14 +1,16 @@
-# Spark Craft Launcher V1.11.4 DLL57 构建说明
+# Spark Craft Launcher V1.11.4 DLL58 构建说明
 
 ## 结论
 
-DLL57 为当前正式发布。本版将
+DLL58 为当前正式发布。本版配置可选解码组件的默认加速下载源，并自动测速选择最快的清单线路。同时保留 DLL57 的
 Microsoft/第三方登录凭证迁移到 C 盘 `%LOCALAPPDATA%\SparkCraftLauncher\credentials.json`，
 并从 `SCL/config.json` 及旧配置备份中清除；公共设备重置 C 盘后不会保留登录。
 同时修复 Windows 11 仍显示可选解码组件、退出登录后 refresh token 仍可恢复等问题。
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| DLL58 正式 onefile | 27,754,549 字节 | `60ffbcaa05e961dcc131aa65dd8e2495b3065f1d0e3d9aad4e2b830db9cc7602` |
+| DLL58 正式 zip | 27,453,662 字节 | `22b4e2cb6f729ef04c3a8c2f04a463637233bbc977687c0434ec8e2197c0a529` |
 | DLL57 正式 onefile | 27,753,961 字节 | `8a46d630ccd7567bb005ddd7c9b05e76058ac151b6a0e7b303ba2dcba3b4aa57` |
 | DLL57 正式 zip | 27,453,138 字节 | `ffe5d2658da352fd5713701b53951ce72c7901246f20756fd83720f5ffc0d41d` |
 | DLL56 Plan A onefile | 27,752,302 字节 | `e197769b62df07797c1aac0cedb99bf138c6366dc8c7dc6c3b2bb55d9c4a718f` |
@@ -39,7 +41,9 @@ Microsoft/第三方登录凭证迁移到 C 盘 `%LOCALAPPDATA%\SparkCraftLaunche
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.4.R20261215.RP1.DLL56`
+- 构建号：`SCLREL1.11.4.R20261215.RP1.DLL58`
+- DLL58 起：可选解码组件默认使用 GitHub Release 加速线路，并并发测速选择最快的清单源；设置页支持主题适配提示。
+- DLL57 起：登录凭证迁移到 C 盘 `%LOCALAPPDATA%\SparkCraftLauncher\credentials.json`，清理旧配置备份；Windows 11 隐藏组件入口；修复未发布版本提示的深色主题配色。
 - DLL56 起：新增可选 FFmpeg 解码组件面板，用户点击后才下载；组件有效时在导入 Qt 前注入插件和 DLL 目录，不设置 `QT_MEDIA_BACKEND`，失效自动回退 WMF；Mod 文件列表识别 `25w46a` 等周快照版本，未知版本不再错误归入“未知版本”。
 - DLL55 起：Plan A 精简构建，移除随包 FFmpeg 与内置字体，媒体改走系统 WMF；Mod 文件列表按 `(Minecraft 版本, 加载器组合)` 分组，支持 Fabric / Forge / NeoForge / Quilt / LiteLoader / Rift / OptiFine 图标和标题；同一文件的多加载器归入组合板块；rc/beta/pre/snapshot 统一排在同基础版本正式版之后。
 - DLL54 起：修复背景视频失败缓存跨解码器/版本仍生效的问题（Si.mp4 在 Win10 使用 FFmpeg 重试）；精简 Black 字重子集，包体减少约 1.3 MB。

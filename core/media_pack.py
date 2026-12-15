@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -19,6 +20,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Iterable
 from urllib.parse import urlparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 COMPONENT_ID = 'media-ffmpeg'
 ACTIVE_FILE = 'active.json'
@@ -26,9 +28,18 @@ MANIFEST_ENV = 'SCL_MEDIA_PACK_MANIFEST'
 MANIFEST_CONFIG_KEY = 'media_pack_manifest_urls'
 PLUGIN_RELATIVE = Path('plugins') / 'multimedia' / 'ffmpegmediaplugin.dll'
 CODEC_PREFIXES = ('avcodec-', 'avformat-', 'avutil-', 'swscale-', 'swresample-')
+logger = logging.getLogger('MediaPack')
 
-# 不写死任何 CDN；调用方可通过配置项或环境变量提供清单地址。
-DEFAULT_MANIFEST_URLS: tuple[str, ...] = ()
+# 默认清单放在本项目 Release 中；与更新附件共用加速线路，运行时测速选最快。
+from core.download_routes import asset_candidates as _release_asset_candidates
+
+_MEDIA_PACK_MANIFEST_URL = (
+    'https://github.com/Jimhow-Gu/Spark-Craft-Launcher/'
+    'releases/download/V1.11.4/media-ffmpeg.json'
+)
+DEFAULT_MANIFEST_URLS: tuple[str, ...] = tuple(
+    url for url, _headers in _release_asset_candidates(_MEDIA_PACK_MANIFEST_URL)
+)
 
 
 class MediaPackError(Exception):
@@ -337,12 +348,53 @@ def manifest_from_dict(data: dict):
     return ComponentManifest.from_dict(_normalize_manifest(data))
 
 
+def _fetch_manifest_one(url: str, timeout: float) -> dict:
+    http = None
+    started = time.monotonic()
+    try:
+        from core.net import HttpClient
+        limit = max(5.0, min(float(timeout), 15.0))
+        http = HttpClient(timeout=limit, retries=1)
+        resp = http.get(
+            url,
+            headers={'Accept': 'application/json'},
+            timeout=(3.0, max(4.0, min(limit, 8.0))),
+        )
+        content = bytes(resp.content or b'')
+        elapsed = max(0.001, time.monotonic() - started)
+        if len(content) > 2 * 1024 * 1024:
+            raise MediaPackError('媒体组件清单过大')
+        data = json.loads(content.decode('utf-8'))
+        if not isinstance(data, dict):
+            raise MediaPackError('清单不是 JSON 对象')
+        manifest_from_dict(data)
+        return {
+            'url': url,
+            'score': len(content) / elapsed,
+            'bytes': len(content),
+            'elapsed': elapsed,
+            'data': _normalize_manifest(data),
+        }
+    except Exception as exc:
+        return {'url': url, 'score': 0.0, 'error': str(exc)}
+    finally:
+        if http is not None:
+            try:
+                http.close()
+            except Exception:
+                pass
+
+
 def fetch_manifest(
     urls: Iterable[str] | None = None,
     *,
     timeout: float = 15.0,
 ) -> dict:
-    """依次尝试清单地址，返回校验后的原始清单字典。"""
+    """并发测速所有清单源，返回最快且验证通过的清单。
+
+    参考更新附件的测速逻辑；清单是小 JSON，不能用 SourceRanker 的
+    256KB 最小样本规则，所以这里按完整清单响应耗时计算速度。
+    """
 
     if isinstance(urls, str):
         candidates = manifest_urls([urls])
@@ -352,29 +404,30 @@ def fetch_manifest(
         raise MediaPackError(
             '未配置媒体组件清单地址，请设置 media_pack_manifest_urls 或 SCL_MEDIA_PACK_MANIFEST'
         )
-    last_error: Exception | None = None
-    try:
-        from core.net import HttpClient
-    except Exception as exc:
-        raise MediaPackError(f'网络模块不可用: {exc}') from exc
-    for url in candidates:
-        http = None
-        try:
-            http = HttpClient(timeout=max(5.0, float(timeout)), retries=1)
-            data = http.get_json(url, headers={'Accept': 'application/json'})
-            if not isinstance(data, dict):
-                raise MediaPackError('清单不是 JSON 对象')
-            manifest_from_dict(data)
-            return _normalize_manifest(data)
-        except Exception as exc:
-            last_error = exc
-            continue
-        finally:
-            if http is not None:
-                try:
-                    http.close()
-                except Exception:
-                    pass
+    if len(candidates) == 1:
+        result = _fetch_manifest_one(candidates[0], timeout)
+        if result.get('score'):
+            return result['data']
+        raise MediaPackError(f"无法获取媒体组件清单: {result.get('error', '')}")
+    results = []
+    workers = max(1, min(4, len(candidates)))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(_fetch_manifest_one, url, timeout) for url in candidates]
+        for future in as_completed(futures):
+            try:
+                results.append(future.result())
+            except Exception as exc:
+                results.append({'url': '', 'score': 0.0, 'error': str(exc)})
+    valid = [item for item in results if item.get('score', 0) > 0]
+    if valid:
+        best = max(valid, key=lambda item: item.get('score', 0.0))
+        logger.info(
+            '媒体组件清单测速: %s (%.1f KB/s)',
+            best.get('url', ''),
+            best.get('score', 0.0) / 1024.0,
+        )
+        return best['data']
+    last_error = next((item.get('error') for item in results if item.get('error')), '')
     raise MediaPackError(f'无法获取媒体组件清单: {last_error}')
 
 
