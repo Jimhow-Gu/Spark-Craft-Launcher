@@ -149,18 +149,17 @@ class MediaPackPanel(QWidget):
             )
             self.install_btn.setText('重新安装解码组件')
             self.remove_btn.setEnabled(True)
+            self.install_btn.setEnabled(True)
         else:
             urls = media_pack.manifest_urls()
             if urls:
                 self.status_label.setText('未安装，当前使用系统解码（Media Foundation）。')
             else:
-                self.status_label.setText(
-                    '未安装；尚未配置组件下载源（media_pack_manifest_urls 或 '
-                    'SCL_MEDIA_PACK_MANIFEST）。'
-                )
+                # 不把内部配置键暴露给普通用户；没有下载源时不提供无效按钮。
+                self.status_label.setText('当前版本暂未提供可选解码组件下载。')
             self.install_btn.setText('下载解码组件')
             self.remove_btn.setEnabled(False)
-        self.install_btn.setEnabled(True)
+            self.install_btn.setEnabled(bool(urls))
 
     refresh = refresh_status
 
@@ -168,10 +167,8 @@ class MediaPackPanel(QWidget):
         if self._worker is not None and self._worker.isRunning():
             return
         if not media_pack.manifest_urls():
-            self.status_label.setText(
-                '未配置组件下载源，请设置 media_pack_manifest_urls 或 '
-                'SCL_MEDIA_PACK_MANIFEST。'
-            )
+            self.status_label.setText('当前版本暂未提供可选解码组件下载。')
+            self.install_btn.setEnabled(False)
             return
         self.install_btn.setEnabled(False)
         self.remove_btn.setEnabled(False)

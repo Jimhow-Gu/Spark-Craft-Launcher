@@ -2176,7 +2176,7 @@ class MainWindow(QMainWindow):
         )
 
     def _show_unpublished_notice(self, info):
-        '''当前运行版本高于已发布正式版时，用白底通知提示意外流出的构建。'''
+        '''当前运行版本高于已发布正式版时，用主题适配通知提示意外流出的构建。'''
 
         if getattr(self, '_closing', False):
             return

@@ -668,6 +668,12 @@ class SettingsPage(QWidget):
         self.media_pack_panel = MediaPackPanel()
         media_group.layout().addWidget(self.media_pack_panel)
         layout.addWidget(media_group)
+        try:
+            from core import media_pack
+            if not media_pack.needs_media_pack():
+                media_group.hide()
+        except Exception:
+            pass
         self._yield_ui()
         community_group = self._create_group('社区资源')
         community_layout = community_group.layout()

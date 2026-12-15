@@ -722,13 +722,44 @@ class AuthManager:
         return account
 
     def logout(self):
-        if self.config.get('login_type') == 'microsoft':
-            account = self.config.get('microsoft_account') or {}
-            if account.get('refresh_token') and account.get('name'):
-                self.save_microsoft_account(account)
-        self.config.set('login_type', 'offline')
-        self.config.set('microsoft_account', None)
-        self.config.set('thirdparty_account', None)
+        # 退出当前账号时移除该账号保存的刷新令牌，避免下次一键恢复；
+        # 其他已保存账号保留，自己的设备仍可切换使用。
+        current_ms = self.config.get('microsoft_account') or {}
+        current_tp = self.config.get('thirdparty_account') or {}
+        kept = []
+        for item in self.get_saved_accounts():
+            if not isinstance(item, dict):
+                continue
+            if item.get('type') == 'microsoft' and current_ms:
+                if (
+                    str(item.get('uuid') or '') == str(current_ms.get('uuid') or '')
+                    or str(item.get('name') or '') == str(current_ms.get('name') or '')
+                ):
+                    continue
+            if item.get('type') == 'thirdparty' and current_tp:
+                if (
+                    str(item.get('uuid') or '') == str(current_tp.get('uuid') or '')
+                    and str(item.get('api') or '').rstrip('/')
+                    == str(current_tp.get('api') or '').rstrip('/')
+                ):
+                    continue
+            kept.append(item)
+        self.config.set('saved_accounts', kept, auto_save=False)
+        if current_ms:
+            self.config.set('last_microsoft_account_id', '', auto_save=False)
+        if current_tp:
+            api = str(current_tp.get('api') or '').rstrip('/')
+            username = str(current_tp.get('email') or '').strip()
+            passwords = self.config.get('thirdparty_saved_passwords', {}) or {}
+            if isinstance(passwords, dict) and username:
+                passwords = dict(passwords)
+                passwords.pop(f'{api}|{username}', None)
+                self.config.set('thirdparty_saved_passwords', passwords, auto_save=False)
+            self.config.set('thirdparty_saved_password', '', auto_save=False)
+            self.config.set('thirdparty_saved_username', '', auto_save=False)
+        self.config.set('login_type', 'offline', auto_save=False)
+        self.config.set('microsoft_account', None, auto_save=False)
+        self.config.set('thirdparty_account', None, auto_save=False)
         self.config.save()
 
     def get_saved_accounts(self) -> list:

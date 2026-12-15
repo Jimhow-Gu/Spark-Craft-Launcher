@@ -1,14 +1,16 @@
-# Spark Craft Launcher V1.11.4 DLL56 构建说明
+# Spark Craft Launcher V1.11.4 DLL57 构建说明
 
 ## 结论
 
-DLL56 为当前正式发布，继续采用 Plan A 单文件：不打包 FFmpeg 和内置字体，
-媒体走 Windows Media Foundation；新增可选解码组件面板，用户点击后才会下载
-FFmpeg 组件，未安装时启动与播放逻辑保持不变。本版同时修复 Mod 详情页周快照
-版本（如 `25w46a`）落入“未知版本”的问题。onefile 约 27.7 MB。
+DLL57 为当前正式发布。本版将
+Microsoft/第三方登录凭证迁移到 C 盘 `%LOCALAPPDATA%\SparkCraftLauncher\credentials.json`，
+并从 `SCL/config.json` 及旧配置备份中清除；公共设备重置 C 盘后不会保留登录。
+同时修复 Windows 11 仍显示可选解码组件、退出登录后 refresh token 仍可恢复等问题。
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| DLL57 正式 onefile | 27,753,961 字节 | `8a46d630ccd7567bb005ddd7c9b05e76058ac151b6a0e7b303ba2dcba3b4aa57` |
+| DLL57 正式 zip | 27,453,138 字节 | `ffe5d2658da352fd5713701b53951ce72c7901246f20756fd83720f5ffc0d41d` |
 | DLL56 Plan A onefile | 27,752,302 字节 | `e197769b62df07797c1aac0cedb99bf138c6366dc8c7dc6c3b2bb55d9c4a718f` |
 | DLL56 Plan A zip | 27,451,469 字节 | `d3d15d982193d970445a162715ee950af0dfdf42aaa0ce5f51b82378bdeb0589` |
 | DLL55 Plan A onefile | 27,740,952 字节 | `5380ce23d1e1e89758f24b90e4fc353268a15f32e77040ed1dac3ba1d85db37c` |

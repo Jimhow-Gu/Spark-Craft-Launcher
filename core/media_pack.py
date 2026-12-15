@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -32,6 +33,23 @@ DEFAULT_MANIFEST_URLS: tuple[str, ...] = ()
 
 class MediaPackError(Exception):
     """媒体组件清单、下载或安装失败。"""
+
+
+def is_windows_11() -> bool:
+    """Windows 11 的 WMF 已覆盖常用格式，不再显示可选 FFmpeg 组件。"""
+
+    if sys.platform != 'win32':
+        return False
+    try:
+        return int(sys.getwindowsversion().build) >= 22000
+    except Exception:
+        return False
+
+
+def needs_media_pack() -> bool:
+    """只有 Windows 10（或更老 Windows）才需要显示组件入口。"""
+
+    return sys.platform == 'win32' and not is_windows_11()
 
 
 def _scl_dir() -> Path:
@@ -485,7 +503,8 @@ __all__ = [
     'active_file', 'active_manifest',
     'active_root', 'active_version', 'deactivate_pack', 'fetch_manifest',
     'get_active_root', 'get_active_manifest', 'get_manifest_urls',
-    'install_media_pack', 'install_pack', 'is_active', 'manifest_from_dict',
+    'install_media_pack', 'install_pack', 'is_active', 'is_windows_11',
+    'manifest_from_dict', 'needs_media_pack',
     'manifest_urls', 'media_pack_dir', 'media_pack_root', 'media_pack_status',
     'remove_media_pack', 'uninstall_pack', 'validate_pack_root',
 ]

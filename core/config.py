@@ -24,6 +24,12 @@ class ConfigManager:
     _instance = None
     _instance_lock = threading.Lock()
     MAX_CONFIG_BYTES = 2 * 1024 * 1024
+    CREDENTIAL_KEYS = frozenset({
+        'login_type', 'microsoft_account', 'thirdparty_account',
+        'saved_accounts', 'thirdparty_saved_passwords',
+        'thirdparty_saved_password', 'thirdparty_saved_username',
+        'thirdparty_remember', 'last_microsoft_account_id',
+    })
 
     def __new__(cls):
         if cls._instance is None:
@@ -39,6 +45,7 @@ class ConfigManager:
 
         self._loaded_changed = False
         self._save_lock = threading.RLock()
+        self._credential_migration_needed = False
         self.recovered_bad_config = False
         home = Path.home()
         config_dir = None
@@ -76,6 +83,13 @@ class ConfigManager:
                     continue
         self.config_dir = config_dir
         self.config_file = self.config_dir / 'config.json'
+        cred_override = os.environ.get('SCL_CREDENTIALS_DIR', '').strip()
+        if cred_override:
+            self.credentials_dir = Path(cred_override)
+        else:
+            local_app = os.environ.get('LOCALAPPDATA') or str(home / 'AppData' / 'Local')
+            self.credentials_dir = Path(local_app) / 'SparkCraftLauncher'
+        self.credentials_file = self.credentials_dir / 'credentials.json'
         legacy_config = home / '.mc_launcher_py' / 'config.json'
         if (
             not override
@@ -174,11 +188,15 @@ class ConfigManager:
             'version_settings': {},
         }
         self.config = self._load()
-        if self._loaded_changed:
+        if self._loaded_changed or self._credential_migration_needed:
             try:
                 self.save()
             except Exception:
                 pass
+        try:
+            self._scrub_legacy_credential_files()
+        except Exception:
+            pass
 
     @staticmethod
     def _merge_config_dicts(primary, secondary):
@@ -620,6 +638,107 @@ class ConfigManager:
             result['offline_skin'] = cleaned
         return result, changed
 
+    def _read_credentials(self) -> dict:
+        try:
+            if not self.credentials_file.is_file():
+                return {}
+            if self.credentials_file.stat().st_size > self.MAX_CONFIG_BYTES:
+                return {}
+            data = json.loads(self.credentials_file.read_text(encoding='utf-8'))
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError, RecursionError, MemoryError):
+            return {}
+
+    def _write_credentials(self, data: dict) -> bool:
+        tmp_file = self.credentials_file.with_name(
+            f'.credentials.{os.getpid()}.{threading.get_ident()}.tmp'
+        )
+        try:
+            self.credentials_dir.mkdir(parents=True, exist_ok=True)
+            with open(tmp_file, 'w', encoding='utf-8') as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+                f.flush()
+                try:
+                    os.fsync(f.fileno())
+                except OSError:
+                    pass
+            tmp_file.replace(self.credentials_file)
+            return True
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            logger.error('凭证保存失败: %s', exc)
+            try:
+                if tmp_file.exists():
+                    tmp_file.unlink()
+            except OSError:
+                pass
+            return False
+
+    def _apply_credentials(self, data: dict) -> dict:
+        """把 SCL/config.json 里旧版本的凭据迁移到 C 盘凭据文件。"""
+
+        portable = {
+            key: data.pop(key)
+            for key in self.CREDENTIAL_KEYS
+            if key in data
+        }
+        stored = self._read_credentials()
+        # 旧 config.json 中的值先加载；C 盘文件存在时以 C 盘为准。
+        data.update(portable)
+        if stored:
+            data.update(stored)
+        if portable:
+            self._credential_migration_needed = True
+        return data
+
+    def _scrub_legacy_credential_files(self):
+        """清理旧版本留在 SCL 目录中的配置备份里的登录凭据。"""
+
+        candidates = [
+            self.config_file.with_name('config.json.bak'),
+            self.config_file.with_name('config.json.old'),
+            self.config_file.with_name('config_before_exe.json'),
+        ]
+        try:
+            candidates.extend(self.config_dir.glob('config*.json'))
+        except OSError:
+            pass
+        temp_dir = self.config_dir / 'temp_install'
+        if temp_dir.is_dir():
+            try:
+                candidates.extend(temp_dir.glob('config*.json'))
+            except OSError:
+                pass
+        legacy = Path.home() / '.mc_launcher_py' / 'config.json'
+        candidates.append(legacy)
+        seen = set()
+        for path in candidates:
+            try:
+                resolved = path.resolve()
+            except OSError:
+                continue
+            if resolved in seen or not path.is_file():
+                continue
+            seen.add(resolved)
+            try:
+                if path.stat().st_size > self.MAX_CONFIG_BYTES:
+                    continue
+                raw = json.loads(path.read_text(encoding='utf-8'))
+            except (OSError, ValueError, RecursionError, MemoryError):
+                continue
+            if not isinstance(raw, dict) or not any(k in raw for k in self.CREDENTIAL_KEYS):
+                continue
+            for key in self.CREDENTIAL_KEYS:
+                raw.pop(key, None)
+            try:
+                tmp = path.with_name(f'.{path.name}.{os.getpid()}.clean')
+                tmp.write_text(
+                    json.dumps(raw, indent=2, ensure_ascii=False),
+                    encoding='utf-8',
+                )
+                tmp.replace(path)
+            except OSError:
+                pass
+
     def _load(self) -> dict:
         user_config = getattr(self, '_preloaded_config', None)
         self._preloaded_config = None
@@ -627,22 +746,23 @@ class ConfigManager:
             self._loaded_changed = True
         else:
             if not self.config_file.exists():
-                return copy.deepcopy(self._default)
+                return self._apply_credentials(copy.deepcopy(self._default))
             try:
                 if self.config_file.stat().st_size > self.MAX_CONFIG_BYTES:
                     raise ValueError('配置超过大小上限')
                 with open(self.config_file, 'r', encoding='utf-8') as f:
                     user_config = json.load(f)
             except OSError:
-                return copy.deepcopy(self._default)
+                return self._apply_credentials(copy.deepcopy(self._default))
             except (json.JSONDecodeError, UnicodeDecodeError, ValueError, RecursionError, MemoryError):
                 self._backup_bad_config()
                 self._loaded_changed = True
-                return copy.deepcopy(self._default)
+                return self._apply_credentials(copy.deepcopy(self._default))
         if not isinstance(user_config, dict):
             self._backup_bad_config()
             self._loaded_changed = True
-            return copy.deepcopy(self._default)
+            return self._apply_credentials(copy.deepcopy(self._default))
+        user_config = self._apply_credentials(dict(user_config))
         sanitized, changed = self._sanitize_config(user_config)
         merged = {**self._default, **sanitized}
         if 'auto_set_chinese' not in sanitized:
@@ -699,6 +819,11 @@ class ConfigManager:
             except Exception as exc:
                 logger.error('配置快照失败: %s', exc)
                 return False
+            credentials = {
+                key: snapshot.pop(key)
+                for key in self.CREDENTIAL_KEYS
+                if key in snapshot
+            }
             tmp_file = self.config_file.with_name(
                 f'.config.{os.getpid()}.{threading.get_ident()}.tmp'
             )
@@ -712,6 +837,8 @@ class ConfigManager:
                     except OSError:
                         pass
                 tmp_file.replace(self.config_file)
+                self._write_credentials(credentials)
+                self._credential_migration_needed = False
                 return True
             except (OSError, TypeError, ValueError, RuntimeError) as exc:
                 logger.error('配置保存失败: %s', exc)
