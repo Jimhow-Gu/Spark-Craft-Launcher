@@ -112,7 +112,9 @@ class ScrollBarStyler(QObject):
     _light = False
 
     def eventFilter(self, obj, event):
-        if isinstance(obj, QScrollBar) and event.type() == QEvent.Show:
+        if event.type() != QEvent.Show:
+            return False
+        if isinstance(obj, QScrollBar):
             _style_scrollbar(obj, ScrollBarStyler._light)
         return False
 

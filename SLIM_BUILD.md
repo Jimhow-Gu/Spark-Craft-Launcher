@@ -1,14 +1,16 @@
-# Spark Craft Launcher V1.11.4 DLL58 构建说明
+# Spark Craft Launcher V1.11.5 构建说明
 
 ## 结论
 
-DLL58 为当前正式发布。本版配置可选解码组件的默认加速下载源，并自动测速选择最快的清单线路。同时保留 DLL57 的
-Microsoft/第三方登录凭证迁移到 C 盘 `%LOCALAPPDATA%\SparkCraftLauncher\credentials.json`，
-并从 `SCL/config.json` 及旧配置备份中清除；公共设备重置 C 盘后不会保留登录。
-同时修复 Windows 11 仍显示可选解码组件、退出登录后 refresh token 仍可恢复等问题。
+V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media Foundation，不打包 FFmpeg 和内置字体）。
+本版新增下载版本单击详情页与悬浮「另存为 / 更新日志 / 下载服务端」按钮，窗口支持自由调整长宽（最小 788×445），
+社区资源文件直接保存到选择位置、折叠分组按需构建、Modrinth 多页并发加载、最快下载源测速与绿色下载进度，
+并完成预加载/前端渲染优化和 PCL 主页侧栏展开时的右侧内容裁切修复。
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| V1.11.5 正式 onefile | 27,777,379 字节 | `c69c2edbbc58db77e2511cabeed986ca3a1faba40b058b6285de9680af9f954f` |
+| V1.11.5 正式 zip | 27,475,845 字节 | `fdd330e1463c93132913662755bb606b57ebfe4fdeef781baccf5ccd24f74bce` |
 | DLL58 正式 onefile | 27,754,549 字节 | `60ffbcaa05e961dcc131aa65dd8e2495b3065f1d0e3d9aad4e2b830db9cc7602` |
 | DLL58 正式 zip | 27,453,662 字节 | `22b4e2cb6f729ef04c3a8c2f04a463637233bbc977687c0434ec8e2197c0a529` |
 | DLL57 正式 onefile | 27,753,961 字节 | `8a46d630ccd7567bb005ddd7c9b05e76058ac151b6a0e7b303ba2dcba3b4aa57` |
@@ -41,7 +43,8 @@ Microsoft/第三方登录凭证迁移到 C 盘 `%LOCALAPPDATA%\SparkCraftLaunche
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.4.R20261215.RP1.DLL58`
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL1`
+- V1.11.5 起：版本列表单击进入详情页，悬浮显示另存为/更新日志/下载服务端；另存为创建版本文件夹保存 JSON+JAR，服务端下载进入下载管理；窗口自由缩放（最小 788×445）；Mod 文件直接选择保存位置、折叠分组延迟构建、Modrinth 多页并发加载、最快下载源测速与绿色进度；启动预加载/前端渲染优化；修复 PCL 主页长简介固定宽度导致侧栏展开后右侧内容被裁切。
 - DLL58 起：可选解码组件默认使用 GitHub Release 加速线路，并并发测速选择最快的清单源；设置页支持主题适配提示。
 - DLL57 起：登录凭证迁移到 C 盘 `%LOCALAPPDATA%\SparkCraftLauncher\credentials.json`，清理旧配置备份；Windows 11 隐藏组件入口；修复未发布版本提示的深色主题配色。
 - DLL56 起：新增可选 FFmpeg 解码组件面板，用户点击后才下载；组件有效时在导入 Qt 前注入插件和 DLL 目录，不设置 `QT_MEDIA_BACKEND`，失效自动回退 WMF；Mod 文件列表识别 `25w46a` 等周快照版本，未知版本不再错误归入“未知版本”。
@@ -68,7 +71,7 @@ Microsoft/第三方登录凭证迁移到 C 盘 `%LOCALAPPDATA%\SparkCraftLaunche
   单实例窗口唤醒、Mod 同名备份、更新源测速与 SHA512 校验、打包版可靠退出。
 - DLL40 起：WMF 媒体后端、无 Tcl/Tk 闪屏、浅/深/中性三套图标、窗口四角填充式 1px 边框、
   启动不再整窗透明渐显；雪花/烟花最高 120 FPS，加载动画最高 60 FPS。
-- 构建入口：`python build_slim.py`（当前正式发布）；`python build_onedir.py` 仅保留内部/回滚构建
+- 构建入口：`python build_plan_a.py`（当前正式发布，Plan A）；`python build_slim.py` / `python build_onedir.py` 仅保留内部/回滚构建
 - 安装包默认目录：`%LOCALAPPDATA%\Programs\SparkCraftLauncher`
 - 不使用 UPX，不删除静态图片解码插件。
 

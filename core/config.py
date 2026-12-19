@@ -658,10 +658,6 @@ class ConfigManager:
             with open(tmp_file, 'w', encoding='utf-8') as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
                 f.flush()
-                try:
-                    os.fsync(f.fileno())
-                except OSError:
-                    pass
             tmp_file.replace(self.credentials_file)
             return True
         except (OSError, TypeError, ValueError, RuntimeError) as exc:
@@ -832,10 +828,8 @@ class ConfigManager:
                 with open(tmp_file, 'w', encoding='utf-8') as f:
                     json.dump(snapshot, f, indent=2, ensure_ascii=False)
                     f.flush()
-                    try:
-                        os.fsync(f.fileno())
-                    except OSError:
-                        pass
+                # 不再在主线程 fsync：磁盘繁忙时 FlushFileBuffers 会卡住
+                # 界面和窗口拖动数百毫秒；原子替换已避免配置文件损坏。
                 tmp_file.replace(self.config_file)
                 self._write_credentials(credentials)
                 self._credential_migration_needed = False

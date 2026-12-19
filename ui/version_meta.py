@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from core.version import detect_version_loader
@@ -85,11 +87,27 @@ def display_name(config, version_id):
     return str(version_id)
 
 
-def _read_json(path):
+@lru_cache(maxsize=512)
+def _read_json_signature(path_text, mtime_ns, size):
     try:
-        return json.loads(Path(path).read_text(encoding='utf-8'))
+        data = json.loads(Path(path_text).read_text(encoding='utf-8'))
+        return data if isinstance(data, dict) else {}
     except (OSError, ValueError, TypeError):
         return {}
+
+
+def _read_json(path):
+    '''按 mtime/size 缓存版本 JSON：首页描述与图标会反复读取同一文件。'''
+
+    path_text = str(path)
+    try:
+        stat = os.stat(path_text)
+    except OSError:
+        return {}
+    data = _read_json_signature(
+        path_text, stat.st_mtime_ns, stat.st_size,
+    )
+    return dict(data) if isinstance(data, dict) else {}
 
 
 def version_data(mc_dir, version_id):

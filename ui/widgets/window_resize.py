@@ -1,7 +1,7 @@
-'''无边框窗口的等比缩放边缘。
+'''无边框窗口的自由缩放边缘。
 
 QMainWindow 使用 FramelessWindowHint 后没有系统缩放边框，这里在窗口外圈
-放一层只覆盖 7px 边缘的透明热区，拖动任意边或角都能按 16:9 等比缩放。
+放一层只覆盖 7px 边缘的透明热区，拖动任意边或角都能独立调整宽高。
 '''
 
 from __future__ import annotations
@@ -13,10 +13,8 @@ from PySide6.QtWidgets import QWidget
 
 class WindowResizeOverlay(QWidget):
     EDGE = 7
-    ASPECT_W = 16
-    ASPECT_H = 9
-    MIN_WIDTH = 816
-    MIN_HEIGHT = 459
+    MIN_WIDTH = 788
+    MIN_HEIGHT = 445
 
     def __init__(self, window):
         super().__init__(window)
@@ -25,6 +23,7 @@ class WindowResizeOverlay(QWidget):
         self._edges = ()
         self._start_geometry = QRect()
         self._start_mouse = None
+        self._interaction_started = False
         self.setMouseTracking(True)
         self.setAttribute(Qt.WA_NoSystemBackground, True)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
@@ -85,14 +84,33 @@ class WindowResizeOverlay(QWidget):
         self._edges = edges
         self._start_geometry = QRect(self._window.geometry())
         self._start_mouse = event.globalPosition().toPoint()
+        if not self._interaction_started:
+            start = getattr(self._window, 'begin_window_interaction', None)
+            if callable(start):
+                try:
+                    start()
+                    self._interaction_started = True
+                except Exception:
+                    pass
         self.setCursor(self._cursor_for(edges))
         event.accept()
+
+    def _finish_resize_interaction(self):
+        if self._interaction_started:
+            self._interaction_started = False
+            finish = getattr(self._window, 'end_window_interaction', None)
+            if callable(finish):
+                try:
+                    finish()
+                except Exception:
+                    pass
 
     def mouseMoveEvent(self, event):
         if self._resizing and not (event.buttons() & Qt.LeftButton):
             self._resizing = False
             self._edges = ()
             self._start_mouse = None
+            self._finish_resize_interaction()
         if self._resizing and event.buttons() & Qt.LeftButton:
             self._apply_resize(event.globalPosition().toPoint())
             event.accept()
@@ -107,6 +125,7 @@ class WindowResizeOverlay(QWidget):
             self._edges = ()
             self._start_geometry = QRect()
             self._start_mouse = None
+            self._finish_resize_interaction()
             self.setCursor(self._cursor_for(self._edges_at(event.position().toPoint())))
             event.accept()
             return
@@ -133,54 +152,31 @@ class WindowResizeOverlay(QWidget):
         dx = global_pos.x() - self._start_mouse.x()
         dy = global_pos.y() - self._start_mouse.y()
         left, right, top, bottom = self._edges
-        horizontal = left or right
-        vertical = top or bottom
 
-        # 单边拖动时按该方向缩放，另一边保持中心不动；拖角时取移动更大的
-        # 那个方向作为缩放依据，避免 16:9 比例在斜向拖动时来回跳动。
-        if horizontal and not vertical:
-            scale = (geometry.width() + (dx if right else -dx)) / geometry.width()
-        elif vertical and not horizontal:
-            scale = (geometry.height() + (dy if bottom else -dy)) / geometry.height()
-        else:
-            width_scale = (geometry.width() + (dx if right else -dx)) / geometry.width()
-            height_scale = (geometry.height() + (dy if bottom else -dy)) / geometry.height()
-            if abs(width_scale - 1.0) >= abs(height_scale - 1.0):
-                scale = width_scale
-            else:
-                scale = height_scale
+        width = geometry.width()
+        height = geometry.height()
+        if right:
+            width += dx
+        elif left:
+            width -= dx
+        if bottom:
+            height += dy
+        elif top:
+            height -= dy
 
-        min_scale = max(
-            self.MIN_WIDTH / geometry.width(),
-            self.MIN_HEIGHT / geometry.height(),
-        )
-        scale = max(scale, min_scale)
+        width = max(self.MIN_WIDTH, width)
+        height = max(self.MIN_HEIGHT, height)
         available = self._screen_limits()
         if available is not None:
-            max_scale = min(
-                available.width() / geometry.width(),
-                available.height() / geometry.height(),
-            )
-            scale = min(scale, max_scale)
-
-        width = max(self.MIN_WIDTH, int(round(geometry.width() * scale)))
-        height = int(round(width * self.ASPECT_H / self.ASPECT_W))
-        if height < self.MIN_HEIGHT:
-            height = self.MIN_HEIGHT
-            width = int(round(height * self.ASPECT_W / self.ASPECT_H))
-        if available is not None:
-            width = min(width, available.width())
-            height = min(height, available.height())
+            width = min(width, max(self.MIN_WIDTH, available.width()))
+            height = min(height, max(self.MIN_HEIGHT, available.height()))
 
         x = geometry.x()
         y = geometry.y()
-        if horizontal:
-            if left:
-                x = geometry.x() + geometry.width() - width
-        if vertical:
-            if top:
-                y = geometry.y() + geometry.height() - height
-
+        if left:
+            x = geometry.x() + geometry.width() - width
+        if top:
+            y = geometry.y() + geometry.height() - height
         if available is not None:
             x = max(available.left(), min(x, available.right() - width + 1))
             y = max(available.top(), min(y, available.bottom() - height + 1))

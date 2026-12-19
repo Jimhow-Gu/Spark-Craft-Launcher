@@ -1,6 +1,6 @@
-from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QStackedWidget, QListWidgetItem, QLabel, QMessageBox, QApplication, QGraphicsColorizeEffect, QPushButton, QGraphicsOpacityEffect, QFrame, QDialog)
+from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QStackedWidget, QListWidgetItem, QLabel, QMessageBox, QApplication, QPushButton, QGraphicsOpacityEffect, QFrame, QDialog)
 from PySide6.QtCore import (Qt, QPoint, QPropertyAnimation, QVariantAnimation, QEasingCurve, QTimer, QSize, QEvent, QRect, QRectF, Slot)
-from PySide6.QtGui import QColor, QCursor, QFont, QPainterPath, QPixmap, QRegion
+from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPainterPath, QPixmap, QRegion
 import os
 import time
 from pathlib import Path
@@ -17,6 +17,7 @@ from ui.widgets.snow_effect import SnowOverlay
 from ui.widgets.fireworks_effect import TitleFireworksOverlay
 from ui.widgets.window_border import WindowBorderOverlay
 from ui.widgets.window_resize import WindowResizeOverlay
+from ui.widgets.window_pump import _WindowInputGuard
 from ui.widgets.side_panel import SidePanel
 from ui.widgets.side_nav import SideNavList, NAV_HEADER_ROLE, NAV_ICON_ROLE
 from ui.widgets.brand_logo import BrandLogo
@@ -31,6 +32,35 @@ _WINDOW_FILTER_EVENTS = frozenset((
     QEvent.Enter, QEvent.Leave, QEvent.DragEnter, QEvent.DragMove, QEvent.Drop,
     QEvent.ApplicationDeactivate, QEvent.ApplicationActivate, QEvent.Show,
 ))
+
+
+class _DepthOverlay(QWidget):
+    '''轻量压暗遮罩；替代会整棵控件树离屏重绘的 QGraphicsColorizeEffect。'''
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._alpha = 0
+        self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WA_NoSystemBackground, True)
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setStyleSheet('background: transparent;')
+        self.hide()
+
+    def set_depth(self, depth):
+        try:
+            value = max(0, min(100, int(depth)))
+        except (TypeError, ValueError):
+            value = 0
+        self._alpha = int(round(value / 100.0 * 0.6 * 255))
+        self.setVisible(value > 0)
+        self.update()
+
+    def paintEvent(self, event):
+        if self._alpha <= 0:
+            return
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor(0, 0, 0, self._alpha))
+        painter.end()
 
 
 class MainWindow(QMainWindow):
@@ -49,32 +79,52 @@ class MainWindow(QMainWindow):
         self.setWindowState(Qt.WindowNoState)
         screen = QApplication.primaryScreen()
         available = screen.availableGeometry() if screen is not None else None
+        min_width = WindowResizeOverlay.MIN_WIDTH
+        min_height = WindowResizeOverlay.MIN_HEIGHT
         width = 1500
+        height = 844
         if available is not None:
-            width = min(width, int(available.width() * 0.86), int(available.height() * 0.86 * 16 / 9))
-        width = max(1200, int(width))
-        width = width // 16 * 16
+            width = min(
+                width,
+                max(min_width, int(available.width() * 0.86)),
+            )
+            height = min(
+                height,
+                max(min_height, int(available.height() * 0.86)),
+            )
         try:
             from core.config import ConfigManager
-            saved_width = int(ConfigManager().get('launcher_window_width', 0) or 0)
+            config = ConfigManager()
+            saved_width = int(
+                config.get('launcher_window_width', 0) or 0
+            )
+            saved_height = int(
+                config.get('launcher_window_height', 0) or 0
+            )
         except Exception:
             saved_width = 0
-        # 过小的历史尺寸（例如窗口曾压缩到 816）不再作为下次启动尺寸。
-        if saved_width >= 1200:
-            width = saved_width
+            saved_height = 0
+        if saved_width > 0 and saved_height > 0:
+            # 宽高独立恢复，不再按 16:9 强制锁定。
+            width = max(min_width, saved_width)
+            height = max(min_height, saved_height)
         if available is not None:
-            max_width = int(available.height() * 16 / 9)
-            width = min(width, available.width(), max_width)
-        min_open_width = 1200
-        if available is not None:
-            min_open_width = min(min_open_width, available.width())
-        width = max(min_open_width, width)
-        height = max(459, int(round(width * 9 / 16)))
-        self._aspect_guard = False
+            width = min(width, max(min_width, available.width()))
+            height = min(height, max(min_height, available.height()))
         self._ui_scale = 0.0
         self._ui_scale_initialized = False
+        self._ui_load_mode = False
+        self._pump_depth = 0
+        self._window_input_guard = None
+        self._window_interaction_count = 0
+        self._perf_timer = None
+        self._perf_last = 0.0
+        self._perf_started_at = 0.0
+        self._perf_late = 0
+        self._perf_healthy = 0
+        self._depth_overlay = None
         self.resize(width, height)
-        self.setMinimumSize(816, 459)
+        self.setMinimumSize(min_width, min_height)
         self.setWindowTitle('Spark Craft Launcher')
         app = QApplication.instance()
         if app is not None and not app.windowIcon().isNull():
@@ -317,13 +367,37 @@ class MainWindow(QMainWindow):
     def _refresh_account_card_startup(self):
         if getattr(self, '_closing', False):
             return
+        if self._defer_heavy_task(self._refresh_account_card_startup):
+            return
         try:
             self.refresh_account_card()
         except Exception:
             pass
 
+    def _defer_heavy_task(self, callback, delay=250):
+        '''加载遮罩显示或用户正在拖动/缩放窗口时，推迟媒体初始化。'''
+
+        if getattr(self, '_closing', False):
+            return False
+        busy = getattr(self, '_window_interaction_count', 0) > 0
+        overlay = getattr(self, '_page_loading_overlay', None)
+        if overlay is not None:
+            try:
+                busy = busy or (
+                    overlay.isVisible()
+                    and getattr(overlay, '_mode', '') in ('loading', 'finishing')
+                )
+            except RuntimeError:
+                pass
+        if busy:
+            QTimer.singleShot(int(delay), callback)
+            return True
+        return False
+
     def _init_music_player(self):
         if getattr(self, '_closing', False):
+            return
+        if self._defer_heavy_task(self._init_music_player):
             return
         try:
             from core.music import list_music_files
@@ -819,7 +893,7 @@ class MainWindow(QMainWindow):
         self.page_stack.currentChanged.connect(
             lambda _index: QTimer.singleShot(0, self._raise_page_loading)
         )
-        QTimer.singleShot(0, self._build_home_page)
+        # 首页改为按需构建，启动时不再预先创建隐藏页面造成卡顿。
         self._apply_ui_depth()
         self._apply_title()
         # 默认导航页延后到首帧之后，避免启动阶段同步创建新闻页。
@@ -1032,7 +1106,11 @@ class MainWindow(QMainWindow):
     def _create_version_page(self):
         from ui.pages.version_page import VersionPage
         page = VersionPage(self)
-        page.version_installed.connect(self.home_page.refresh_versions)
+        # 延后到真正有版本安装完成时再访问 home_page，避免默认主页为
+        # 新闻/PCL 主页时，首次打开下载页顺带同步构建隐藏的启动页。
+        page.version_installed.connect(
+            lambda *_args: self.home_page.refresh_versions()
+        )
         page.version_selected.connect(self._on_version_selected)
         page.game_dir_changed.connect(self._on_game_dir_changed)
         return page
@@ -1087,6 +1165,8 @@ class MainWindow(QMainWindow):
         '''首帧显示后再解码背景，避免启动时同步解码大图阻塞主线程。'''
 
         if getattr(self, '_closing', False):
+            return
+        if self._defer_heavy_task(self._delayed_background_reload):
             return
         try:
             self.central.reload()
@@ -1461,7 +1541,7 @@ class MainWindow(QMainWindow):
     def eventFilter(self, obj, event):
         event_type = event.type()
         if event_type not in _WINDOW_FILTER_EVENTS:
-            return super().eventFilter(obj, event)
+            return False
         if event_type == QEvent.Enter:
             if self._is_sidebar_widget(obj):
                 self._expand_sidebar()
@@ -1501,7 +1581,7 @@ class MainWindow(QMainWindow):
                     apply_widget_scale(obj, self._ui_scale)
             except RuntimeError:
                 pass
-        return super().eventFilter(obj, event)
+        return False
 
     def changeEvent(self, event):
         if event.type() == QEvent.WindowStateChange:
@@ -1513,19 +1593,148 @@ class MainWindow(QMainWindow):
         super().changeEvent(event)
 
     def _apply_ui_depth(self):
-        '''GUI 深度只压暗界面控件，不改变最底层背景图片。'''
+        '''GUI 深度只压暗界面控件，不改变最底层背景图片。
+
+        使用静态透明遮罩，避免 QGraphicsColorizeEffect 把整个 body 渲染到
+        离屏纹理；否则任意子控件重绘都会触发整页重绘，在电脑繁忙时严重卡顿。
+        '''
 
         try:
             depth = max(0, min(100, int(get_settings().get('ui_depth', 0))))
         except Exception:
             depth = 0
-        if depth <= 0:
-            self.body.setGraphicsEffect(None)
+        overlay = getattr(self, '_depth_overlay', None)
+        if overlay is None:
+            parent = getattr(self, 'right_panel', None)
+            if parent is None:
+                return
+            overlay = _DepthOverlay(parent)
+            self._depth_overlay = overlay
+        try:
+            overlay.setGeometry(self.right_panel.rect())
+            overlay.set_depth(depth)
+            if depth > 0:
+                overlay.show()
+                overlay.raise_()
+        except RuntimeError:
+            pass
+
+    def begin_window_interaction(self):
+        self._window_interaction_count = max(
+            0, int(getattr(self, '_window_interaction_count', 0))
+        ) + 1
+        try:
+            self.central.set_interaction_paused(True)
+        except Exception:
+            pass
+
+    def end_window_interaction(self):
+        self._window_interaction_count = max(
+            0, int(getattr(self, '_window_interaction_count', 0)) - 1
+        )
+        if self._window_interaction_count == 0:
+            try:
+                self.central.set_interaction_paused(False)
+            except Exception:
+                pass
+
+    def pump_window_events(self):
+        '''加载阻塞期间短暂让出事件循环，只保留标题栏移动和窗口缩放。'''
+
+        if getattr(self, '_closing', False):
             return
-        effect = QGraphicsColorizeEffect(self.body)
-        effect.setColor(QColor('#000000'))
-        effect.setStrength(min(0.6, depth / 100.0 * 0.6))
-        self.body.setGraphicsEffect(effect)
+        app = QApplication.instance()
+        if app is None:
+            return
+        if getattr(self, '_pump_depth', 0) > 0:
+            try:
+                app.processEvents()
+            except Exception:
+                pass
+            return
+        guard = getattr(self, '_window_input_guard', None)
+        if guard is None:
+            guard = _WindowInputGuard(self)
+            self._window_input_guard = guard
+        self._pump_depth = 1
+        app.installEventFilter(guard)
+        try:
+            app.processEvents()
+        except Exception:
+            pass
+        finally:
+            try:
+                app.removeEventFilter(guard)
+            except Exception:
+                pass
+            self._pump_depth = 0
+
+    def _start_ui_load_monitor(self):
+        if self._perf_timer is not None:
+            return
+        self._perf_timer = QTimer(self)
+        self._perf_timer.setInterval(150)
+        self._perf_timer.timeout.connect(self._monitor_ui_lag)
+        self._perf_last = time.monotonic()
+        self._perf_started_at = self._perf_last
+        self._perf_timer.start()
+
+    def _monitor_ui_lag(self):
+        '''检测主线程卡顿；电脑繁忙时主动降低背景视频/粒子效果负载。'''
+
+        if getattr(self, '_closing', False):
+            return
+        now = time.monotonic()
+        last = float(getattr(self, '_perf_last', 0.0) or now)
+        self._perf_last = now
+        try:
+            active = (
+                self.isVisible()
+                and not self.isMinimized()
+                and QApplication.applicationState() == Qt.ApplicationActive
+            )
+        except RuntimeError:
+            return
+        if not active:
+            self._perf_late = 0
+            self._perf_healthy = 0
+            return
+        if now - float(getattr(self, '_perf_started_at', now)) < 2.5:
+            self._perf_late = 0
+            return
+        expected = 0.15
+        lag = (now - last) - expected
+        if lag > 0.16:
+            self._perf_late = min(12, self._perf_late + 1)
+        else:
+            self._perf_late = max(0, self._perf_late - 1)
+        if not self._ui_load_mode and self._perf_late >= 3:
+            self._set_ui_load_mode(True)
+            self._perf_healthy = 0
+        elif self._ui_load_mode:
+            if lag < 0.06 and self._perf_late == 0:
+                self._perf_healthy += 1
+            else:
+                self._perf_healthy = 0
+            if self._perf_healthy >= 22:
+                self._set_ui_load_mode(False)
+
+    def _set_ui_load_mode(self, active):
+        active = bool(active)
+        if active == self._ui_load_mode:
+            return
+        self._ui_load_mode = active
+        try:
+            self.central.set_load_throttled(active)
+        except Exception:
+            pass
+        for name in ('snow_overlay', 'fireworks_overlay'):
+            overlay = getattr(self, name, None)
+            if overlay is not None and hasattr(overlay, 'set_load_throttled'):
+                try:
+                    overlay.set_load_throttled(active)
+                except Exception:
+                    pass
 
     def _on_avatar_failed(self):
         '''头像加载失败：启动后延迟几秒再提示，避免打断进入流程。'''
@@ -1878,31 +2087,8 @@ class MainWindow(QMainWindow):
         # 启动不做整窗透明渐显，避免透出其他应用并减少 DWM 合成卡顿。
         QTimer.singleShot(1500, self._on_startup_update_notice)
         QTimer.singleShot(1200, self._enable_page_fade)
-        # 设置页首次打开会导入 requests/version_meta 等模块；在后台预热，
-        # 避免用户第一次点设置时同步加载造成卡顿。
-        QTimer.singleShot(500, self._prewarm_settings_modules)
-
-    def _prewarm_settings_modules(self):
-        if getattr(self, '_closing', False):
-            return
-        import threading
-
-        def warm():
-            import importlib
-            for name in (
-                'core.net',
-                'core.skin',
-                'ui.version_meta',
-                'ui.pages.settings_page',
-            ):
-                try:
-                    importlib.import_module(name)
-                except Exception:
-                    pass
-
-        threading.Thread(
-            target=warm, name='SettingsPrewarm', daemon=True
-        ).start()
+        # 不再在启动时用后台线程预热模块：import 会持有 GIL，反而让刚显示
+        # 的首帧/页面预加载出现明显卡顿；各页面按需加载即可。
 
     def _enable_page_fade(self):
         self._page_fade_ready = True
@@ -1970,28 +2156,6 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        if (
-            not getattr(self, '_aspect_guard', False)
-            and not self.isMaximized()
-            and not self.isFullScreen()
-        ):
-            width = self.width()
-            height = self.height()
-            if width > 0 and height > 0:
-                target_width = width
-                target_height = height
-                if width * 9 > height * 16:
-                    target_height = max(459, int(round(width * 9 / 16)))
-                else:
-                    target_width = max(816, int(round(height * 16 / 9)))
-                if (
-                    abs(target_width - width) > 1
-                    or abs(target_height - height) > 1
-                ):
-                    self._aspect_guard = True
-                    self.resize(target_width, target_height)
-                    self._aspect_guard = False
-                    return
         self._apply_window_mask()
         QTimer.singleShot(0, self._apply_window_mask)
         try:
@@ -2018,6 +2182,19 @@ class MainWindow(QMainWindow):
             self._apply_ui_scale()
         except Exception:
             pass
+        self._sync_depth_overlay()
+        QTimer.singleShot(0, self._sync_depth_overlay)
+
+    def _sync_depth_overlay(self):
+        overlay = getattr(self, '_depth_overlay', None)
+        if overlay is None:
+            return
+        try:
+            overlay.setGeometry(self.right_panel.rect())
+            if overlay.isVisible():
+                overlay.raise_()
+        except RuntimeError:
+            pass
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -2037,6 +2214,7 @@ class MainWindow(QMainWindow):
             self.resize_overlay.update_geometry()
         except Exception:
             pass
+        self._start_ui_load_monitor()
         # 激活/重复显示不再做缩放、背景解码和页面构建；只执行一次首帧初始化。
         if getattr(self, '_first_show_done', False):
             return
@@ -2086,6 +2264,11 @@ class MainWindow(QMainWindow):
     def _auto_start_music(self):
         '''进入启动器后自动播放背景音乐；视频音乐开启时让位给视频。'''
 
+        if getattr(self, '_closing', False):
+            return
+        if getattr(self, '_window_interaction_count', 0) > 0:
+            QTimer.singleShot(300, self._auto_start_music)
+            return
         try:
             from core.music import list_music_files
             if not list_music_files():

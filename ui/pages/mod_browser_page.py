@@ -30,6 +30,7 @@ from ui.widgets.back_button import BackButton
 from ui.widgets.dark_dialog import DarkQuestionDialog
 from ui.widgets.height_animation import HeightAnimation
 from ui.widgets.loading_overlay import LoadingOverlay
+from ui.widgets.window_pump import pump_window_events
 from ui.widgets.toast import show_toast
 
 logger = logging.getLogger('ModBrowser')
@@ -45,6 +46,7 @@ from core.mod_translations import bilingual_html, bilingual_plain, translation_d
 from ui.widgets.themed_text import themed_bilingual_html, themed_color
 from core.net import (DownloadError, HttpClient, sanitize_filename, unique_path, is_network_error_text, network_available)
 from core.paths import scl_dir
+from core.source_race import rank_download_sources
 from ui.widgets.toast import notify_network_failure, show_toast
 from core.version import VersionManager
 PROJECT_TEMP = scl_dir() / 'temp_install'
@@ -371,7 +373,11 @@ class DownloadWorker(QThread):
         http = HttpClient(timeout=15, retries=1)
         last_error = None
         try:
-            for url in self.urls:
+            urls = self.urls
+            if len(urls) > 1 and not self._cancelled:
+                self.status.emit('正在检测最快的下载源...')
+                urls = rank_download_sources(urls)
+            for url in urls:
                 if self._cancelled:
                     return
                 label = 'Modrinth 加速节点' if 'cdn.modrinth.com' in url or 'cdn-raw.modrinth.com' in url else '下载源'
@@ -925,8 +931,9 @@ class _SectionToggle(QToolButton):
 
 class CollapsibleSection(QWidget):
     def __init__(self, title, subtitle='', highlighted=False, expanded=False,
-                 parent=None, icon=None):
+                 parent=None, icon=None, on_expand=None):
         super().__init__(parent)
+        self._on_expand = on_expand
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(4)
@@ -988,6 +995,13 @@ class CollapsibleSection(QWidget):
         self._toggle.arrow.set_light(self._light)
 
     def _on_toggled(self, checked):
+        if checked and self._on_expand is not None:
+            callback = self._on_expand
+            self._on_expand = None
+            try:
+                callback()
+            except Exception:
+                pass
         self._apply_expanded(checked, animate=True)
 
     def _apply_expanded(self, checked, animate=True):
@@ -1047,8 +1061,15 @@ class CollapsibleSection(QWidget):
         self._toggle.setChecked(expanded)
 
 
+_RELEASE_BADGE_CACHE = {}
+
+
 def _release_badge_pixmap(kind, size=22):
     kind = str(kind or 'release').lower()
+    key = (kind, int(size))
+    cached = _RELEASE_BADGE_CACHE.get(key)
+    if cached is not None:
+        return cached
     if kind == 'beta':
         letter, color = 'B', QColor('#d18a2f')
     elif kind == 'alpha':
@@ -1090,12 +1111,13 @@ def _release_badge_pixmap(kind, size=22):
     painter.setFont(font)
     painter.drawText(pix.rect(), Qt.AlignCenter, letter)
     painter.end()
+    _RELEASE_BADGE_CACHE[key] = pix
     return pix
 
 
 class FileRow(QWidget):
     clicked = Signal(object)
-    def __init__(self, mod_file, current_mc='', project_title='', project_translated='', parent=None):
+    def __init__(self, mod_file, current_mc='', project_title='', project_translated='', parent=None, manage_style=None):
         super().__init__(parent)
         self.mod_file = mod_file
         self._selected = False
@@ -1108,11 +1130,14 @@ class FileRow(QWidget):
         badge.setPixmap(_release_badge_pixmap(release, 22))
         badge.setToolTip({'release': '正式版', 'beta': '测试版', 'alpha': '早期测试版'}.get(release, release))
         layout.addWidget(badge, 0, Qt.AlignTop)
-        style = ''
-        try:
-            style = ConfigManager().get('mod_manage_style', 'title_translated')
-        except Exception:
-            pass
+        if manage_style is None:
+            style = ''
+            try:
+                style = ConfigManager().get('mod_manage_style', 'title_translated')
+            except Exception:
+                pass
+        else:
+            style = manage_style
         if style == 'title_filename':
             main_title = mod_file.filename
             detail_title = bilingual_plain(project_translated, project_title) or mod_file.display_name or ''
@@ -1340,6 +1365,8 @@ class ProjectFilesDialog(QDialog):
         self._selected_row = None
         self._light = False
         self._install_dir_override = None
+        self._selected_destination = None
+        self._save_dialog_open = False
         self._dep_generation = 0
         self._dep_worker = None
         self._dep_workers = set()
@@ -1464,24 +1491,6 @@ class ProjectFilesDialog(QDialog):
         layout.addWidget(self.scroll, 1)
         self.world_combo = None
         self._datapack_dir = self.game_dir
-        if project_type != 'modpack' and project_type != 'datapack':
-            target_row = QHBoxLayout()
-            target_row.addWidget(QLabel('安装到'))
-            self.install_target_label = _ElidedLabel('')
-            self.install_target_label.setStyleSheet(
-                'color:rgba(255,255,255,0.56); font-size:12px;'
-            )
-            target_row.addWidget(self.install_target_label, 1)
-            target_btn = QPushButton('更改')
-            target_btn.setStyleSheet(
-                'QPushButton { background:#3a3a3a; color:white; border:none;'
-                ' border-radius:6px; padding:4px 10px; }'
-                'QPushButton:hover { background:#4a4a4a; }'
-            )
-            target_btn.clicked.connect(self._choose_install_dir)
-            target_row.addWidget(target_btn)
-            layout.addLayout(target_row)
-            self._refresh_install_target()
         if project_type == 'datapack':
             dest_row = QHBoxLayout()
             dest_row.addWidget(QLabel('保存到'))
@@ -1520,6 +1529,8 @@ class ProjectFilesDialog(QDialog):
         btn_row.addWidget(self.retry_btn)
         btn_row.addWidget(cancel_btn)
         btn_row.addWidget(self.download_btn)
+        if self._direct_save_mode():
+            self.download_btn.hide()
         layout.addLayout(btn_row)
         self.loading_overlay = LoadingOverlay(self.scroll.viewport())
         self.loading_overlay.attach_to(self.scroll.viewport())
@@ -1713,6 +1724,28 @@ class ProjectFilesDialog(QDialog):
         path = Path(__file__).resolve().parent.parent / 'imgs' / filename
         return path if path.is_file() else None
 
+    def _populate_file_section(self, section, group_files, target_version, manage_style=''):
+        if getattr(section, '_files_populated', False):
+            return
+        section._files_populated = True
+        direct_save = self._direct_save_mode()
+        last_pump = time.monotonic()
+        for mod_file in group_files:
+            row = FileRow(
+                mod_file, target_version,
+                self.project.english_title, self.project.translated_title,
+                manage_style=manage_style,
+            )
+            if direct_save:
+                row.clicked.connect(self._on_file_row_clicked)
+            else:
+                row.clicked.connect(self._select_row)
+            section.add_widget(row)
+            self._file_rows.append(row)
+            if time.monotonic() - last_pump >= 0.025:
+                pump_window_events(self)
+                last_pump = time.monotonic()
+
     def _on_files(self, files):
         try:
             self._load_timeout.stop()
@@ -1720,15 +1753,19 @@ class ProjectFilesDialog(QDialog):
             pass
         # Modrinth 的数据包项目会同时返回 .jar（Mod）和 .zip（数据包）
         # 版本；按项目类型过滤，避免把 .jar 放进 world/datapacks。
-        filtered = [
-            file for file in (files or [])
+        filtered = []
+        last_pump = time.monotonic()
+        for file in files or []:
             if (
                 self._file_matches_project_type(
                     getattr(file, 'filename', ''), self.project_type
                 )
                 and self._file_matches_loader(file)
-            )
-        ]
+            ):
+                filtered.append(file)
+            if time.monotonic() - last_pump >= 0.025:
+                pump_window_events(self)
+                last_pump = time.monotonic()
         files = filtered
         self._files = files or []
         self.retry_btn.hide()
@@ -1767,8 +1804,12 @@ class ProjectFilesDialog(QDialog):
             return
         try:
             groups = {}
+            compatible = bool(is_modpack or not target_version)
+            last_pump = time.monotonic()
             for file in files:
                 versions = self._mc_versions(file)
+                if not compatible and target_version in versions:
+                    compatible = True
                 if target_version and target_version in versions:
                     # 快照/正式版必须完整匹配，不能再把 26.4-snapshot-10
                     # 截成 26.4 后误判为兼容。
@@ -1781,6 +1822,9 @@ class ProjectFilesDialog(QDialog):
                 # 分成各自的小板块，标题写成「Fabric 26.3」这样的形式。
                 loader_key = self._file_loader_key(file)
                 groups.setdefault((mc_key, loader_key), []).append(file)
+                if time.monotonic() - last_pump >= 0.025:
+                    pump_window_events(self)
+                    last_pump = time.monotonic()
         except Exception as exc:
             logger.warning('文件列表解析失败: %s', exc, exc_info=True)
             self.warning_label.setText('文件列表解析失败，请点击重试')
@@ -1792,9 +1836,6 @@ class ProjectFilesDialog(QDialog):
             self.loading_overlay.stop()
             return
         snapshot_target = 'snapshot' in str(target_version or '').lower()
-        compatible = True if is_modpack else any(
-            self._file_supports_target(file) for file in files
-        )
         if not is_modpack and target_version and not compatible:
             self.warning_label.setText(f'此 Mod 与当前游戏版本 {target_version} 不适配。\n你仍然可以在下方选择其他游戏版本的 Mod 文件手动安装。')
             self.warning_label.show()
@@ -1804,20 +1845,26 @@ class ProjectFilesDialog(QDialog):
         # 先按加载器固定顺序，再按 Minecraft 版本倒序（稳定排序，互不覆盖）。
         keys.sort(key=lambda item: self._loader_section_rank(item[1]))
         keys.sort(key=lambda item: _mc_version_sort_key(item[0]), reverse=True)
-        if compatible and target_version and not snapshot_target:
-            preferred = None
+        preferred_key = None
+        if target_version:
             for item in keys:
                 if item[0] != target_version:
                     continue
-                if preferred is None:
-                    preferred = item
+                if preferred_key is None:
+                    preferred_key = item
                 # 当前筛选的加载器优先置顶
                 if self._files_loader and self._files_loader.lower() in item[1]:
-                    preferred = item
+                    preferred_key = item
                     break
-            if preferred is not None:
-                keys.remove(preferred)
-                keys.insert(0, preferred)
+        if compatible and preferred_key is not None and not snapshot_target:
+            keys.remove(preferred_key)
+            keys.insert(0, preferred_key)
+        try:
+            manage_style = ConfigManager().get(
+                'mod_manage_style', 'title_translated'
+            )
+        except Exception:
+            manage_style = ''
         for key in keys:
             mc_key, loader_key = key
             group_files = groups[key]
@@ -1826,32 +1873,53 @@ class ProjectFilesDialog(QDialog):
             highlighted = bool(
                 target_version and mc_key == target_version and not snapshot_target
             )
+            expanded = bool(target_version and mc_key == target_version)
             section = CollapsibleSection(
                 self._loader_section_title(loader_key, mc_key),
                 f'{len(group_files)} 个文件'
                 + (' · 当前游戏版本' if highlighted else ''),
                 highlighted=highlighted,
-                expanded=True if snapshot_target else (
-                    highlighted
-                    or key == keys[0] and (not target_version or not compatible)
-                ),
+                expanded=expanded,
                 icon=self._loader_section_icon(loader_key),
             )
             section.apply_light(getattr(self, '_light', False))
-            for mod_file in group_files:
-                row = FileRow(mod_file, target_version, self.project.english_title, self.project.translated_title)
-                row.clicked.connect(self._select_row)
-                section.add_widget(row)
-                self._file_rows.append(row)
+            # 折叠分组只创建标题行，展开时再按需构建文件行；上千个文件时
+            # 避免一次性创建大量 QWidget/QLabel 卡住界面。
+            if expanded:
+                self._populate_file_section(
+                    section, group_files, target_version, manage_style
+                )
+            else:
+                section._on_expand = (
+                    lambda s=section, gf=group_files, ms=manage_style:
+                    self._populate_file_section(
+                        s, gf, target_version, ms
+                    )
+                )
             self.groups_layout.addWidget(section)
         self.groups_layout.addStretch(1)
         self.download_btn.setEnabled(False)
         if is_modpack:
             self.status_label.setText(f'共 {len(files)} 个整合包版本；请选择文件后继续')
         elif target_version and snapshot_target:
-            self.status_label.setText(
-                f'共 {len(files)} 个文件；请选择文件后继续'
+            suffix = (
+                '点击要下载的版本选择保存位置'
+                if self._direct_save_mode() else '请选择文件后继续'
             )
+            self.status_label.setText(
+                f'共 {len(files)} 个文件；{suffix}'
+            )
+        elif self._direct_save_mode():
+            if target_version:
+                self.status_label.setText(
+                    f'共 {len(files)} 个文件；当前游戏版本 {target_version}'
+                    + ('，已找到适配文件' if compatible else '，未找到精确适配文件')
+                    + '；点击要下载的版本选择保存位置'
+                )
+            else:
+                self.status_label.setText(
+                    f'共 {len(files)} 个文件；点击要下载的版本选择保存位置'
+                )
         elif target_version:
             self.status_label.setText(f'共 {len(files)} 个文件；当前游戏版本 {target_version}' + ('，已找到适配文件' if compatible else '，未找到精确适配文件') + '；请选择文件后继续')
         else:
@@ -2067,6 +2135,81 @@ class ProjectFilesDialog(QDialog):
             self.scroll.verticalScrollBar().setValue(0)
         except (AttributeError, RuntimeError):
             pass
+
+    def _direct_save_mode(self):
+        return str(self.project_type or '').lower() in (
+            'mod', 'resourcepack', 'shader'
+        )
+
+    def _default_save_directory(self):
+        folder = {
+            'mod': 'mods',
+            'resourcepack': 'resourcepacks',
+            'shader': 'shaderpacks',
+        }.get(str(self.project_type or '').lower(), 'mods')
+        version_dir = Path(self.game_dir)
+        matched = version_dir / folder
+        if matched.is_dir():
+            return matched
+        try:
+            mc_dir = Path(ConfigManager().get_mc_dir())
+            if mc_dir.is_dir():
+                return mc_dir
+        except Exception:
+            pass
+        if version_dir.is_dir():
+            return version_dir
+        return Path.home()
+
+    def _choose_save_file(self, mod_file):
+        project_type = str(self.project_type or '').lower()
+        defaults = {
+            'mod': ('.jar', 'Mod 文件 (*.jar);;所有文件 (*.*)', 'Mod'),
+            'resourcepack': ('.zip', '资源包文件 (*.zip);;所有文件 (*.*)', '资源包'),
+            'shader': ('.zip', '光影包文件 (*.zip);;所有文件 (*.*)', '光影包'),
+        }
+        default_suffix, file_filter, label = defaults.get(
+            project_type, ('.jar', '所有文件 (*.*)', '文件')
+        )
+        filename = sanitize_filename(
+            getattr(mod_file, 'filename', '') or f'download{default_suffix}',
+            f'download{default_suffix}',
+        )
+        default_dir = self._default_save_directory()
+        default_path = Path(default_dir) / filename
+        path, _selected = QFileDialog.getSaveFileName(
+            self, f'保存{label}', str(default_path), file_filter
+        )
+        if not path:
+            return None
+        dest = Path(path)
+        if not dest.suffix:
+            dest = dest.with_suffix(default_suffix)
+        return dest
+
+    def _on_file_row_clicked(self, row):
+        if row is None or self._save_dialog_open:
+            return
+        mod_file = getattr(row, 'mod_file', None)
+        if mod_file is None or not getattr(mod_file, 'download_url', ''):
+            QMessageBox.warning(self, '无法下载', '该文件没有下载地址')
+            return
+        self._save_dialog_open = True
+        try:
+            dest = self._choose_save_file(mod_file)
+        finally:
+            self._save_dialog_open = False
+        if dest is None:
+            return
+        if self._selected_row is not None and self._selected_row is not row:
+            self._selected_row.set_selected(False)
+        self._selected_row = row
+        row.set_selected(True)
+        self._selected_destination = Path(dest)
+        self.accept()
+
+    def selected_destination(self):
+        return self._selected_destination
 
     def _select_row(self, row):
         if row is None:
@@ -3099,11 +3242,15 @@ class ModBrowserPage(QWidget):
         world = page.selected_world()
         game_dir = page.game_dir
         manual_dir = page.install_dir()
+        exact_dest = page.selected_destination()
         self._close_files_page()
         if not mod_file or not mod_file.download_url:
             QMessageBox.warning(self, '无法下载', '没有选择文件或文件没有下载地址')
             return
-        self._start_project_download(project, mod_file, world, game_dir, manual_dir=manual_dir)
+        self._start_project_download(
+            project, mod_file, world, game_dir,
+            manual_dir=manual_dir, dest_path=exact_dest,
+        )
 
     def _close_files_page(self):
         page = self._files_page
@@ -3172,10 +3319,24 @@ class ModBrowserPage(QWidget):
         self.download_bar.setRange(0, 100)
         self.download_bar.show()
 
-    def _start_project_download(self, project, mod_file, world, game_dir, manual_dir=None):
+    def _start_project_download(self, project, mod_file, world, game_dir, manual_dir=None, dest_path=None):
         display_name = project.translated_title or project.english_title or project.title
         kind = 'modpack' if self.project_type == 'modpack' else 'file'
-        if kind == 'modpack':
+        if dest_path is not None and kind != 'modpack':
+            dest = Path(dest_path)
+            try:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if not dest.parent.is_dir():
+                    raise OSError('not a directory')
+            except OSError:
+                QTimer.singleShot(
+                    120,
+                    (lambda: self._choose_manual_folder(
+                        project, mod_file, world, game_dir, 'mods'
+                    )),
+                )
+                return
+        elif kind == 'modpack':
             pack_dir = PROJECT_TEMP / 'modpacks'
             pack_dir.mkdir(parents=True, exist_ok=True)
             dest = unique_path(

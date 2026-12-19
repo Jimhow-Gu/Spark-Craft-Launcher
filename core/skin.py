@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import quote, unquote, urlparse
 from core.config import ConfigManager
-from core.net import HttpClient
 from core.paths import scl_dir
 logger = logging.getLogger('Skin')
 SKIN_DIR_NAME = 'skins'
@@ -427,7 +426,15 @@ class SkinManager:
             if not url:
                 continue
             try:
-                HttpClient(timeout=30).download(url, dest)
+                from core.net import HttpClient
+                http = HttpClient(timeout=30)
+                try:
+                    http.download(url, dest)
+                finally:
+                    try:
+                        http.close()
+                    except Exception:
+                        pass
                 if dest.exists() and dest.stat().st_size > 64:
                     if valid_skin_file(dest):
                         return dest

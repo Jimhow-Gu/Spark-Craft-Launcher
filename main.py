@@ -352,6 +352,22 @@ def main():
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
     )
     app = QApplication(sys.argv)
+    # 只提高主界面线程的调度优先级，避免电脑同时运行其他任务时
+    # Qt 事件循环被长时间抢占而出现严重卡顿；后台下载线程不受影响。
+    try:
+        if sys.platform == 'win32':
+            import ctypes
+            kernel32 = ctypes.windll.kernel32
+            kernel32.GetCurrentThread.restype = ctypes.c_void_p
+            kernel32.SetThreadPriority.argtypes = [
+                ctypes.c_void_p, ctypes.c_int,
+            ]
+            kernel32.SetThreadPriority.restype = ctypes.c_int
+            kernel32.SetThreadPriority(
+                kernel32.GetCurrentThread(), 1
+            )
+    except Exception:
+        pass
     try:
         from ui.widgets.rounded_combo import install_popup_rounding
         app._rounded_popup_filter = install_popup_rounding(app)

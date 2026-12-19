@@ -9,7 +9,6 @@ from PySide6.QtGui import QColor, QMovie, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
-    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -25,6 +24,33 @@ _IMAGES_DIR = Path(__file__).resolve().parent.parent / 'imgs'
 _LOADING_GIF = _IMAGES_DIR / 'Loading_small.gif'
 if not _LOADING_GIF.is_file():
     _LOADING_GIF = _IMAGES_DIR / 'Loading.gif'
+_RAW_LOADING_FRAMES = None
+_SCALED_LOADING_FRAMES = {}
+
+
+def _raw_loading_frames():
+    '''整个进程只解码一次加载 GIF，所有加载遮罩共享同一组帧。'''
+
+    global _RAW_LOADING_FRAMES
+    if _RAW_LOADING_FRAMES is not None:
+        return _RAW_LOADING_FRAMES
+    frames = []
+    try:
+        movie = QMovie(str(_LOADING_GIF))
+        movie.setCacheMode(QMovie.CacheAll)
+        if movie.isValid():
+            movie.start()
+            for index in range(max(1, movie.frameCount())):
+                if not movie.jumpToFrame(index):
+                    continue
+                pix = movie.currentPixmap()
+                if not pix.isNull():
+                    frames.append(pix)
+            movie.stop()
+    except Exception:
+        frames = []
+    _RAW_LOADING_FRAMES = frames
+    return frames
 
 
 def _error_pixmap(size=64):
@@ -52,36 +78,47 @@ class _SmoothIconLabel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._frames = self._load_frames()
+        self._frames = []
+        self._frame_key = None
         self._error = None
         self._clock = QElapsedTimer()
         self._running = False
         self._window = None
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.PreciseTimer)
-        self._timer.setInterval(frame_interval_ms(self, 60))
+        self._timer.setInterval(frame_interval_ms(self, 30))
         self._timer.timeout.connect(self._frame_tick)
-        self._rate_watcher = RefreshRateWatcher(self, 60, self)
+        self._rate_watcher = RefreshRateWatcher(self, 30, self)
         self._rate_watcher.interval_changed.connect(self._on_frame_interval)
         self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self.setFixedSize(84, 84)
 
-    @staticmethod
-    def _load_frames():
-        movie = QMovie(str(_LOADING_GIF))
-        movie.setCacheMode(QMovie.CacheAll)
-        if not movie.isValid():
-            return []
-        frames = []
-        movie.start()
-        for index in range(max(1, movie.frameCount())):
-            if not movie.jumpToFrame(index):
-                continue
-            pix = movie.currentPixmap()
-            if not pix.isNull():
-                frames.append(pix)
-        movie.stop()
-        return frames
+    def _ensure_frames(self):
+        try:
+            dpr = max(1.0, float(self.devicePixelRatioF()))
+        except Exception:
+            dpr = 1.0
+        dpr = round(dpr, 2)
+        key = (dpr, self.width(), self.height())
+        if self._frame_key == key and self._frames:
+            return
+        frames = _SCALED_LOADING_FRAMES.get(key)
+        if frames is None:
+            raw = _raw_loading_frames()
+            side = max(
+                1, int(round(min(self.width(), self.height()) * dpr))
+            )
+            frames = []
+            for pix in raw:
+                scaled = pix.scaled(
+                    side, side, Qt.KeepAspectRatio,
+                    Qt.SmoothTransformation,
+                )
+                scaled.setDevicePixelRatio(dpr)
+                frames.append(scaled)
+            _SCALED_LOADING_FRAMES[key] = frames
+        self._frames = frames
+        self._frame_key = key
 
     def _on_frame_interval(self, interval):
         interval = max(4, int(interval))
@@ -89,9 +126,10 @@ class _SmoothIconLabel(QWidget):
             self._timer.setInterval(interval)
 
     def _start_animation(self):
+        self._ensure_frames()
         if not self._frames:
             return
-        self._timer.setInterval(frame_interval_ms(self, 60))
+        self._timer.setInterval(frame_interval_ms(self, 30))
         self._rate_watcher.start()
         self._timer.start()
 
@@ -150,6 +188,7 @@ class _SmoothIconLabel(QWidget):
     def start(self):
         self._error = None
         self._running = True
+        self._ensure_frames()
         if self._frames and not self._timer.isActive():
             self._clock.start()
             self._start_animation()
@@ -186,13 +225,20 @@ class _SmoothIconLabel(QWidget):
         position = self._clock.elapsed() / float(self.FRAME_MS)
         index = int(position) % count
         fraction = position - int(position)
-        target = self.rect()
-        # 两帧交叉淡化，让原图标的爆闪过渡连续，而不是 270ms 跳一帧。
+        # 两帧交叉淡化；帧已按设备像素比预缩放，绘制时不再每帧缩放。
+        def draw_frame(pix):
+            dpr = max(1.0, float(pix.devicePixelRatio() or 1.0))
+            width = pix.width() / dpr
+            height = pix.height() / dpr
+            x = int(round((self.width() - width) / 2.0))
+            y = int(round((self.height() - height) / 2.0))
+            painter.drawPixmap(x, y, pix)
+
         painter.setOpacity(1.0 - fraction)
-        painter.drawPixmap(target, self._frames[index])
+        draw_frame(self._frames[index])
         if fraction > 0.0:
             painter.setOpacity(fraction)
-            painter.drawPixmap(target, self._frames[(index + 1) % count])
+            draw_frame(self._frames[(index + 1) % count])
         painter.end()
 
 
@@ -211,6 +257,7 @@ class LoadingOverlay(QWidget):
         self._percent = 0
         self._auto_max = 90
         self._label_text = '正在加载'
+        self._theme_key = None
         self.setAttribute(Qt.WA_StyledBackground, False)
         self.setAttribute(Qt.WA_NoMousePropagation, True)
         self.setProperty('_theme_ignore', True)
@@ -259,11 +306,6 @@ class LoadingOverlay(QWidget):
         middle.addStretch(1)
         outer.addLayout(middle)
         outer.addStretch(1)
-
-        self._shadow = QGraphicsDropShadowEffect(self.card)
-        self._shadow.setBlurRadius(28)
-        self._shadow.setOffset(0, 6)
-        self.card.setGraphicsEffect(self._shadow)
 
         self._display_percent = 0.0
         self._progress_anim = QVariantAnimation(self)
@@ -325,27 +367,24 @@ class LoadingOverlay(QWidget):
 
     def _apply_theme(self):
         light = self._is_light()
+        theme_key = (bool(light), self._mode == 'error')
+        if getattr(self, '_theme_key', None) == theme_key:
+            return
+        self._theme_key = theme_key
         if light:
             card_bg = '#ffffff'
             card_border = 'rgba(0,0,0,0.09)'
             text = '#1b1b1b'
-            media_bg = 'transparent'
-            media_border = 'transparent'
-            shadow = QColor(0, 0, 0, 65)
         else:
             card_bg = '#20232b'
             card_border = 'rgba(255,255,255,0.12)'
             text = '#f0f1f3'
-            media_bg = 'transparent'
-            media_border = 'transparent'
-            shadow = QColor(0, 0, 0, 150)
         self.card.setStyleSheet(
             f'QFrame#LoadingCard {{ background:{card_bg}; border:1px solid {card_border};'
             ' border-radius:14px; }'
             f'QFrame#LoadingCard QLabel {{ color:{text}; background:transparent; border:none; }}'
             'QFrame#LoadingMedia { background:transparent; border:none; }'
         )
-        self._shadow.setColor(shadow)
         if self._mode == 'error':
             self.status_label.setStyleSheet(
                 'color:#ff5a5a; background:transparent; border:none;'
@@ -369,7 +408,6 @@ class LoadingOverlay(QWidget):
         self.retry_btn.hide()
         self.card.setFixedSize(250, 176)
         self.media.show()
-        self.media.setStyleSheet('QFrame#LoadingMedia { background:transparent; border:none; }')
         self.image_label.start()
         self.status_label.setText(
             f'{self._label_text} - {self._percent}%'
@@ -478,13 +516,10 @@ class LoadingOverlay(QWidget):
         self._auto_timer.stop()
         self._progress_anim.stop()
         self.image_label.show_error(_error_pixmap(58))
-        self.media.setStyleSheet('QFrame#LoadingMedia { background:transparent; border:none; }')
         self.status_label.setText('加载失败！')
         self.retry_btn.show()
         self.card.setFixedSize(250, 212)
-        self.status_label.setStyleSheet(
-            'color:#ff5a5a; background:transparent; border:none;'
-        )
+        self._apply_theme()
         if self._host is not None:
             self.setGeometry(self._host.rect())
         self.show()

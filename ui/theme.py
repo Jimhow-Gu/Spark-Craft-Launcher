@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import time
+from functools import lru_cache
 
 from PySide6.QtCore import QEvent, QObject, QTimer, Qt
 from PySide6.QtGui import QColor, QCursor, QIcon, QImage, QPalette, QPixmap
@@ -210,6 +211,7 @@ def _transform_light_color(token: str, prop: str, accent_background: bool) -> st
     return token
 
 
+@lru_cache(maxsize=512)
 def _light_qss(qss: str) -> str:
     if not qss:
         return qss
@@ -301,6 +303,12 @@ class ThemeManager(QObject):
         self._chunk_timer = QTimer(self)
         self._chunk_timer.setSingleShot(True)
         self._chunk_timer.timeout.connect(self._process_theme_chunk)
+        self._tree_timer = QTimer(self)
+        self._tree_timer.setInterval(0)
+        self._tree_timer.timeout.connect(self._process_tree_chunk)
+        self._tree_widgets = []
+        self._tree_index = 0
+        self._tree_light = False
         self._system_timer = QTimer(self)
         self._system_timer.setInterval(2500)
         self._system_timer.timeout.connect(self._check_system_theme)
@@ -394,14 +402,50 @@ class ThemeManager(QObject):
         self._apply_now(self._light, defer_hidden=True)
 
     def style_widget_tree(self, widget):
-        '''页面首次显示时补应用主题（隐藏页面不会在切换主题时被遍历）。'''
+        '''页面首次显示时补应用主题；分片执行避免一次性遍历整页卡顿。'''
 
         if not self._theme or widget is None:
             return
         try:
-            self._apply_tree(widget)
+            widgets = [widget] + list(widget.findChildren(QWidget))
         except RuntimeError:
-            pass
+            return
+        self._tree_widgets = widgets
+        self._tree_index = 0
+        self._tree_light = self._light
+        if not self._tree_timer.isActive():
+            self._tree_timer.start()
+
+    def _process_tree_chunk(self):
+        widgets = self._tree_widgets
+        if not widgets:
+            self._tree_timer.stop()
+            return
+        deadline = time.perf_counter() + 0.005
+        index = self._tree_index
+        light = self._tree_light
+        while index < len(widgets) and time.perf_counter() < deadline:
+            widget = widgets[index]
+            index += 1
+            try:
+                setter = getattr(widget, 'set_light', None)
+                if callable(setter):
+                    try:
+                        setter(light)
+                    except Exception:
+                        pass
+                if widget.property('_theme_ignore'):
+                    continue
+                self._style_widget(widget, light)
+                if isinstance(widget, QAbstractButton):
+                    self._refresh_button_icon(widget, light)
+            except RuntimeError:
+                continue
+        self._tree_index = index
+        if index >= len(widgets):
+            self._tree_widgets = []
+            self._tree_index = 0
+            self._tree_timer.stop()
 
     def _apply_global(self, light: bool, visible_only: bool = False):
         self._light = bool(light)
@@ -738,11 +782,11 @@ class ThemeManager(QObject):
     def eventFilter(self, obj, event):
         event_type = event.type()
         if event_type not in (QEvent.Show, QEvent.StyleChange):
-            return super().eventFilter(obj, event)
+            return False
         # 主窗口首次显示前，页面还在批量构造；此时处理 Show/StyleChange
         # 会把每个新控件都重刷一遍。等窗口显示后统一处理可见区域更划算。
         if not self._window.isVisible():
-            return super().eventFilter(obj, event)
+            return False
         if event_type == QEvent.Show and self._theme and isinstance(obj, QWidget):
             self._style_shown_widget(obj)
         elif (
@@ -756,4 +800,4 @@ class ThemeManager(QObject):
                 self._style_widget(obj, self._light)
             except RuntimeError:
                 pass
-        return super().eventFilter(obj, event)
+        return False

@@ -26,6 +26,9 @@ SYSTEM_FONT_CANDIDATES = (
 )
 
 _UI_FONT_FAMILY = ''
+# 字体对象在列表绘制、富文本和页面构建里会被反复创建；缓存基础字体，
+# 每次返回副本，调用方仍可安全修改字号/字重而不污染缓存。
+_UI_FONT_CACHE = {}
 
 
 def _system_font_family():
@@ -83,16 +86,24 @@ def load_ui_fonts():
 def ui_font(size, weight=QFont.Normal):
     # 大号文字用 Black，小号辅助文字用 Medium；系统字体不一定有
     # 独立的 Black/Medium 字形，所以用 weight 而不是 styleName 指定。
-    font = QFont(_UI_FONT_FAMILY or 'Segoe UI', size)
-    if float(size) < 12:
-        font.setWeight(QFont.Medium)
-        style_name = 'Medium'
-    else:
-        font.setWeight(QFont.Black)
-        style_name = 'Black'
-    if 'HarmonyOS' in _UI_FONT_FAMILY or '鸿蒙' in _UI_FONT_FAMILY:
-        try:
-            font.setStyleName(style_name)
-        except Exception:
-            pass
-    return font
+    family = _UI_FONT_FAMILY or 'Segoe UI'
+    key = (family, size)
+    cached = _UI_FONT_CACHE.get(key)
+    if cached is None:
+        font = QFont(family, size)
+        if float(size) < 12:
+            font.setWeight(QFont.Medium)
+            style_name = 'Medium'
+        else:
+            font.setWeight(QFont.Black)
+            style_name = 'Black'
+        if 'HarmonyOS' in family or '鸿蒙' in family:
+            try:
+                font.setStyleName(style_name)
+            except Exception:
+                pass
+        if len(_UI_FONT_CACHE) >= 128:
+            _UI_FONT_CACHE.clear()
+        _UI_FONT_CACHE[key] = font
+        cached = font
+    return QFont(cached)

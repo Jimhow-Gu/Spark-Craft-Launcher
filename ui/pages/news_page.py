@@ -37,6 +37,7 @@ from ui.widgets.news_visuals import (
     pixmap_from_data,
 )
 from ui.widgets.toast import show_toast
+from ui.widgets.window_pump import pump_window_events
 
 NEWS_URL = 'https://news.bugjump.net'
 NEWS_AUTO_REFRESH_SECONDS = 15 * 60
@@ -1013,6 +1014,7 @@ class NewsPage(QWidget):
                 widget.deleteLater()
         self._cards = []
         versions = [item for item in items if item.get('kind') == 'version']
+        last_pump = time.monotonic()
         for index, data in enumerate(versions):
             self.cards_layout.addWidget(
                 NewsCard(
@@ -1022,6 +1024,9 @@ class NewsPage(QWidget):
             )
             if index == 0 and len(versions) > 1:
                 self.cards_layout.addWidget(NewsSection('历 史 版 本'))
+            if time.monotonic() - last_pump >= 0.025:
+                pump_window_events(self)
+                last_pump = time.monotonic()
         history = next((item for item in items if item.get('kind') == 'history'), None)
         if history:
             self.cards_layout.addWidget(HistoryCard(history, self))

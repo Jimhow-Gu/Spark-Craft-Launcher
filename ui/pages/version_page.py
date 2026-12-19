@@ -44,7 +44,15 @@ from core.version_lore import fool_registry
 from ui.widgets.animated_list import AnimatedListView
 from ui.widgets.version_browser import VersionBrowserView
 from ui.widgets.clickable_label import ClickableLabel
-from core.net import HttpClient, is_network_error_text, network_available
+from core.net import (
+    DownloadCancelled, HttpClient, is_network_error_text,
+    network_available, sanitize_filename, unique_path,
+)
+from core.source_race import rank_download_sources
+from core.version_files import (
+    client_jar_candidates, fetch_version_document,
+    server_download_candidates, server_jar_filename, version_wiki_url,
+)
 from core.paths import scl_dir
 from ui.widgets.toast import notify_network_failure
 from ui.version_meta import (
@@ -92,6 +100,183 @@ class _SpeedProbeWorker(QThread):
             except Exception:
                 continue
         self.done.emit(0.0)
+
+
+class VersionExportWorker(QThread):
+    status = Signal(str)
+    json_saved = Signal(str)
+    progress = Signal(int, int)
+    done = Signal(str)
+    error = Signal(str)
+
+    def __init__(self, version_id, version_url, target_root):
+        super().__init__()
+        self.version_id = str(version_id or '')
+        self.version_url = str(version_url or '')
+        safe = sanitize_filename(self.version_id, 'version')
+        self.version_dir = Path(target_root) / safe
+        self.json_path = self.version_dir / f'{safe}.json'
+        self.jar_path = self.version_dir / f'{safe}.jar'
+        self._cancelled = False
+
+    def cancel(self):
+        self._cancelled = True
+
+    def run(self):
+        http = HttpClient(timeout=20, retries=1)
+        try:
+            if self._cancelled:
+                return
+            self.status.emit(
+                f'正在获取 Minecraft {self.version_id} 的版本信息...'
+            )
+            data = fetch_version_document(
+                self.version_id, self.version_url
+            )
+            if self._cancelled:
+                return
+            self.version_dir.mkdir(parents=True, exist_ok=True)
+            tmp = self.json_path.with_name(self.json_path.name + '.tmp')
+            tmp.write_text(
+                json.dumps(data, ensure_ascii=False, indent=2),
+                encoding='utf-8',
+            )
+            tmp.replace(self.json_path)
+            self.json_saved.emit(str(self.json_path))
+            downloads = (
+                data.get('downloads') if isinstance(data, dict) else {}
+            ) or {}
+            client = downloads.get('client') or {}
+            urls = client_jar_candidates(self.version_id, downloads)
+            if not urls:
+                self.error.emit('该版本没有可下载的客户端 JAR')
+                return
+            self.status.emit('正在检测最快的下载源...')
+            urls = rank_download_sources(urls)
+            sha1 = str(client.get('sha1') or '')
+            size = int(client.get('size') or 0)
+            last_error = None
+            for url in urls:
+                if self._cancelled:
+                    return
+                official = (
+                    'mojang.com' in url or 'azureedge.net' in url
+                )
+                label = '官方源' if official else '镜像源'
+                self.status.emit(
+                    f'正在通过{label}下载 {self.jar_path.name}...'
+                )
+                try:
+                    http.download(
+                        url, self.jar_path,
+                        sha1=sha1 or None,
+                        size=size or None,
+                        progress=lambda done, total: self.progress.emit(
+                            int(done or 0), int(total or 0)
+                        ),
+                        cancel=lambda: self._cancelled,
+                        allow_slow_fallback=False,
+                    )
+                except DownloadCancelled:
+                    return
+                except Exception as exc:
+                    last_error = exc
+                    if self._cancelled:
+                        return
+                    continue
+                if self._cancelled:
+                    return
+                self.done.emit(str(self.version_dir))
+                return
+            if not self._cancelled:
+                self.error.emit(
+                    f'客户端 JAR 下载失败：{last_error or "所有下载源均不可用"}'
+                )
+        except Exception as exc:
+            if not self._cancelled:
+                self.error.emit(str(exc) or type(exc).__name__)
+        finally:
+            try:
+                http.close()
+            except Exception:
+                pass
+
+
+class ServerDownloadWorker(QThread):
+    progress = Signal(int, int)
+    status = Signal(str)
+    done = Signal(str)
+    error = Signal(str)
+
+    def __init__(self, version_id, version_url, dest):
+        super().__init__()
+        self.version_id = str(version_id or '')
+        self.version_url = str(version_url or '')
+        self.dest = Path(dest)
+        self._cancelled = False
+
+    def cancel(self):
+        self._cancelled = True
+
+    def run(self):
+        http = HttpClient(timeout=20, retries=1)
+        try:
+            self.status.emit(
+                f'正在获取 Minecraft {self.version_id} 服务端信息...'
+            )
+            data = fetch_version_document(self.version_id, self.version_url)
+            downloads = data.get('downloads') if isinstance(data, dict) else {}
+            server = (downloads or {}).get('server') or {}
+            urls = server_download_candidates(self.version_id, server)
+            self.status.emit('正在检测最快的下载源...')
+            urls = rank_download_sources(urls)
+            sha1 = str(server.get('sha1') or '')
+            size = int(server.get('size') or 0)
+            last_error = None
+            for url in urls:
+                if self._cancelled:
+                    return
+                official = (
+                    'mojang.com' in url or 'azureedge.net' in url
+                )
+                label = '官方源' if official else '镜像源'
+                self.status.emit(
+                    f'正在通过{label}下载 Minecraft {self.version_id} 服务端...'
+                )
+                try:
+                    http.download(
+                        url, self.dest,
+                        sha1=sha1 or None,
+                        size=size or None,
+                        progress=lambda done, total: self.progress.emit(
+                            int(done or 0), int(total or 0)
+                        ),
+                        cancel=lambda: self._cancelled,
+                        allow_slow_fallback=False,
+                    )
+                except DownloadCancelled:
+                    return
+                except Exception as exc:
+                    last_error = exc
+                    if self._cancelled:
+                        return
+                    continue
+                if self._cancelled:
+                    return
+                self.done.emit(str(self.dest))
+                return
+            if not self._cancelled:
+                self.error.emit(
+                    f'服务端下载失败：{last_error or "所有下载源均不可用"}'
+                )
+        except Exception as exc:
+            if not self._cancelled:
+                self.error.emit(str(exc) or type(exc).__name__)
+        finally:
+            try:
+                http.close()
+            except Exception:
+                pass
 
 
 class LoadVersionsWorker(QThread):
@@ -476,6 +661,9 @@ class VersionPage(QWidget):
         self._pending_installed_version = ''
         self._pending_modpack_version = ''
         self._available_retry_count = 0
+        self._utility_workers = set()
+        self._server_downloads = {}
+        self._save_downloads = {}
         if not self.config.get('file_download_source'):
             self.config.set('file_download_source', 'auto')
         if not self.config.get('version_list_source'):
@@ -1284,6 +1472,15 @@ class VersionPage(QWidget):
         self.available_browser.version_activated.connect(
             self.show_detail_page
         )
+        self.available_browser.version_save_requested.connect(
+            self._save_version_as
+        )
+        self.available_browser.version_changelog_requested.connect(
+            self._open_version_changelog
+        )
+        self.available_browser.version_server_requested.connect(
+            self._download_server_jar
+        )
         right.addWidget(self.available_browser, 1)
         self.available_loading = LoadingOverlay(
             self.available_browser.viewport()
@@ -1292,14 +1489,6 @@ class VersionPage(QWidget):
         self.available_loading.retry_requested.connect(
             self._retry_available_versions
         )
-        hint_label = QLabel(
-            '双击版本进入详情页，可选择 Fabric / Forge / NeoForge / OptiFine'
-        )
-        hint_label.setWordWrap(True)
-        hint_label.setStyleSheet(
-            'color:#A8C8C8; font-size:12.5px; font-weight:500;'
-        )
-        right.addWidget(hint_label)
         layout.addLayout(right, 1)
 
         progress_group = QGroupBox()
@@ -1673,6 +1862,436 @@ class VersionPage(QWidget):
         except (AttributeError, RuntimeError):
             pass
         self._load_available_versions_async()
+
+    def _version_entry(self, version_id):
+        version_id = str(version_id or '').strip()
+        for version in getattr(self, '_available_versions', []) or []:
+            if str(version.get('id') or '') == version_id:
+                return version
+        return {}
+
+    def _track_utility_worker(self, worker):
+        self._utility_workers.add(worker)
+
+        def cleanup(w=worker):
+            self._utility_workers.discard(w)
+            try:
+                w.deleteLater()
+            except RuntimeError:
+                pass
+
+        worker.finished.connect(cleanup)
+        worker.start()
+
+    def _save_version_as(self, version_id):
+        version_id = str(version_id or '').strip()
+        if not version_id:
+            return
+        entry = self._version_entry(version_id)
+        try:
+            mc_dir = Path(self.config.get_mc_dir())
+        except Exception:
+            mc_dir = Path.home()
+        last_dir = str(self.config.get('version_json_save_dir', '') or '')
+        start_dir = Path(last_dir) if last_dir and Path(last_dir).is_dir() else (
+            mc_dir if mc_dir.is_dir() else Path.home()
+        )
+        folder = QFileDialog.getExistingDirectory(
+            self, '选择另存为文件夹', str(start_dir)
+        )
+        if not folder:
+            return
+        target_root = Path(folder)
+        if not target_root.is_dir():
+            QMessageBox.warning(self, '另存为', '选择的文件夹不存在')
+            return
+        try:
+            self.config.set('version_json_save_dir', str(target_root))
+        except Exception:
+            pass
+        safe_id = sanitize_filename(version_id, 'version')
+        task_id = (
+            f'save-{version_id}-{int(time.time() * 1000)}-'
+            f'{time.monotonic_ns()}'
+        )
+        worker = VersionExportWorker(
+            version_id, str(entry.get('url') or ''), target_root
+        )
+        manager = DownloadManager.instance()
+        manager.start_task(
+            task_id, f'另存为 {version_id}',
+            steps=[
+                {
+                    'text': f'保存 {safe_id}.json',
+                    'state': 'active', 'percent': 0.0,
+                },
+                {
+                    'text': f'下载 {safe_id}.jar',
+                    'state': 'pending', 'percent': 0.0,
+                },
+            ],
+            cancel_callback=worker.cancel,
+        )
+        status_text = f'正在获取 Minecraft {version_id} 的版本信息...'
+        manager.update_task(task_id, percent=0.0, status=status_text)
+        manager.update_step(task_id, 0, state='active', percent=0.0)
+        context = {
+            'task_id': task_id,
+            'version_id': version_id,
+            'version_dir': str(worker.version_dir),
+            'worker': worker,
+            'last_time': time.monotonic(),
+            'last_done': 0,
+            'last_total': 0,
+            'speed_text': '0 B/s',
+            'status_text': status_text,
+            'phase': 'json',
+            'terminal': False,
+        }
+        self._save_downloads[worker] = context
+        self._utility_workers.add(worker)
+        worker.status.connect(
+            (lambda text, w=worker: self._on_save_status(w, text))
+        )
+        worker.json_saved.connect(
+            (lambda path, w=worker: self._on_save_json_done(w, path))
+        )
+        worker.progress.connect(
+            (lambda done, total, w=worker:
+             self._on_save_progress(w, done, total))
+        )
+        worker.done.connect(
+            (lambda path, w=worker: self._on_save_done(w, path))
+        )
+        worker.error.connect(
+            (lambda message, w=worker: self._on_save_error(w, message))
+        )
+        worker.finished.connect(
+            (lambda w=worker: self._on_save_finished(w))
+        )
+        worker.start()
+
+    def _on_save_status(self, worker, text):
+        context = self._save_downloads.get(worker)
+        if (
+            context is None or context.get('terminal')
+            or getattr(worker, '_cancelled', False)
+        ):
+            return
+        text = str(text or '')
+        context['status_text'] = text
+        DownloadManager.instance().update_task(
+            context['task_id'], status=text
+        )
+
+    def _on_save_json_done(self, worker, path):
+        context = self._save_downloads.get(worker)
+        if (
+            context is None or context.get('terminal')
+            or getattr(worker, '_cancelled', False)
+        ):
+            return
+        context['phase'] = 'jar'
+        manager = DownloadManager.instance()
+        manager.update_step(
+            context['task_id'], 0, state='done', percent=100.0
+        )
+        manager.update_step(
+            context['task_id'], 1, state='active', percent=0.0
+        )
+        manager.update_task(
+            context['task_id'], percent=5.0,
+            status=f'正在下载 {Path(path).stem}.jar...',
+        )
+
+    def _on_save_progress(self, worker, done, total):
+        context = self._save_downloads.get(worker)
+        if (
+            context is None or context.get('terminal')
+            or getattr(worker, '_cancelled', False)
+        ):
+            return
+        done = max(0, int(done or 0))
+        total = max(0, int(total or 0))
+        if total > 0:
+            context['last_total'] = total
+        elif context.get('last_total'):
+            total = int(context['last_total'])
+        jar_percent = (
+            min(100.0, done * 100.0 / total) if total > 0 else 0.0
+        )
+        now = time.monotonic()
+        elapsed = now - float(context.get('last_time') or now)
+        if elapsed >= 0.35:
+            moved = done - int(context.get('last_done') or 0)
+            if moved >= 0:
+                speed = moved / elapsed
+                context['speed_text'] = self._format_download_speed(speed)
+            context['last_time'] = now
+            context['last_done'] = done
+        manager = DownloadManager.instance()
+        overall = min(99.5, 5.0 + jar_percent * 0.95)
+        manager.update_task(
+            context['task_id'],
+            percent=overall,
+            speed=context.get('speed_text') or '0 B/s',
+            status=context.get('status_text') or (
+                f'正在下载 {context["version_id"]}.jar...'
+            ),
+        )
+        manager.update_step(
+            context['task_id'], 1,
+            state='active', percent=jar_percent,
+        )
+
+    def _on_save_done(self, worker, folder):
+        context = self._save_downloads.get(worker)
+        if context is None or context.get('terminal'):
+            return
+        if getattr(worker, '_cancelled', False):
+            context['terminal'] = True
+            DownloadManager.instance().finish_task(
+                context['task_id'], False, '已取消'
+            )
+            return
+        context['terminal'] = True
+        folder = str(folder)
+        DownloadManager.instance().finish_task(
+            context['task_id'], True, f'已另存为到 {folder}'
+        )
+        try:
+            from ui.widgets.toast import show_toast
+            show_toast(f'已另存为到 {folder}', 'success', self, 4200)
+        except Exception:
+            pass
+
+    def _on_save_error(self, worker, message):
+        context = self._save_downloads.get(worker)
+        if context is None or context.get('terminal'):
+            return
+        if getattr(worker, '_cancelled', False):
+            context['terminal'] = True
+            return
+        context['terminal'] = True
+        message = str(message or '另存为失败')
+        DownloadManager.instance().finish_task(
+            context['task_id'], False, message
+        )
+        QMessageBox.warning(self, '另存为失败', message)
+
+    def _on_save_finished(self, worker):
+        context = self._save_downloads.pop(worker, None)
+        self._utility_workers.discard(worker)
+        if context is not None and not context.get('terminal'):
+            DownloadManager.instance().finish_task(
+                context['task_id'], False, '另存为已取消'
+            )
+            context['terminal'] = True
+        try:
+            worker.deleteLater()
+        except RuntimeError:
+            pass
+
+    def _open_version_changelog(self, version_id):
+        version_id = str(version_id or '').strip()
+        if not version_id:
+            return
+        QDesktopServices.openUrl(QUrl(version_wiki_url(version_id)))
+
+    def _download_server_jar(self, version_id):
+        version_id = str(version_id or '').strip()
+        if not version_id:
+            return
+        entry = self._version_entry(version_id)
+        try:
+            mc_dir = Path(self.config.get_mc_dir())
+        except Exception:
+            mc_dir = Path.home()
+        last_dir = str(self.config.get('version_server_last_dir', '') or '')
+        start_dir = Path(last_dir) if last_dir and Path(last_dir).is_dir() else (
+            mc_dir if mc_dir.is_dir() else Path.home()
+        )
+        folder = QFileDialog.getExistingDirectory(
+            self, '选择保存服务端的文件夹', str(start_dir)
+        )
+        if not folder:
+            return
+        dest_dir = Path(folder)
+        if not dest_dir.is_dir():
+            QMessageBox.warning(self, '下载服务端', '选择的文件夹不存在')
+            return
+        try:
+            self.config.set('version_server_last_dir', str(dest_dir))
+        except Exception:
+            pass
+        dest = unique_path(dest_dir, server_jar_filename(version_id))
+        task_id = (
+            f'server-{version_id}-{int(time.time() * 1000)}-'
+            f'{time.monotonic_ns()}'
+        )
+        worker = ServerDownloadWorker(
+            version_id, str(entry.get('url') or ''), dest
+        )
+        manager = DownloadManager.instance()
+        title = f'下载 Minecraft {version_id} 服务端'
+        manager.start_task(
+            task_id, title,
+            steps=[{
+                'text': f'下载 {dest.name}', 'state': 'active',
+                'percent': 0.0,
+            }],
+            cancel_callback=worker.cancel,
+        )
+        manager.update_task(
+            task_id, percent=0.0,
+            status=f'正在获取 Minecraft {version_id} 服务端信息...',
+        )
+        manager.update_step(task_id, 0, state='active', percent=0.0)
+        context = {
+            'task_id': task_id,
+            'version_id': version_id,
+            'dest': str(dest),
+            'worker': worker,
+            'last_time': time.monotonic(),
+            'last_done': 0,
+            'last_total': 0,
+            'speed_text': '0 B/s',
+            'status_text': f'正在获取 Minecraft {version_id} 服务端信息...',
+            'terminal': False,
+        }
+        self._server_downloads[worker] = context
+        self._utility_workers.add(worker)
+        worker.status.connect(
+            (lambda text, w=worker: self._on_server_status(w, text))
+        )
+        worker.progress.connect(
+            (lambda done, total, w=worker:
+             self._on_server_progress(w, done, total))
+        )
+        worker.done.connect(
+            (lambda path, w=worker: self._on_server_done(w, path))
+        )
+        worker.error.connect(
+            (lambda message, w=worker: self._on_server_error(w, message))
+        )
+        worker.finished.connect(
+            (lambda w=worker: self._on_server_finished(w))
+        )
+        worker.start()
+
+    def _on_server_status(self, worker, text):
+        context = self._server_downloads.get(worker)
+        if (
+            context is None or context.get('terminal')
+            or getattr(worker, '_cancelled', False)
+        ):
+            return
+        text = str(text or '')
+        context['status_text'] = text
+        DownloadManager.instance().update_task(
+            context['task_id'], status=text
+        )
+
+    def _on_server_progress(self, worker, done, total):
+        context = self._server_downloads.get(worker)
+        if (
+            context is None or context.get('terminal')
+            or getattr(worker, '_cancelled', False)
+        ):
+            return
+        done = max(0, int(done or 0))
+        total = max(0, int(total or 0))
+        if total > 0:
+            context['last_total'] = total
+        elif context.get('last_total'):
+            total = int(context['last_total'])
+        percent = (
+            min(100.0, done * 100.0 / total) if total > 0 else 0.0
+        )
+        now = time.monotonic()
+        elapsed = now - float(context.get('last_time') or now)
+        if elapsed >= 0.35:
+            moved = done - int(context.get('last_done') or 0)
+            if moved >= 0:
+                speed = moved / elapsed
+                context['speed_text'] = self._format_download_speed(speed)
+            context['last_time'] = now
+            context['last_done'] = done
+        manager = DownloadManager.instance()
+        manager.update_task(
+            context['task_id'],
+            percent=percent,
+            speed=context.get('speed_text') or '0 B/s',
+            status=context.get('status_text') or (
+                f'正在下载 Minecraft {context["version_id"]} 服务端...'
+            ),
+        )
+        manager.update_step(
+            context['task_id'], 0,
+            state='active', percent=percent,
+        )
+
+    @staticmethod
+    def _format_download_speed(value):
+        try:
+            speed = float(value or 0.0)
+        except (TypeError, ValueError):
+            speed = 0.0
+        if speed >= 1024 * 1024 * 1024:
+            return f'{speed / 1024 / 1024 / 1024:.2f} GB/s'
+        if speed >= 1024 * 1024:
+            return f'{speed / 1024 / 1024:.2f} MB/s'
+        if speed >= 1024:
+            return f'{speed / 1024:.1f} KB/s'
+        return f'{speed:.0f} B/s'
+
+    def _on_server_done(self, worker, path):
+        context = self._server_downloads.get(worker)
+        if context is None or context.get('terminal'):
+            return
+        if getattr(worker, '_cancelled', False):
+            context['terminal'] = True
+            DownloadManager.instance().finish_task(
+                context['task_id'], False, '已取消'
+            )
+            return
+        context['terminal'] = True
+        path = str(path)
+        DownloadManager.instance().finish_task(
+            context['task_id'], True, f'服务端已保存到 {path}'
+        )
+        try:
+            from ui.widgets.toast import show_toast
+            show_toast(f'服务端已保存到 {path}', 'success', self, 4200)
+        except Exception:
+            pass
+
+    def _on_server_error(self, worker, message):
+        context = self._server_downloads.get(worker)
+        if context is None or context.get('terminal'):
+            return
+        if getattr(worker, '_cancelled', False):
+            context['terminal'] = True
+            return
+        context['terminal'] = True
+        message = str(message or '服务端下载失败')
+        DownloadManager.instance().finish_task(
+            context['task_id'], False, message
+        )
+        QMessageBox.warning(self, '下载服务端失败', message)
+
+    def _on_server_finished(self, worker):
+        context = self._server_downloads.pop(worker, None)
+        self._utility_workers.discard(worker)
+        if context is not None and not context.get('terminal'):
+            DownloadManager.instance().finish_task(
+                context['task_id'], False, '服务端下载已取消'
+            )
+            context['terminal'] = True
+        try:
+            worker.deleteLater()
+        except RuntimeError:
+            pass
 
     def show_detail_page(self, version_id):
         self._current_detail_version_id = version_id
@@ -2380,6 +2999,24 @@ class VersionPage(QWidget):
         for worker in workers:
             try:
                 if worker is not None and worker.isRunning() and not getattr(worker, '_cancelled', False):
+                    return True
+            except RuntimeError:
+                continue
+        for worker in list(self._server_downloads):
+            try:
+                if (
+                    worker.isRunning()
+                    and not getattr(worker, '_cancelled', False)
+                ):
+                    return True
+            except RuntimeError:
+                continue
+        for worker in list(self._save_downloads):
+            try:
+                if (
+                    worker.isRunning()
+                    and not getattr(worker, '_cancelled', False)
+                ):
                     return True
             except RuntimeError:
                 continue

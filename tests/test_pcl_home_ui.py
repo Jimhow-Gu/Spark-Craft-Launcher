@@ -20,7 +20,7 @@ from ui.pcl_home.images import (
     MAX_CONCURRENT_IMAGE_DOWNLOADS, ImageLoader,
 )
 from ui.pcl_home.renderer import (
-    AsyncImageLabel, HomeTheme, PclCard, PclViewbox, RenderContext,
+    AsyncImageLabel, HomeTheme, PclCard, PclLabel, PclViewbox, RenderContext,
     _all_events, _child_alignment, _thickness, render_document,
 )
 from ui.pcl_home.service import HomeContent, HomeMode, HomeSettings
@@ -222,6 +222,46 @@ class RendererTests(unittest.TestCase):
             view.layout().activate()
             self.app.processEvents()
             self.assertLessEqual(view.width(), 360)
+        view.deleteLater()
+
+    def test_long_wrap_description_shrinks_with_wrap_panel(self):
+        text = (
+            '<StackPanel><WrapPanel>'
+            '<StackPanel><TextBlock TextWrapping="Wrap" Text="'
+            + '很长的介绍文字，用来验证换行与宽度自适应。' * 80
+            + '"/></StackPanel>'
+            '<WrapPanel><local:MyButton Text="下载图片"/></WrapPanel>'
+            '</WrapPanel></StackPanel>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = RenderContext(
+                theme=HomeTheme(),
+                image_loader=ImageLoader(Path(tmp) / 'images'),
+                base_dir=Path(tmp), cache_dir=Path(tmp),
+            )
+            view = render_document(parse_xaml(text), ctx)
+            view.resize(1100, 800)
+            view.show()
+            self.app.processEvents()
+            view.layout().activate()
+            self.app.processEvents()
+            label = next(
+                item for item in view.findChildren(PclLabel)
+                if getattr(item, '_clamp_source', '')
+            )
+            wide = label.width()
+            self.assertGreater(wide, 800)
+            view.resize(760, 800)
+            self.app.processEvents()
+            view.layout().activate()
+            self.app.processEvents()
+            self.assertLess(label.width(), wide)
+            self.assertLessEqual(
+                label.mapTo(view, label.rect().topRight()).x(),
+                view.width(),
+            )
+            self.assertLessEqual(view.minimumSizeHint().width(), 760)
+            view.hide()
         view.deleteLater()
 
     def test_border_padding_is_applied(self):

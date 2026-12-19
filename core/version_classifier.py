@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import OrderedDict
+from functools import lru_cache
 
 from core.version_lore import fool_registry
 from core.version_text import is_april_first
@@ -26,20 +27,12 @@ def _text(value):
     return str(value or '').strip()
 
 
-def classify_version(version):
-    """返回 release/snapshot/preview/fool/old 之一。"""
-
-    if not isinstance(version, dict):
-        return 'snapshot'
-    version_id = _text(version.get('id'))
+@lru_cache(maxsize=4096)
+def _classify_cached(version_id, version_type, release_time):
     lower = version_id.lower()
-    version_type = _text(version.get('type')).lower()
-    release_time = _text(
-        version.get('releaseTime') or version.get('time')
-    )
     if (
         fool_registry.is_fool_id(lower)
-        or is_april_first(version)
+        or is_april_first({'releaseTime': release_time})
     ):
         return 'fool'
     year_match = re.match(r'^(\d{4})-', release_time)
@@ -57,6 +50,18 @@ def classify_version(version):
     if version_type == 'release':
         return 'release'
     return 'snapshot'
+
+
+def classify_version(version):
+    """返回 release/snapshot/preview/fool/old 之一。"""
+
+    if not isinstance(version, dict):
+        return 'snapshot'
+    return _classify_cached(
+        _text(version.get('id')),
+        _text(version.get('type')).lower(),
+        _text(version.get('releaseTime') or version.get('time')),
+    )
 
 
 def grouped_versions(versions):

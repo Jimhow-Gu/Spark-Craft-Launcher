@@ -7,6 +7,7 @@ import os
 import json
 import re
 import sys
+import time
 import logging
 from pathlib import Path
 from PySide6.QtCore import (Qt, Signal, QTimer, QThread, QSize, QEvent)
@@ -19,6 +20,7 @@ from ui.widgets.painted_icons import painted_icon, set_button_icon
 from ui.widgets.launch_progress_button import LaunchProgressButton
 from ui.version_meta import version_description, version_icon, display_name as version_display_name
 from ui.widgets.back_button import BackButton
+from ui.widgets.window_pump import pump_window_events
 from core.config import ConfigManager
 from core.download_manager import DownloadManager
 from core.logging_setup import LOG_DIR
@@ -27,6 +29,32 @@ from core.launch import (LaunchManager, LaunchWorker, set_process_priority)
 from ui.pages.mod_manager_dialog import ModManagerPage
 logger = logging.getLogger('HomePage')
 _DETACHED_LAUNCH_WORKERS = set()
+_VERSION_ICON_PIXMAP_CACHE = {}
+
+
+def _version_icon_pixmap(icon_path, width, height):
+    '''缓存按 DPI 缩放后的版本图标，避免列表刷新时反复解码同一张图。'''
+
+    try:
+        stat = os.stat(str(icon_path))
+        signature = (
+            str(icon_path), stat.st_mtime_ns, stat.st_size,
+            int(width), int(height),
+        )
+    except OSError:
+        signature = (str(icon_path), 0, 0, int(width), int(height))
+    cached = _VERSION_ICON_PIXMAP_CACHE.get(signature)
+    if cached is not None and not cached.isNull():
+        return cached
+    pixmap = QPixmap(str(icon_path))
+    if pixmap.isNull():
+        return pixmap
+    from ui.widgets.settings_widgets import hidpi_pixmap
+    pixmap = hidpi_pixmap(pixmap, width, height)
+    if len(_VERSION_ICON_PIXMAP_CACHE) >= 64:
+        _VERSION_ICON_PIXMAP_CACHE.clear()
+    _VERSION_ICON_PIXMAP_CACHE[signature] = pixmap
+    return pixmap
 
 class VersionDisplay(QFrame):
     '''首页当前版本展示：图标和文字分开布局，避免图标被行高裁切。'''
@@ -86,10 +114,10 @@ class VersionDisplay(QFrame):
         )
         self._apply_text_color()
         if icon_path is not None:
-            pixmap = QPixmap(str(icon_path))
+            pixmap = _version_icon_pixmap(
+                icon_path, self.ICON_MAX_WIDTH, self.ICON_HEIGHT
+            )
             if not pixmap.isNull():
-                from ui.widgets.settings_widgets import hidpi_pixmap
-                pixmap = hidpi_pixmap(pixmap, self.ICON_MAX_WIDTH, self.ICON_HEIGHT)
                 logical_width = pixmap.width() / max(1.0, pixmap.devicePixelRatio())
                 self.icon_label.setFixedWidth(
                     max(self.ICON_HEIGHT, int(round(logical_width)))
@@ -143,10 +171,9 @@ class VersionItemWidget(QWidget):
                 icon_path = None
         if icon_path:
             icon_label = QLabel()
-            pix = QPixmap(str(icon_path))
+            pix = _version_icon_pixmap(icon_path, 28, 28)
             if not pix.isNull():
-                from ui.widgets.settings_widgets import hidpi_pixmap
-                icon_label.setPixmap(hidpi_pixmap(pix, 28, 28))
+                icon_label.setPixmap(pix)
                 icon_label.setFixedSize(30, 30)
                 icon_label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
                 layout.addWidget(icon_label, 0, Qt.AlignVCenter)
@@ -861,13 +888,21 @@ class HomePage(QWidget):
         self.mod_group.setVisible(bool(mod_versions))
         if mod_versions:
             self.mod_group.setTitle(f'可安装Mod版本 ({len(mod_versions)})')
+            last_pump = time.monotonic()
             for v in mod_versions:
                 self._add_item_to_list(self.mod_list, v, favorites)
+                if time.monotonic() - last_pump >= 0.025:
+                    pump_window_events(self)
+                    last_pump = time.monotonic()
         self.vanilla_group.setVisible(bool(vanilla_versions))
         if vanilla_versions:
             self.vanilla_group.setTitle(f'原版 ({len(vanilla_versions)})')
+            last_pump = time.monotonic()
             for v in vanilla_versions:
                 self._add_item_to_list(self.vanilla_list, v, favorites)
+                if time.monotonic() - last_pump >= 0.025:
+                    pump_window_events(self)
+                    last_pump = time.monotonic()
         self.fav_list.setUpdatesEnabled(True)
         self.mod_list.setUpdatesEnabled(True)
         self.vanilla_list.setUpdatesEnabled(True)

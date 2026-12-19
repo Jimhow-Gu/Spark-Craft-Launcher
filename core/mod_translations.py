@@ -16,6 +16,7 @@ import json
 import re
 import threading
 import time
+from functools import lru_cache
 from pathlib import Path
 
 from core.net import HttpClient
@@ -78,12 +79,10 @@ def _norm(value):
 _CJK_RE = re.compile(r'[\u3400-\u9fff]')
 
 
-def english_only(value, fallback=''):
-    '''从可能混有中文的标题中提取纯英文名。'''
-
-    text = str(value or '').strip()
+@lru_cache(maxsize=1024)
+def _english_only_cached(text, fallback):
     if not text:
-        return str(fallback or '').strip()
+        return fallback
     if not _CJK_RE.search(text):
         return text
     outside = re.sub(r'[（(][^（）()]*[）)]', '', text)
@@ -97,20 +96,34 @@ def english_only(value, fallback=''):
     candidate = re.sub(r'\s+', ' ', candidate).strip(' -_:：,，')
     if candidate and re.search(r'[A-Za-z]', candidate) and not _CJK_RE.search(candidate):
         return candidate
-    return str(fallback or '').strip()
+    return fallback
 
 
-def chinese_only(value, fallback=''):
-    '''从混排标题中取出中文主标题。'''
+def english_only(value, fallback=''):
+    '''从可能混有中文的标题中提取纯英文名。'''
 
-    text = str(value or '').strip()
+    return _english_only_cached(
+        str(value or '').strip(), str(fallback or '').strip()
+    )
+
+
+@lru_cache(maxsize=1024)
+def _chinese_only_cached(text, fallback):
     if not text:
-        return str(fallback or '').strip()
+        return fallback
     head = re.split(r'[（(]', text, maxsplit=1)[0].strip(' -_:：,，')
     if _CJK_RE.search(head):
         return head
     chinese = ' '.join(re.findall(r'[\u3400-\u9fff]+', text)).strip()
     return chinese or str(fallback or text).strip()
+
+
+def chinese_only(value, fallback=''):
+    '''从混排标题中取出中文主标题。'''
+
+    return _chinese_only_cached(
+        str(value or '').strip(), str(fallback or '').strip()
+    )
 
 
 def _norm_slug(value):
@@ -397,9 +410,10 @@ def translate_mod(modid='', name='', filename=''):
     return translation_db.translate_mod(modid, name, filename)
 
 
-def bilingual_html(zh, en, primary_size=13, secondary_size=11,
-                   primary_color='#f0f0f0', secondary_color='#8d939e'):
-    zh = str(zh or '').strip()
+@lru_cache(maxsize=1024)
+def _bilingual_html_cached(zh, en, primary_size, secondary_size,
+                           primary_color, secondary_color):
+    zh = zh.strip()
     en = english_only(en, '')
     if not zh:
         zh = chinese_only(en, '')
@@ -413,8 +427,18 @@ def bilingual_html(zh, en, primary_size=13, secondary_size=11,
     )
 
 
-def bilingual_plain(zh, en):
-    zh = str(zh or '').strip()
+def bilingual_html(zh, en, primary_size=13, secondary_size=11,
+                   primary_color='#f0f0f0', secondary_color='#8d939e'):
+    return _bilingual_html_cached(
+        str(zh or ''), str(en or ''),
+        str(primary_size), str(secondary_size),
+        str(primary_color), str(secondary_color),
+    )
+
+
+@lru_cache(maxsize=1024)
+def _bilingual_plain_cached(zh, en):
+    zh = zh.strip()
     en = english_only(en, '')
     if not zh:
         zh = chinese_only(en, '')
@@ -423,6 +447,10 @@ def bilingual_plain(zh, en):
     if not zh or _norm(zh) == _norm(en):
         return en
     return f'{zh} | {en}'
+
+
+def bilingual_plain(zh, en):
+    return _bilingual_plain_cached(str(zh or ''), str(en or ''))
 
 
 __all__ = [

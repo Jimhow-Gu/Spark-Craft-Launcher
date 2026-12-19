@@ -41,6 +41,7 @@ from ui.widgets.offline_skin_settings import OfflineSkinSettings
 from ui.widgets.settings_widgets import MemoryUsageBar
 from ui.widgets.media_pack_panel import MediaPackPanel
 from ui.widgets.loading_overlay import LoadingOverlay
+from ui.widgets.window_pump import pump_window_events
 from ui.pcl_home.settings_widget import HomeSettingsWidget
 
 class SettingsPage(QWidget):
@@ -144,14 +145,9 @@ class SettingsPage(QWidget):
             panel.set_light(light)
 
     def _yield_ui(self):
-        """构建设置分组时让加载遮罩继续动画，避免整页假死。"""
+        """构建设置分组时让加载遮罩继续动画，并允许移动/缩放窗口。"""
 
-        app = QApplication.instance()
-        if app is not None:
-            try:
-                app.processEvents(QEventLoop.ExcludeUserInputEvents)
-            except Exception:
-                pass
+        pump_window_events(self)
 
     def _init_ui(self):
         main_layout = QVBoxLayout(self)

@@ -40,15 +40,16 @@ class TitleFireworksOverlay(QWidget):
         self._active = False
         self._enabled = False
         self._paused = False
+        self._throttled = False
         self._sparks = []
         self._burst_delay = 0.0
         self._burst_slot = 1
         self._last_time = time.monotonic()
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.PreciseTimer)
-        self._timer.setInterval(frame_interval_ms(self, MAX_FPS))
+        self._timer.setInterval(frame_interval_ms(self, 30))
         self._timer.timeout.connect(self._tick)
-        self._rate_watcher = RefreshRateWatcher(self, MAX_FPS, self)
+        self._rate_watcher = RefreshRateWatcher(self, 30, self)
         self._rate_watcher.interval_changed.connect(self._on_frame_interval)
         self.hide()
 
@@ -94,6 +95,14 @@ class TitleFireworksOverlay(QWidget):
             self._active = False
             self._stop_animation_timer()
             self.hide()
+
+    def set_load_throttled(self, throttled):
+        self._throttled = bool(throttled)
+        if self._throttled:
+            self._stop_animation_timer()
+        elif self._active and not self._paused and self.isVisible():
+            self._last_time = time.monotonic()
+            self._start_animation_timer()
 
     def is_active(self):
         return self._active
@@ -166,7 +175,9 @@ class TitleFireworksOverlay(QWidget):
             self._timer.setInterval(interval)
 
     def _start_animation_timer(self):
-        self._timer.setInterval(frame_interval_ms(self, MAX_FPS))
+        if self._throttled:
+            return
+        self._timer.setInterval(frame_interval_ms(self, 30))
         self._rate_watcher.start()
         self._timer.start()
 
@@ -175,7 +186,7 @@ class TitleFireworksOverlay(QWidget):
         self._rate_watcher.stop()
 
     def _tick(self):
-        if not self._active or self._paused:
+        if not self._active or self._paused or self._throttled:
             return
         try:
             if not self.isVisible() or self.window().isMinimized():

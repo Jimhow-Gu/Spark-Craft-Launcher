@@ -6,6 +6,8 @@ QLabel 的富文本内联颜色不会被全局 QSS 反色逻辑处理，因此�
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication
 
@@ -27,11 +29,24 @@ def text_colors() -> tuple[str, str]:
     return TEXT_DARK, MUTED_DARK
 
 
-def themed_bilingual_html(zh, en, primary_size=13, secondary_size=11) -> str:
-    primary, secondary = text_colors()
+@lru_cache(maxsize=1024)
+def _themed_bilingual_html_cached(
+    light, zh, en, primary_size, secondary_size,
+):
+    if light:
+        primary, secondary = TEXT_LIGHT, MUTED_LIGHT
+    else:
+        primary, secondary = TEXT_DARK, MUTED_DARK
     return bilingual_html(
         zh, en, primary_size, secondary_size,
         primary_color=primary, secondary_color=secondary,
+    )
+
+
+def themed_bilingual_html(zh, en, primary_size=13, secondary_size=11) -> str:
+    return _themed_bilingual_html_cached(
+        is_light_theme(), str(zh or ''), str(en or ''),
+        str(primary_size), str(secondary_size),
     )
 
 

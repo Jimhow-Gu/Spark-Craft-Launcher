@@ -11,6 +11,7 @@ import os
 import re
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -222,6 +223,7 @@ class ModrinthSource(BaseSource):
     name = 'Modrinth'
     def __init__(self):
         self.http = HttpClient(timeout=8, retries=1)
+        self._preferred_target = ''
 
     def _get_json(self, url, params=None):
         last = None
@@ -241,9 +243,15 @@ class ModrinthSource(BaseSource):
             targets = [targets[1], url]
         else:
             targets = [url, targets[1]]
+        preferred = str(getattr(self, '_preferred_target', '') or '')
+        if preferred in targets:
+            targets.remove(preferred)
+            targets.insert(0, preferred)
         for target in targets:
             try:
-                return self.http.get_json(target, params=params)
+                data = self.http.get_json(target, params=params)
+                self._preferred_target = target
+                return data
             except DownloadError as exc:
                 last = exc
                 continue
@@ -307,22 +315,61 @@ class ModrinthSource(BaseSource):
         if not data:
             return []
         all_versions = list(data)
-        # Modrinth 版本接口支持 limit/offset；limit=100 会截断大项目的旧版本。
-        offset = 100
-        for _ in range(19):
-            if len(data) < 100:
-                break
-            page = self._get_json(
-                f'{MODRINTH_API}/project/{quote(ident)}/version',
-                params=dict(params, offset=offset),
-            )
-            if not isinstance(page, list) or not page:
-                break
-            all_versions.extend(page)
-            data = page
-            if len(page) < 100:
-                break
-            offset += 100
+        # 大项目（如 Fabric API 1251 个版本）需要多次翻页。按 6 页一批并发，
+        # 避免顺序请求十几页时“正在加载文件列表”长时间停在 90%。
+        if len(data) >= 100:
+            def _fetch_pages(offsets):
+                def _fetch_page(offset):
+                    page_source = type(self)()
+                    try:
+                        page_source._preferred_target = getattr(
+                            self, '_preferred_target', ''
+                        )
+                        return offset, page_source._get_json(
+                            f'{MODRINTH_API}/project/{quote(ident)}/version',
+                            params=dict(params, offset=offset),
+                        )
+                    except Exception:
+                        return offset, None
+                    finally:
+                        try:
+                            page_source.http.close()
+                        except Exception:
+                            pass
+
+                if not offsets:
+                    return {}
+                with ThreadPoolExecutor(
+                    max_workers=min(6, len(offsets))
+                ) as pool:
+                    return dict(pool.map(_fetch_page, offsets))
+
+            offset = 100
+            page_limit = 5000
+            while offset < page_limit:
+                batch = list(range(
+                    offset, min(page_limit, offset + 600), 100
+                ))
+                pages_by_offset = _fetch_pages(batch)
+                missing = [
+                    item for item in batch
+                    if pages_by_offset.get(item) is None
+                ]
+                if missing:
+                    pages_by_offset.update(_fetch_pages(missing))
+                stop = False
+                for item in batch:
+                    page = pages_by_offset.get(item)
+                    if not isinstance(page, list) or not page:
+                        stop = True
+                        break
+                    all_versions.extend(page)
+                    if len(page) < 100:
+                        stop = True
+                        break
+                if stop:
+                    break
+                offset += 600
         data = all_versions
         files = []
         for version in data:

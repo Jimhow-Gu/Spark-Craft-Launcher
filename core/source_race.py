@@ -301,3 +301,55 @@ class SourceRanker:
         )
         header_map = {url: headers for url, headers in pairs}
         return [(url, header_map.get(url, {})) for url in ranked]
+
+_SHARED_DOWNLOAD_RANKER = None
+_SHARED_RANKER_LOCK = threading.Lock()
+
+
+def rank_download_sources(urls, *, force: bool = False) -> list[str]:
+    """按实际下载速度重排候选源；同一主机只探测一个代表地址。
+
+    探测失败或未返回结果的地址仍保留在末尾作为回退，不丢弃任何源。
+    """
+
+    global _SHARED_DOWNLOAD_RANKER
+    values = []
+    seen = set()
+    for raw in urls or ():
+        url = str(raw or '').strip()
+        if url and url not in seen:
+            seen.add(url)
+            values.append(url)
+    if len(values) <= 1:
+        return values
+    host_order = []
+    host_groups = {}
+    for url in values:
+        host = (urlparse(url).hostname or url).lower()
+        if host not in host_groups:
+            host_order.append(host)
+            host_groups[host] = []
+        host_groups[host].append(url)
+    if len(host_order) <= 1:
+        return values
+    with _SHARED_RANKER_LOCK:
+        if _SHARED_DOWNLOAD_RANKER is None:
+            _SHARED_DOWNLOAD_RANKER = SourceRanker()
+        ranker = _SHARED_DOWNLOAD_RANKER
+    probes = [host_groups[host][0] for host in host_order]
+    try:
+        ranked = ranker.rank(probes, force=force)
+    except Exception:
+        ranked = probes
+    rank_index = {}
+    for index, url in enumerate(ranked or ()):
+        host = (urlparse(str(url)).hostname or str(url)).lower()
+        if host not in rank_index:
+            rank_index[host] = index
+    ordered_hosts = sorted(
+        host_order, key=lambda host: rank_index.get(host, len(host_order))
+    )
+    result = []
+    for host in ordered_hosts:
+        result.extend(host_groups[host])
+    return result

@@ -44,10 +44,10 @@ class TextContextMenuFilter(QObject):
         return bool(cursor.hasSelection()), widget.isReadOnly()
 
     def eventFilter(self, obj, event):
-        if not isinstance(obj, (QLineEdit, QTextEdit, QPlainTextEdit)):
-            return super().eventFilter(obj, event)
         if event.type() != QEvent.ContextMenu:
-            return super().eventFilter(obj, event)
+            return False
+        if not isinstance(obj, (QLineEdit, QTextEdit, QPlainTextEdit)):
+            return False
 
         has_selection, read_only = self._selection_state(obj)
         clipboard_has_text = bool(QApplication.clipboard().text())

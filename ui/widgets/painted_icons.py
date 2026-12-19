@@ -126,6 +126,21 @@ def _draw_database(painter, color, stroke):
     painter.drawLine(QPointF(18, 6.5), QPointF(18, 17.5))
     painter.drawArc(QRectF(6, 15.5, 12, 4), 180 * 16, 180 * 16)
 
+
+def _draw_server(painter, color, stroke):
+    painter.setPen(_pen(color, stroke))
+    painter.setBrush(Qt.NoBrush)
+    painter.drawRoundedRect(QRectF(4.5, 4.5, 15, 6), 1.5, 1.5)
+    painter.drawRoundedRect(QRectF(4.5, 13.5, 15, 6), 1.5, 1.5)
+    painter.setBrush(QColor(color))
+    painter.setPen(Qt.NoPen)
+    painter.drawEllipse(QPointF(8.2, 7.5), 1.1, 1.1)
+    painter.drawEllipse(QPointF(8.2, 16.5), 1.1, 1.1)
+    painter.setBrush(Qt.NoBrush)
+    painter.setPen(_pen(color, max(1.3, stroke * 0.82)))
+    painter.drawLine(QPointF(11.4, 7.5), QPointF(16.5, 7.5))
+    painter.drawLine(QPointF(11.4, 16.5), QPointF(16.5, 16.5))
+
 def _draw_palette(painter, color, stroke):
     painter.setPen(_pen(color, stroke))
     painter.setBrush(Qt.NoBrush)
@@ -412,6 +427,8 @@ def painted_icon(name, size=20, color='#e6edf3', stroke=1.8, light_safe=False):
             _draw_package(painter, color, stroke)
         elif name == 'database':
             _draw_database(painter, color, stroke)
+        elif name == 'server':
+            _draw_server(painter, color, stroke)
         elif name == 'palette':
             _draw_palette(painter, color, stroke)
         elif name == 'sun':

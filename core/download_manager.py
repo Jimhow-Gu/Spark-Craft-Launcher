@@ -181,6 +181,8 @@ class DownloadManager(QObject):
         title = first.get('title', '下载任务')
         if len(tasks) > 1:
             title = f'{title} 等 {len(tasks)} 个任务'
-        return {'active': True, 'failed': any((not t.get('success') for t in self.tasks() if not t.get('done'))), 'count': len(tasks), 'percent': percent, 'title': title, 'status': first.get('status', ''), 'speed': first.get('speed', '0 B/s'), 'remaining': first.get('remaining', '0')}
+        # 进行中的任务 success 仍为 None，不能据此判定失败；否则任务栏
+        # 会一直显示红色错误进度。真正失败的任务在 finish_task 中标记 done。
+        return {'active': True, 'failed': False, 'count': len(tasks), 'percent': percent, 'title': title, 'status': first.get('status', ''), 'speed': first.get('speed', '0 B/s'), 'remaining': first.get('remaining', '0')}
 
 

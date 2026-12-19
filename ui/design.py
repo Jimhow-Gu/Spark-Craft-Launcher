@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 # 品牌主色：与标题栏、Logo 的青色保持一致。
 ACCENT = '#88DDDD'
@@ -151,6 +152,7 @@ _STRONG_ACCENT_RE = re.compile(
 )
 
 
+@lru_cache(maxsize=512)
 def accent_qss(qss: str) -> str:
     '''把旧 QSS 的蓝色系、滚动条和零散圆角统一到设计令牌。'''
 
@@ -188,6 +190,7 @@ def accent_qss(qss: str) -> str:
     return text
 
 
+@lru_cache(maxsize=2)
 def app_stylesheet(light: bool = False) -> str:
     '''应用级基础控件样式：只负责圆角/间距/中性表面，不绑定明暗色。
 

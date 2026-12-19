@@ -396,6 +396,18 @@ def _font(node: XNode, ctx: RenderContext, base_size: int = 14) -> QFont:
     return f
 
 
+def _inherit_fill_row(container: QWidget, child: QWidget) -> None:
+    """标记包含长简介的容器，让 WrapPanel 给它整行宽度并随窗口收缩。"""
+
+    if child is None:
+        return
+    try:
+        if child.property('_wrap_fill_row'):
+            container.setProperty('_wrap_fill_row', True)
+    except (AttributeError, RuntimeError):
+        pass
+
+
 def _wrap_margin(widget: QWidget, node: XNode) -> QWidget:
     m = _margin_parts(node)
     if not any(m):
@@ -406,6 +418,7 @@ def _wrap_margin(widget: QWidget, node: XNode) -> QWidget:
     lay.setContentsMargins(*m)
     lay.setSpacing(0)
     lay.addWidget(widget)
+    _inherit_fill_row(wrapper, widget)
     return wrapper
 
 
@@ -916,19 +929,59 @@ class FlowLayout(QLayout):
                     )
                 )
             return margins.top() + height + margins.bottom()
-        x, y, line_height = rect.x(), rect.y(), 0
+        left = rect.x() + margins.left()
+        top = rect.y() + margins.top()
+        available_width = max(
+            1, rect.width() - margins.left() - margins.right()
+        )
+        right_edge = left + available_width
+        x, y, line_height = left, top, 0
+        last_bottom = top
         spacing = self.spacing()
         for item in self._items:
+            widget = item.widget()
+            fill_row = False
+            try:
+                fill_row = bool(
+                    widget is not None
+                    and widget.property('_wrap_fill_row')
+                )
+            except (AttributeError, RuntimeError):
+                fill_row = False
             hint = item.sizeHint()
-            if x + hint.width() > rect.right() and line_height > 0:
-                x = rect.x()
+            if fill_row:
+                if line_height > 0:
+                    y += line_height + spacing
+                    line_height = 0
+                width = available_width
+                maximum = item.maximumSize().width()
+                if maximum < 16777215:
+                    width = min(width, maximum)
+                height = (
+                    item.heightForWidth(width)
+                    if item.hasHeightForWidth() else hint.height()
+                )
+                if not test_only:
+                    item.setGeometry(QRect(left, y, width, height))
+                last_bottom = y + height
+                y = last_bottom + spacing
+                x = left
+                continue
+            width = max(0, min(hint.width(), available_width))
+            height = (
+                item.heightForWidth(width)
+                if item.hasHeightForWidth() else hint.height()
+            )
+            if x > left and x + width > right_edge:
+                x = left
                 y += line_height + spacing
                 line_height = 0
             if not test_only:
-                item.setGeometry(QRect(QPoint(x, y), hint))
-            x += hint.width() + spacing
-            line_height = max(line_height, hint.height())
-        return y + line_height - rect.y()
+                item.setGeometry(QRect(x, y, width, height))
+            x += width + spacing
+            line_height = max(line_height, height)
+            last_bottom = y + line_height
+        return last_bottom - rect.y() + margins.bottom()
 
 
 class PclViewbox(QGraphicsView):
@@ -1577,9 +1630,14 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         )
         if long_wrap_text:
             # 长简介固定收在 2 行；页面变量已经要求 Wrap 时则以展开
-            # 状态开始。宽度固定，展开/收起时按钮位置不会跳动。
+            # 状态开始。不要写死最小宽度，否则侧栏展开/窗口缩窄时会
+            # 撑破滚动区，右侧文字和按钮被裁掉。
             label.set_clamped_text(plain, 2, expanded=wrap)
-            label.setMinimumWidth(1100)
+            label.setMinimumWidth(0)
+            label.setSizePolicy(
+                QSizePolicy.Expanding, QSizePolicy.Preferred
+            )
+            label.setProperty('_wrap_fill_row', True)
             wrap = True
             clamped = True
         else:
@@ -1639,7 +1697,9 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         ctx.wrap_depth += 1
         try:
             for child in styled.content_children():
-                fl.addWidget(build_widget(child, ctx))
+                child_widget = build_widget(child, ctx)
+                _inherit_fill_row(w, child_widget)
+                fl.addWidget(child_widget)
         finally:
             ctx.wrap_depth -= 1
         w.setLayout(fl)
@@ -1661,8 +1721,11 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         il = QVBoxLayout(inner)
         il.setContentsMargins(0, 0, 0, 0)
         for child in styled.content_children():
-            il.addWidget(build_widget(child, ctx))
+            child_widget = build_widget(child, ctx)
+            _inherit_fill_row(inner, child_widget)
+            il.addWidget(child_widget)
         w.setWidget(inner)
+        _inherit_fill_row(w, inner)
     elif name == "Viewbox":
         inner = QWidget()
         inner.setAttribute(Qt.WA_TranslucentBackground, True)
@@ -1670,7 +1733,9 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
         for child in styled.content_children():
-            lay.addWidget(build_widget(child, ctx))
+            child_widget = build_widget(child, ctx)
+            _inherit_fill_row(inner, child_widget)
+            lay.addWidget(child_widget)
         w = PclViewbox(inner)
     elif name == "Rectangle":
         w = QFrame()
@@ -1695,7 +1760,9 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         for child in styled.content_children():
-            lay.addWidget(build_widget(child, ctx))
+            child_widget = build_widget(child, ctx)
+            _inherit_fill_row(w, child_widget)
+            lay.addWidget(child_widget)
     elif name in {"Path", "Geometry", "ImageBrush", "LinearGradientBrush",
                   "GradientStop", "DropShadowEffect", "TextBlock.Effect",
                   "Rectangle.Fill", "Border.Background"}:
@@ -1836,6 +1903,7 @@ def _build_stack(node: XNode, ctx: RenderContext) -> QWidget:
     lay.setSpacing(0)
     for child in node.content_children():
         widget = build_widget(child, ctx)
+        _inherit_fill_row(w, widget)
         # StackPanel 里 HorizontalAlignment=Center/Right 是页面排版的一
         # 部分（访问验证页的验证码、输入框、提交按钮都靠它居中）。
         # 之前统一 addWidget 会让这些元素贴左边，看起来像布局坏掉。
@@ -1872,6 +1940,7 @@ def _build_uniform_grid(node: XNode, ctx: RenderContext) -> QWidget:
     grid.setSpacing(6)
     for index, child in enumerate(children):
         widget = build_widget(child, ctx)
+        _inherit_fill_row(w, widget)
         widget.setSizePolicy(widget.sizePolicy().horizontalPolicy(),
                              QSizePolicy.Maximum)
         grid.addWidget(widget, index // columns, index % columns)
@@ -1926,6 +1995,7 @@ def _build_grid(node: XNode, ctx: RenderContext) -> QWidget:
                 grid.setRowMinimumHeight(i, int(px))
     for child in node.content_children():
         widget = build_widget(child, ctx)
+        _inherit_fill_row(w, widget)
         # Grid 里的卡片应当等高；MyCard 默认 Maximum 会让第一张卡高、
         # 第二张卡矮，行尾留下明显空洞（游戏推荐页）。
         cards = [widget] if isinstance(widget, PclCard) else widget.findChildren(PclCard)
@@ -2087,7 +2157,9 @@ def _build_border(node: XNode, ctx: RenderContext) -> QWidget:
     # Border.Padding 在 WPF 里是内边距；不少主页用它给横幅/提示留呼吸空间。
     lay.setContentsMargins(*_padding_parts(node))
     for child in children:
-        lay.addWidget(build_widget(child, ctx))
+        child_widget = build_widget(child, ctx)
+        _inherit_fill_row(w, child_widget)
+        lay.addWidget(child_widget)
     return w
 
 

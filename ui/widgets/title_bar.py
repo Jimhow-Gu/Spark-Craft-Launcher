@@ -19,6 +19,7 @@ class WindowTitleBar(QFrame):
         self._drag_target = None
         self._drag_applied = None
         self._dragging = False
+        self._interaction_started = False
         self._title_text = ''
         self._light = False
         self._logo_pixmap = None
@@ -255,6 +256,14 @@ class WindowTitleBar(QFrame):
         self._drag_applied = None
         self._dragging = False
         self._drag_release_timer.stop()
+        if self._interaction_started:
+            self._interaction_started = False
+            finish = getattr(self._window, 'end_window_interaction', None)
+            if callable(finish):
+                try:
+                    finish()
+                except Exception:
+                    pass
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -262,6 +271,14 @@ class WindowTitleBar(QFrame):
             # 拖拽期间视频帧和界面动画都会停住。这里按 60Hz 批量设置窗口位置，
             # 既保持事件循环响应，也避免每个鼠标事件都触发一次重绘。
             self._dragging = True
+            if not self._interaction_started:
+                start = getattr(self._window, 'begin_window_interaction', None)
+                if callable(start):
+                    try:
+                        start()
+                        self._interaction_started = True
+                    except Exception:
+                        pass
             self._drag_offset = (
                 event.globalPosition().toPoint() - self._window.pos()
             )

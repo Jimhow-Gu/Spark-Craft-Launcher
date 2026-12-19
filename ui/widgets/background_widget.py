@@ -37,6 +37,10 @@ class BackgroundWidget(QWidget):
         self._video_auto_cache = None
         self._video_auto_key = None
         self._freeze_updates = False
+        self._interaction_freeze = False
+        self._throttled = False
+        self._throttled_resume = False
+        self._video_frame_interval = 0.12
         self._last_video_frame_time = 0.0
         self._video_frame_ready = False
         self._video_failed_path = ''
@@ -66,6 +70,48 @@ class BackgroundWidget(QWidget):
         self._freeze_updates = freeze
         if not freeze:
             self.update()
+
+    def set_interaction_paused(self, paused: bool):
+        '''拖动/缩放窗口期间暂停视频帧处理，避免主线程被帧转换卡住。'''
+
+        paused = bool(paused)
+        if paused == self._interaction_freeze:
+            return
+        self._interaction_freeze = paused
+        if not paused and not self._freeze_updates:
+            self.update()
+
+    def set_load_throttled(self, throttled: bool):
+        '''系统繁忙/主线程卡顿时暂停视频更新，优先保证界面操作流畅。'''
+
+        throttled = bool(throttled)
+        if throttled == self._throttled:
+            return
+        self._throttled = throttled
+        player = self._video_player
+        if player is None:
+            return
+        try:
+            from PySide6.QtMultimedia import QMediaPlayer
+            if throttled:
+                if player.playbackState() == QMediaPlayer.PlayingState:
+                    self._throttled_resume = True
+                    player.pause()
+            elif self._throttled_resume:
+                self._throttled_resume = False
+                if (
+                    not self._freeze_updates
+                    and self.isVisible()
+                    and not self.window().isMinimized()
+                ):
+                    player.play()
+                    self._emit_video_state(True)
+                    if not self._video_frame_ready:
+                        self._video_fallback_timer.start()
+            else:
+                self._throttled_resume = False
+        except Exception:
+            self._throttled_resume = False
 
     def set_light(self, light: bool):
         self._light = bool(light)
@@ -220,8 +266,23 @@ class BackgroundWidget(QWidget):
             return False
 
     def set_video_audio_enabled(self, enabled: bool):
+        enabled = bool(enabled)
         audio = self._video_audio
         if audio is None:
+            if not enabled:
+                return
+            player = self._video_player
+            if player is None:
+                return
+            try:
+                from PySide6.QtMultimedia import QAudioOutput
+                audio = QAudioOutput(self)
+                audio.setVolume(self._video_volume)
+                audio.setMuted(False)
+                player.setAudioOutput(audio)
+                self._video_audio = audio
+            except Exception:
+                pass
             return
         try:
             audio.setMuted(not enabled)
@@ -268,6 +329,10 @@ class BackgroundWidget(QWidget):
             return False
         try:
             from PySide6.QtMultimedia import QMediaPlayer
+            if self._throttled:
+                self._throttled_resume = not self._throttled_resume
+                self._emit_video_state(self._throttled_resume)
+                return self._throttled_resume
             if player.playbackState() == QMediaPlayer.PlayingState:
                 player.pause()
                 return False
@@ -280,6 +345,7 @@ class BackgroundWidget(QWidget):
         player = self._video_player
         if player is None:
             return
+        self._throttled_resume = False
         try:
             player.pause()
         except RuntimeError:
@@ -288,6 +354,10 @@ class BackgroundWidget(QWidget):
     def play_video(self):
         player = self._video_player
         if player is None:
+            return
+        if self._throttled:
+            self._throttled_resume = True
+            self._emit_video_state(True)
             return
         try:
             player.play()
@@ -299,10 +369,10 @@ class BackgroundWidget(QWidget):
         self._video_frame_ready = False
         self._video_failure_logged = False
         try:
-            from PySide6.QtMultimedia import (QAudioOutput, QMediaPlayer, QVideoSink)
+            from PySide6.QtMultimedia import QMediaPlayer, QVideoSink
             player = QMediaPlayer(self)
             sink = QVideoSink(self)
-            audio = QAudioOutput(self)
+            audio = None
             try:
                 from core.config import ConfigManager
                 audio_enabled = bool(
@@ -310,9 +380,14 @@ class BackgroundWidget(QWidget):
                 )
             except Exception:
                 audio_enabled = False
-            audio.setMuted(not audio_enabled)
-            audio.setVolume(self._video_volume)
-            player.setAudioOutput(audio)
+            # 默认不播放音频时不要创建音频设备，避免后台音频线程和设备
+            # 回调占用资源；用户开启视频声音时再延迟创建。
+            if audio_enabled:
+                from PySide6.QtMultimedia import QAudioOutput
+                audio = QAudioOutput(self)
+                audio.setVolume(self._video_volume)
+                audio.setMuted(False)
+                player.setAudioOutput(audio)
             player.setVideoOutput(sink)
             # 先挂好状态和引用，再 setSource/play：部分后端会在 setSource
             # 阶段同步发出 InvalidMedia，不能等赋值完成才处理。
@@ -328,7 +403,10 @@ class BackgroundWidget(QWidget):
             player.setLoops(QMediaPlayer.Infinite)
             self._video_fallback_timer.start()
             logger.info('背景视频启动: %s (%s)', path, self._media_backend_details())
-            player.play()
+            if self._throttled:
+                self._throttled_resume = True
+            else:
+                player.play()
         except Exception as exc:
             self._record_video_failure(
                 str(path), '背景视频启动失败', str(exc)
@@ -394,6 +472,8 @@ class BackgroundWidget(QWidget):
         self._record_video_failure(path, '背景视频解码失败')
 
     def _on_video_fallback_timeout(self):
+        if self._throttled:
+            return
         if self._video_frame_ready or self._video_player is None:
             return
         path = self._video_path
@@ -450,6 +530,8 @@ class BackgroundWidget(QWidget):
         self._video_black_timer.stop()
         self._video_frame_ready = False
         self._last_video_frame_time = 0.0
+        self._video_frame_interval = 0.12
+        self._throttled_resume = False
         self._video_player = None
         self._video_sink = None
         self._video_audio = None
@@ -496,7 +578,10 @@ class BackgroundWidget(QWidget):
         self._video_auto_key = None
 
     def _on_video_frame(self, frame):
-        if self._video_player is None:
+        if (
+            self._video_player is None or self._throttled
+            or self._interaction_freeze
+        ):
             return
         try:
             if frame is None or not frame.isValid():
@@ -505,12 +590,13 @@ class BackgroundWidget(QWidget):
             return
         if self._freeze_updates:
             return
-        # 1080p 背景视频在软件渲染/低配机器上会占满主线程；限制到约 12fps，
-        # 保留动态背景但避免启动和交互时卡死。
+        # 背景视频默认约 8fps；如果单帧转换/缩放耗时过高会继续降低刷新，
+        # 避免在电脑繁忙时主线程被视频帧拖住导致界面严重卡顿。
         now = time.monotonic()
-        if now - self._last_video_frame_time < 0.08:
+        if now - self._last_video_frame_time < self._video_frame_interval:
             return
         self._last_video_frame_time = now
+        started = now
         try:
             image = frame.toImage()
             if image.isNull():
@@ -525,22 +611,31 @@ class BackgroundWidget(QWidget):
             self._video_frame_ready = True
             self._video_fallback_timer.stop()
             dpr = max(1.0, float(self.devicePixelRatioF()))
-            max_w = max(320, int(self.width() * dpr))
-            max_h = max(240, int(self.height() * dpr))
-            if image.width() > max_w * 1.15 or image.height() > max_h * 1.15:
+            target_w = max(1, int(round(self.width() * dpr)))
+            target_h = max(1, int(round(self.height() * dpr)))
+            if image.width() != target_w or image.height() != target_h:
                 image = image.scaled(
-                    max_w, max_h,
+                    target_w, target_h,
                     Qt.KeepAspectRatioByExpanding,
                     Qt.SmoothTransformation,
                 )
             self._video_image = image
             self._invalidate_video_cache()
             self.update()
+            cost = time.monotonic() - started
+            if cost > 0.035:
+                self._video_frame_interval = min(
+                    0.6, max(0.12, cost * 4.0)
+                )
+            else:
+                self._video_frame_interval = max(
+                    0.12, self._video_frame_interval * 0.985
+                )
         except Exception:
             return
 
     def showEvent(self, event):
-        if self._video_player is not None:
+        if self._video_player is not None and not self._throttled:
             try:
                 self._video_player.play()
             except RuntimeError:
@@ -632,6 +727,23 @@ class BackgroundWidget(QWidget):
         small = pix.scaled(small_w, small_h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
         return small.scaled(pix.size(), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
 
+    def _paint_background_overlay(self, painter, rect, settings):
+        painter.setOpacity(1.0)
+        if self._light:
+            painter.fillRect(rect, QColor(248, 251, 251, 50))
+            if settings['overlay']:
+                gradient = QLinearGradient(0, 0, 0, rect.height())
+                gradient.setColorAt(0, QColor(248, 251, 251, 28))
+                gradient.setColorAt(1, QColor(230, 243, 243, 92))
+                painter.fillRect(rect, gradient)
+        else:
+            painter.fillRect(rect, QColor(18, 23, 23, 92))
+            if settings['overlay']:
+                gradient = QLinearGradient(0, 0, 0, rect.height())
+                gradient.setColorAt(0, QColor(18, 23, 23, 108))
+                gradient.setColorAt(1, QColor(15, 76, 76, 150))
+                painter.fillRect(rect, gradient)
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
@@ -643,6 +755,35 @@ class BackgroundWidget(QWidget):
         painter.fillRect(rect, QColor(WINDOW_LIGHT if self._light else WINDOW_DARK))
         settings = get_settings()
         video_source = self._video_image is not None
+        if (
+            video_source
+            and int(settings['blur']) <= 0
+            and settings['fit'] == 'auto'
+        ):
+            # 无模糊的默认视频背景直接绘制 QImage：省掉每帧 QPixmap
+            # 转换、二次平滑缩放和纹理上传，电脑繁忙时仍能保持顺滑。
+            image = self._video_image
+            iw, ih = image.width(), image.height()
+            rw, rh = max(1, rect.width()), max(1, rect.height())
+            if iw > 0 and ih > 0:
+                dst_aspect = rw / float(rh)
+                src_aspect = iw / float(ih)
+                if src_aspect > dst_aspect:
+                    crop_w = max(1, int(round(ih * dst_aspect)))
+                    crop = QRect(
+                        max(0, (iw - crop_w) // 2), 0, crop_w, ih
+                    )
+                else:
+                    crop_h = max(1, int(round(iw / dst_aspect)))
+                    crop = QRect(
+                        0, max(0, (ih - crop_h) // 2), iw, crop_h
+                    )
+                opacity = max(0, min(100, settings['opacity'])) / 100.0
+                painter.setOpacity(opacity)
+                painter.drawImage(rect, image, crop)
+                self._paint_background_overlay(painter, rect, settings)
+                painter.end()
+                return
         if video_source:
             source = self._video_source_pixmap(settings['blur'])
         elif self._source is not None:
@@ -686,21 +827,7 @@ class BackgroundWidget(QWidget):
                 positions = {'top_left': (0, 0), 'top_center': ((rect.width() - scaled.width()) // 2, 0), 'top_right': (rect.width() - scaled.width(), 0), 'middle_left': (0, (rect.height() - scaled.height()) // 2), 'middle_center': ((rect.width() - scaled.width()) // 2, (rect.height() - scaled.height()) // 2), 'middle_right': (rect.width() - scaled.width(), (rect.height() - scaled.height()) // 2), 'bottom_left': (0, rect.height() - scaled.height()), 'bottom_center': ((rect.width() - scaled.width()) // 2, rect.height() - scaled.height()), 'bottom_right': (rect.width() - scaled.width(), rect.height() - scaled.height())}
                 x, y = positions.get(mode, positions['middle_center'])
                 painter.drawPixmap(x, y, scaled)
-        painter.setOpacity(1.0)
-        if self._light:
-            painter.fillRect(rect, QColor(248, 251, 251, 50))
-            if settings['overlay']:
-                gradient = QLinearGradient(0, 0, 0, rect.height())
-                gradient.setColorAt(0, QColor(248, 251, 251, 28))
-                gradient.setColorAt(1, QColor(230, 243, 243, 92))
-                painter.fillRect(rect, gradient)
-        else:
-            painter.fillRect(rect, QColor(18, 23, 23, 92))
-            if settings['overlay']:
-                gradient = QLinearGradient(0, 0, 0, rect.height())
-                gradient.setColorAt(0, QColor(18, 23, 23, 108))
-                gradient.setColorAt(1, QColor(15, 76, 76, 150))
-                painter.fillRect(rect, gradient)
+        self._paint_background_overlay(painter, rect, settings)
         painter.end()
 
 

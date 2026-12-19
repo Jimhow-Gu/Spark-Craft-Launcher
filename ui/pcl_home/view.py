@@ -16,6 +16,7 @@ from .renderer import HomeTheme, RenderContext, render_document
 from .service import HomeContent, HomeContentService, HomeMode, HomeSettings
 from .xaml import parse_xaml
 from ui.widgets.loading_overlay import LoadingOverlay
+from ui.widgets.window_pump import pump_window_events
 
 
 def _mark_theme_ignore(widget: QWidget) -> None:
@@ -235,13 +236,10 @@ class PclHomeView(QWidget):
 
     def _render_tick(self) -> None:
         self._render_steps += 1
-        if self._render_steps % 20:
+        if self._render_steps % 10:
             return
-        try:
-            # 只处理定时器/绘制，不接收用户点击；加载遮罩仍在动画中。
-            QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
-        except Exception:
-            pass
+        # 只放行窗口移动/缩放和定时器绘制，页面点击仍被屏蔽。
+        pump_window_events(self)
 
     def _render_current(self) -> None:
         content = self._current_content
