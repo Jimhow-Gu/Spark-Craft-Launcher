@@ -85,6 +85,42 @@ class LoaderSectionTests(unittest.TestCase):
             ],
         )
 
+    def test_selecting_file_collapses_section(self):
+        class _Button:
+            def __init__(self):
+                self.enabled = False
+
+            def setEnabled(self, enabled):
+                self.enabled = bool(enabled)
+
+        dialog = ProjectFilesDialog.__new__(ProjectFilesDialog)
+        dialog.project_type = 'modpack'
+        dialog.project = SimpleNamespace(
+            english_title='Pack', translated_title='Pack'
+        )
+        dialog._direct_save_mode = lambda: False
+        dialog._file_rows = []
+        dialog._selected_row = None
+        dialog.download_btn = _Button()
+        dialog._show_dependencies = lambda _file: None
+        section = CollapsibleSection('Fabric 1.20.1', expanded=True)
+        mod_file = SimpleNamespace(
+            release_type='release', filename='pack.mrpack',
+            display_name='Pack', game_versions=['1.20.1'],
+            date='', size=1024, download_url='https://example.invalid/pack',
+            dependencies=[],
+        )
+        dialog._populate_file_section(
+            section, [mod_file], '1.20.1', 'title_translated'
+        )
+        row = dialog._file_rows[0]
+        self.assertIs(row._section, section)
+        dialog._select_row(row)
+        self.assertFalse(section._expanded)
+        self.assertTrue(dialog.download_btn.enabled)
+        self.assertIs(dialog.selected_file(), mod_file)
+        section.deleteLater()
+
     def test_section_light_refreshes_toggle_and_arrow(self):
         section = CollapsibleSection('Fabric 26.3')
         section.apply_light(True)

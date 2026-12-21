@@ -2001,8 +2001,20 @@ class MainWindow(QMainWindow):
         if target is not None and self.page_stack.indexOf(target) >= 0:
             self.page_stack.setCurrentWidget(target)
             return
-        self._select_nav(0)
-        self.page_stack.setCurrentWidget(self.home_page)
+        # 返回页面已被移除时按侧边栏当前选中项恢复，避免跳到主页但
+        # 侧边栏仍高亮“下载”的页面/导航不一致。
+        item = self.nav_list.currentItem()
+        data = item.data(Qt.UserRole) if item is not None else None
+        page_index = None
+        section = None
+        if isinstance(data, (tuple, list)) and data:
+            page_index = int(data[0])
+            if len(data) > 1:
+                section = data[1]
+        if page_index is None:
+            page_index = 0
+            self._select_nav(0)
+        self._open_page(page_index, section, focus_account=(page_index == 2))
 
     def _on_page_changed(self, current, previous=None):
         if current is None:

@@ -62,6 +62,41 @@ class ReleaseFixTests(unittest.TestCase):
             (root / 'bin' / names[-1]).unlink()
             self.assertFalse(media_pack.validate_pack_root(root))
 
+    def test_media_pack_button_shows_downloading_state(self):
+        from types import SimpleNamespace
+        from ui.widgets import media_pack_panel as panel_mod
+
+        class _FakeWorker:
+            def __init__(self, parent=None):
+                self.status = SimpleNamespace(connect=lambda _fn: None)
+                self.progress = SimpleNamespace(connect=lambda _fn: None)
+                self.succeeded = SimpleNamespace(connect=lambda _fn: None)
+                self.failed = SimpleNamespace(connect=lambda _fn: None)
+                self.finished = SimpleNamespace(connect=lambda _fn: None)
+
+            def start(self):
+                pass
+
+            def isRunning(self):
+                return False
+
+        panel = panel_mod.MediaPackPanel()
+        with patch.object(
+            panel_mod.media_pack, 'manifest_urls',
+            return_value=['https://example.invalid/media.json'],
+        ), patch.object(
+            panel_mod.media_pack, 'active_root', return_value=None
+        ), patch.object(
+            panel_mod, 'MediaPackInstallWorker', _FakeWorker
+        ):
+            panel._install()
+            self.assertEqual(panel.install_btn.text(), '下载中...')
+            self.assertFalse(panel.install_btn.isEnabled())
+            panel._on_failed('offline')
+            self.assertEqual(panel.install_btn.text(), '下载解码组件')
+            self.assertTrue(panel.install_btn.isEnabled())
+        panel.deleteLater()
+
     def test_media_pack_change_invalidates_failed_video_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

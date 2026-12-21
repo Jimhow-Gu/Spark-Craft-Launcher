@@ -77,6 +77,26 @@ class VersionDetailLoaderUiTests(unittest.TestCase):
         page.close()
         page.deleteLater()
 
+    def test_selecting_loader_version_collapses_list(self):
+        with patch.object(detail, 'LoadVersionsWorker', _Worker):
+            page = VersionDetailPage('1.20.1')
+        page._loader_versions = {
+            'forge': ['66.1.9', '66.1.8'],
+            'neoforge': [], 'fabric': [],
+            'fabric_api': [], 'optifine': [], 'optifabric': [],
+        }
+        page._loaded_loader_ids = set(page._loader_versions)
+        page._update_loader_ui()
+        body = page._loader_version_lists['forge']
+        page._set_loader_expanded('forge', True, animate=False)
+        self.assertTrue(page._loader_expanded['forge'])
+        page._select_loader('forge', '66.1.9')
+        self.assertEqual(page._selections['forge'], '66.1.9')
+        self.assertFalse(page._loader_expanded['forge'])
+        self.assertTrue(body.isHidden())
+        page.close()
+        page.deleteLater()
+
     def test_timed_out_loader_row_shows_retry_text(self):
         with patch.object(detail, 'LoadVersionsWorker', _Worker):
             page = VersionDetailPage('1.20.1')

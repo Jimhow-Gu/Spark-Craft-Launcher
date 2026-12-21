@@ -2317,6 +2317,7 @@ class VersionPage(QWidget):
         self.show_detail_page(version_id)
 
     def _close_detail_page(self, detail_page, stack, switch_to_version=True):
+        was_current = stack.currentWidget() is detail_page
         try:
             detail_page.shutdown()
         except Exception:
@@ -2328,7 +2329,9 @@ class VersionPage(QWidget):
             if idx in self._detail_page_indexes:
                 self._detail_page_indexes.remove(idx)
         self._current_detail_page = None
-        if switch_to_version:
+        # 详情页是当前页面时，移除后 QStackedWidget 可能自动切回主页；
+        # 无论是否显式要求返回，都必须恢复下载页并同步侧边栏选中项。
+        if switch_to_version or was_current:
             self._switch_to_version_page()
 
     def _switch_to_version_page(self):

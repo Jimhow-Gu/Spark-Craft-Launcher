@@ -1736,6 +1736,7 @@ class ProjectFilesDialog(QDialog):
                 self.project.english_title, self.project.translated_title,
                 manage_style=manage_style,
             )
+            row._section = section
             if direct_save:
                 row.clicked.connect(self._on_file_row_clicked)
             else:
@@ -2223,6 +2224,13 @@ class ProjectFilesDialog(QDialog):
             bool(mod_file is not None and getattr(mod_file, 'download_url', ''))
         )
         self._show_dependencies(row.mod_file)
+        # 选定具体 Mod/整合包/数据包版本后折叠所属分组列表。
+        section = getattr(row, '_section', None)
+        if section is not None:
+            try:
+                section.set_expanded(False)
+            except Exception:
+                pass
 
     def selected_file(self):
         if self._selected_row is not None:

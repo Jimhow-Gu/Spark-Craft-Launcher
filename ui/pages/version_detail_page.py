@@ -1482,6 +1482,8 @@ class VersionDetailPage(QWidget):
                 if item.data(Qt.UserRole) == version:
                     body.setCurrentRow(row)
                     break
+            # 选定加载器版本后收起列表，避免页面继续被展开的版本列表占用。
+            self._set_loader_expanded(loader_id, False)
         if loader_id == 'fabric':
             self._show_fabric_api()
             if self._selections['fabric_api'] is None and self._loader_versions['fabric_api']:

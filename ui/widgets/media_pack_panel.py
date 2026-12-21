@@ -190,6 +190,7 @@ class MediaPackPanel(QWidget):
             self.install_btn.setEnabled(False)
             return
         self.install_btn.setEnabled(False)
+        self.install_btn.setText('下载中...')
         self.remove_btn.setEnabled(False)
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
@@ -224,7 +225,11 @@ class MediaPackPanel(QWidget):
         self.progress_bar.hide()
         self.status_label.setText(f'安装失败：{message}')
         self.install_btn.setEnabled(True)
-        self.remove_btn.setEnabled(bool(media_pack.active_root()))
+        active = bool(media_pack.active_root())
+        self.install_btn.setText(
+            '重新安装解码组件' if active else '下载解码组件'
+        )
+        self.remove_btn.setEnabled(active)
 
     def _on_finished(self):
         self._worker = None
