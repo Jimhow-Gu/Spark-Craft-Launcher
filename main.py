@@ -20,8 +20,9 @@ def _media_backend() -> str:
     """优先使用随包 FFmpeg，兼容 Win10 HEVC；缺少时才退回 WMF。"""
 
     if _media_pack_root() is not None:
-        # 不硬指定后端，交给 Qt 按优先级选；组件失效自动退回 WMF。
-        return ''
+        # 组件已激活时显式选择 FFmpeg：未设置时 Qt 可能优先加载随包的
+        # Windows 插件，导致下载的媒体组件插件被忽略、视频仍按 WMF 解码。
+        return 'ffmpeg'
     if sys.platform != 'win32':
         return 'windows'
     base = getattr(sys, '_MEIPASS', '')

@@ -1537,8 +1537,7 @@ class LoaderModifyPage(QWidget):
             listing.setCurrentItem(current_item)
             listing.scrollToItem(current_item, QAbstractItemView.PositionAtCenter)
         listing.blockSignals(False)
-        visible_rows = min(max(1, len(versions)), 5)
-        listing.setFixedHeight(10 + 48 * visible_rows)
+        listing.fit_to_contents()
         listing.setVisible(bool(versions))
         if versions:
             try:

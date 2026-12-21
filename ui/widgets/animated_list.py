@@ -117,6 +117,38 @@ class AnimatedListView(QListWidget):
         self._list_light = light
         self._apply_style()
 
+    def content_height(self, max_height=None):
+        '''返回恰好容纳全部条目所需的外部高度（含边框、内边距和间距）。'''
+
+        self.ensurePolished()
+        count = self.count()
+        if count <= 0:
+            return 0
+        total = max(0, self.frameWidth()) * 2
+        spacing = max(0, self.spacing()) * 2
+        for index in range(count):
+            row_height = self.sizeHintForRow(index)
+            if row_height <= 0:
+                item = self.item(index)
+                widget = self.itemWidget(item) if item is not None else None
+                row_height = max(
+                    widget.sizeHint().height() if widget is not None else 0,
+                    item.sizeHint().height() if item is not None else 0,
+                    30,
+                )
+            total += row_height + spacing
+        if max_height is not None and int(max_height) > 0:
+            total = min(total, int(max_height))
+        return total
+
+    def fit_to_contents(self, max_height=None):
+        '''将列表高度设置为恰好容纳全部条目（自适应内容高度）。'''
+
+        height = self.content_height(max_height)
+        self.setFixedHeight(height)
+        self.updateGeometry()
+        return height
+
     def fade_in(self, duration=120):
         try:
             if not self.isVisible():

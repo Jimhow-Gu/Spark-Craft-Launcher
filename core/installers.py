@@ -124,36 +124,15 @@ def pick_java(mc_version, loader='', loader_version='', has_optifine=False):
         return 'java'
 
 def _patch_installer_offline(installer):
-    '''移除会强制访问 Mojang 的 DOWNLOAD_MOJMAPS 处理器，生成离线安装器副本。'''
+    '''返回原始安装器，不修改 Forge/NeoForge 的处理器链。
 
-    installer = Path(installer)
-    try:
-        with zipfile.ZipFile(installer) as zf:
-            if 'install_profile.json' not in zf.namelist():
-                return installer
-            profile = json.loads(zf.read('install_profile.json').decode('utf-8'))
-        processors = profile.get('processors') or []
-        def uses_mojmaps(step):
-            if not isinstance(step, dict):
-                return False
-            for value in step.get('args') or []:
-                if isinstance(value, str) and 'DOWNLOAD_MOJMAPS' in value:
-                    return True
-            return False
-        filtered = [step for step in processors if not uses_mojmaps(step)]
-        if len(filtered) == len(processors):
-            return installer
-        profile['processors'] = filtered
-        patched = installer.with_name(installer.stem + '-offline.jar')
-        with zipfile.ZipFile(installer) as src, zipfile.ZipFile(patched, 'w', zipfile.ZIP_DEFLATED) as out:
-            for item in src.infolist():
-                data = src.read(item.filename)
-                if item.filename == 'install_profile.json':
-                    data = json.dumps(profile, ensure_ascii=False).encode('utf-8')
-                out.writestr(item, data)
-        return patched
-    except Exception:
-        return installer
+    旧实现会删除 DOWNLOAD_MOJMAPS 处理器并重新打包 zip；新版 Forge
+    安装器（如 1.20.1-47.4.0）会校验处理器依赖链，删除该处理器后即使
+    依赖齐全也会直接报 “A problem installing was detected”。映射表现在由
+    ``_prefetch_mojmaps`` 在离线安装前预先准备好，不再需要改包。
+    '''
+
+    return Path(installer)
 
 def _run_installer(java_path, installer, args, mc_dir, *, status_cb, log_path, maven_mirror=True, timeout=900, jvm_args=None, cancel=(lambda: False)):
     ensure_launcher_profiles(mc_dir)
@@ -1273,6 +1252,7 @@ def install_neoforge(mc_version, neoforge_version, mc_dir, custom_name, *, metho
         mc_version, loader='neoforge', loader_version=neoforge_version
     )
     log_path = LOG_DIR / f'install_{neoforge_version}.log'
+    _prefetch_mojmaps(profile, mc_dir, status_cb=status_cb, cancel=cancel)
     patched = _patch_installer_offline(installer)
     rc = 1
     if mode in ('AUTO', 'A'):

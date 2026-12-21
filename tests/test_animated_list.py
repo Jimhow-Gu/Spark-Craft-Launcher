@@ -46,6 +46,29 @@ class AnimatedListTests(unittest.TestCase):
         self.assertEqual(combo.count(), 2)
         combo.deleteLater()
 
+    def test_fit_to_contents_removes_scroll_clipping(self):
+        from PySide6.QtCore import QSize
+        from PySide6.QtWidgets import QListWidgetItem
+        listing = AnimatedListView()
+        listing.resize(400, 400)
+        for index in range(3):
+            item = QListWidgetItem()
+            item.setSizeHint(QSize(100, 42))
+            listing.addItem(item)
+        listing.show()
+        self.app.processEvents()
+        listing.doItemsLayout()
+        self.app.processEvents()
+        expected = listing.content_height()
+        listing.fit_to_contents()
+        self.app.processEvents()
+        listing.doItemsLayout()
+        self.app.processEvents()
+        self.assertEqual(listing.height(), expected)
+        self.assertEqual(listing.verticalScrollBar().maximum(), 0)
+        listing.close()
+        listing.deleteLater()
+
 
 if __name__ == '__main__':
     unittest.main()

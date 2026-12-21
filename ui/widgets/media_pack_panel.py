@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QProgressBar, QPushButton, QSizePolicy, QVBoxLayout,
+    QWidget,
 )
 
 from core import media_pack
@@ -45,9 +46,11 @@ class MediaPackPanel(QWidget):
         super().__init__(parent)
         self._light = False
         self._worker = None
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
+        layout.setAlignment(Qt.AlignTop)
 
         self.desc_label = QLabel(
             '可选组件：安装随包的 Qt FFmpeg 多媒体后端和运行库，用于播放系统 '
@@ -55,23 +58,39 @@ class MediaPackPanel(QWidget):
             '未安装时自动使用系统解码，不影响启动。'
         )
         self.desc_label.setWordWrap(True)
+        self.desc_label.setSizePolicy(
+            QSizePolicy.Expanding, QSizePolicy.Preferred
+        )
         layout.addWidget(self.desc_label)
 
         self.status_label = QLabel()
         self.status_label.setWordWrap(True)
+        self.status_label.setSizePolicy(
+            QSizePolicy.Expanding, QSizePolicy.Preferred
+        )
         layout.addWidget(self.status_label)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
         self.progress_bar.setTextVisible(True)
+        self.progress_bar.setFixedHeight(16)
+        bar_policy = QSizePolicy(
+            QSizePolicy.Expanding, QSizePolicy.Fixed
+        )
+        # 隐藏时保留高度，下载开始/结束时不会把下方按钮和布局挤动。
+        bar_policy.setRetainSizeWhenHidden(True)
+        self.progress_bar.setSizePolicy(bar_policy)
         self.progress_bar.hide()
         layout.addWidget(self.progress_bar)
 
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
         self.install_btn = QPushButton('下载解码组件')
         self.remove_btn = QPushButton('移除组件')
+        self.install_btn.setMinimumWidth(132)
+        self.remove_btn.setMinimumWidth(84)
         self.install_btn.setCursor(Qt.PointingHandCursor)
         self.remove_btn.setCursor(Qt.PointingHandCursor)
         self.install_btn.clicked.connect(self._install)
@@ -128,9 +147,9 @@ class MediaPackPanel(QWidget):
             'QPushButton:disabled { color:rgba(128,128,128,0.55); }'
         )
         self.progress_bar.setStyleSheet(
-            f'QProgressBar {{ background:{bar_bg}; border:none; border-radius:4px;'
-            ' height:14px; text-align:center; }'
-            f'QProgressBar::chunk {{ background:{primary_bg}; border-radius:4px; }}'
+            f'QProgressBar {{ background:{bar_bg}; border:none; border-radius:5px;'
+            ' text-align:center; }'
+            f'QProgressBar::chunk {{ background:{primary_bg}; border-radius:5px; }}'
             f'QProgressBar {{ color:{text}; font-size:10px; }}'
         )
 

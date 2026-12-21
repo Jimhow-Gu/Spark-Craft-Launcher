@@ -208,6 +208,27 @@ class VersionBrowserView(QListWidget):
         self._action_tip_timer.setInterval(450)
         self._action_tip_timer.timeout.connect(self._show_action_tooltip)
         self._action_tip_label = ''
+        self._theme_light = None
+
+    def set_light(self, light):
+        '''主题切换时重新应用 palette() 风格的 QSS 并重绘列表。
+
+        Qt 会缓存 stylesheet 里的 palette(base/mid) 解析结果，只更新全局
+        palette 不会刷新列表背景；unpolish/polish 后才会立即生效。
+        '''
+
+        light = bool(light)
+        if self._theme_light == light:
+            return
+        self._theme_light = light
+        try:
+            style = self.style()
+            style.unpolish(self)
+            style.polish(self)
+            self.viewport().update()
+            self.update()
+        except RuntimeError:
+            pass
 
     def _hide_action_tooltip(self):
         try:

@@ -163,22 +163,38 @@ def _plugin_path(root: Path) -> Path | None:
         root / 'PySide6' / PLUGIN_RELATIVE,
         root / 'plugins' / 'multimedia' / 'ffmpegmediaplugin.dll',
     ):
-        if candidate.is_file():
-            return candidate
+        try:
+            if candidate.is_file() and candidate.stat().st_size > 0:
+                return candidate
+        except OSError:
+            continue
     return None
 
 
 def _codec_dir(root: Path) -> Path | None:
+    # Qt 6.11 的 FFmpeg 插件运行时依赖全部五个运行库；只检查其中两个
+    # 会把不完整组件误判为“已安装”，启动后插件仍无法加载。
     for candidate in (root / 'bin', root / 'PySide6' / 'bin', root, root / 'PySide6'):
-        if candidate.is_dir() and any(
-            candidate.glob(prefix + '*.dll') for prefix in ('avcodec-', 'avformat-')
+        if not candidate.is_dir():
+            continue
+        try:
+            names = [
+                path.name.lower()
+                for path in candidate.iterdir()
+                if path.is_file() and path.suffix.lower() == '.dll'
+            ]
+        except OSError:
+            continue
+        if all(
+            any(name.startswith(prefix) for name in names)
+            for prefix in CODEC_PREFIXES
         ):
             return candidate
     return None
 
 
 def validate_pack_root(root: str | Path) -> bool:
-    """检查媒体组件目录是否包含插件和编解码运行库三件套。"""
+    """检查媒体组件目录是否包含插件和完整 FFmpeg 编解码运行库。"""
 
     try:
         path = Path(root)
@@ -191,10 +207,18 @@ def validate_pack_root(root: str | Path) -> bool:
     codec_dir = _codec_dir(path)
     if codec_dir is None:
         return False
-    for prefix in ('avcodec-', 'avformat-'):
+    for prefix in CODEC_PREFIXES:
         if not any(codec_dir.glob(prefix + '*.dll')):
             return False
     return True
+
+
+def _clear_background_failures() -> None:
+    try:
+        from core.background import clear_background_video_failures
+        clear_background_video_failures()
+    except Exception:
+        pass
 
 
 def _read_active(base: Path) -> dict:
@@ -287,6 +311,7 @@ def activate_pack(
     temp = base / (ACTIVE_FILE + '.tmp')
     temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
     os.replace(temp, active)
+    _clear_background_failures()
     return path
 
 
@@ -295,6 +320,7 @@ def deactivate_pack(base_dir: str | Path | None = None) -> None:
         (media_pack_dir(base_dir) / ACTIVE_FILE).unlink()
     except OSError:
         pass
+    _clear_background_failures()
 
 
 def remove_media_pack(base_dir: str | Path | None = None) -> None:

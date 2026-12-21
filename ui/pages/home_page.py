@@ -918,19 +918,20 @@ class HomePage(QWidget):
                 pass
 
     def _adjust_list_height(self, list_widget):
+        if hasattr(list_widget, 'fit_to_contents'):
+            list_widget.fit_to_contents()
+            return
         count = list_widget.count()
         if count == 0:
             list_widget.setFixedHeight(0)
             return
-        total = 0
+        total = list_widget.frameWidth() * 2
+        spacing = max(0, list_widget.spacing()) * 2
         for i in range(count):
             item = list_widget.item(i)
             widget = list_widget.itemWidget(item)
-            if widget:
-                total += widget.sizeHint().height()
-            else:
-                total += 30
-        total += list_widget.frameWidth() * 2 + 4
+            row_height = widget.sizeHint().height() if widget else 30
+            total += row_height + spacing
         list_widget.setFixedHeight(total)
 
     def _add_item_to_list(self, list_widget, version, favorites):

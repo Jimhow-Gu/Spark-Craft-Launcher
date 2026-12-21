@@ -9,8 +9,10 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
-| V1.11.5 正式 onefile | 27,777,379 字节 | `c69c2edbbc58db77e2511cabeed986ca3a1faba40b058b6285de9680af9f954f` |
-| V1.11.5 正式 zip | 27,475,845 字节 | `fdd330e1463c93132913662755bb606b57ebfe4fdeef781baccf5ccd24f74bce` |
+| V1.11.5 DLL2 正式 onefile | 27,777,531 字节 | `0580898eaedeb3c362beef0cc53f6c9fff472d2c141a0bac40a2d93be90ed7b0` |
+| V1.11.5 DLL2 正式 zip | 27,475,915 字节 | `b71b80c317d4b15969740274572ad4d02f3352af968d547289e2d1e9930b65b6` |
+| V1.11.5 DLL1 正式 onefile | 27,777,379 字节 | `c69c2edbbc58db77e2511cabeed986ca3a1faba40b058b6285de9680af9f954f` |
+| V1.11.5 DLL1 正式 zip | 27,475,845 字节 | `fdd330e1463c93132913662755bb606b57ebfe4fdeef781baccf5ccd24f74bce` |
 | DLL58 正式 onefile | 27,754,549 字节 | `60ffbcaa05e961dcc131aa65dd8e2495b3065f1d0e3d9aad4e2b830db9cc7602` |
 | DLL58 正式 zip | 27,453,662 字节 | `22b4e2cb6f729ef04c3a8c2f04a463637233bbc977687c0434ec8e2197c0a529` |
 | DLL57 正式 onefile | 27,753,961 字节 | `8a46d630ccd7567bb005ddd7c9b05e76058ac151b6a0e7b303ba2dcba3b4aa57` |
@@ -43,7 +45,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL1`
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL2`
+- DLL2 起：修复下载可选解码组件时面板/进度条错位；修复切换主题后下载页版本列表不重绘；Forge/NeoForge 离线安装不再改写处理器链并提前预取 Mojang 映射；主页与版本/加载器选择列表按内容自适应高度；激活 FFmpeg 解码组件后强制使用 FFmpeg 后端并校验完整编解码库，清理失败缓存，修复 Si.mp4 识别与解码。
 - V1.11.5 起：版本列表单击进入详情页，悬浮显示另存为/更新日志/下载服务端；另存为创建版本文件夹保存 JSON+JAR，服务端下载进入下载管理；窗口自由缩放（最小 788×445）；Mod 文件直接选择保存位置、折叠分组延迟构建、Modrinth 多页并发加载、最快下载源测速与绿色进度；启动预加载/前端渲染优化；修复 PCL 主页长简介固定宽度导致侧栏展开后右侧内容被裁切。
 - DLL58 起：可选解码组件默认使用 GitHub Release 加速线路，并并发测速选择最快的清单源；设置页支持主题适配提示。
 - DLL57 起：登录凭证迁移到 C 盘 `%LOCALAPPDATA%\SparkCraftLauncher\credentials.json`，清理旧配置备份；Windows 11 隐藏组件入口；修复未发布版本提示的深色主题配色。

@@ -35,7 +35,7 @@ def pictures_dirs() -> List[Path]:
     return background_dirs()
 
 def _decoder_tag() -> str:
-    """解码后端/构建变化后，旧的失败记录必须失效并允许重试。"""
+    """解码后端/构建/媒体组件变化后，旧的失败记录必须失效并允许重试。"""
 
     try:
         from core.release_info import EXECUTABLE_BUILD
@@ -43,7 +43,14 @@ def _decoder_tag() -> str:
     except Exception:
         build = ''
     backend = os.environ.get('QT_MEDIA_BACKEND', '') or 'default'
-    return f'{backend}|{build}'
+    pack = ''
+    try:
+        from core.media_pack import active_manifest
+        active = active_manifest()
+        pack = str(active.get('version') or active.get('root') or '')
+    except Exception:
+        pack = ''
+    return f'{backend}|{build}|{pack}'
 
 
 def _failed_video_cache_path() -> Path:
@@ -94,6 +101,7 @@ def _live_failed_videos() -> dict:
     entries = _read_failed_videos()
     live = {}
     changed = False
+    decoder_tag = _decoder_tag()
     for key, row in entries.items():
         if not isinstance(row, dict):
             changed = True
@@ -110,7 +118,7 @@ def _live_failed_videos() -> dict:
             )
         except (TypeError, ValueError):
             same = False
-        if same and str(row.get('decoder') or '') == _decoder_tag():
+        if same and str(row.get('decoder') or '') == decoder_tag:
             live[key] = row
         else:
             changed = True
@@ -147,6 +155,12 @@ def clear_background_video_failed(path):
     entries = _live_failed_videos()
     if entries.pop(_video_key(path), None) is not None:
         _write_failed_videos(entries)
+
+
+def clear_background_video_failures():
+    '''清空全部背景视频失败记录（切换/安装解码组件后允许重新识别）。'''
+
+    _write_failed_videos({})
 
 def is_background_video_failed(path) -> bool:
     if Path(str(path)).suffix.lower() not in VIDEO_EXTENSIONS:

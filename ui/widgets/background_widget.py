@@ -222,6 +222,7 @@ class BackgroundWidget(QWidget):
     def _media_backend_details():
         backend = os.environ.get('QT_MEDIA_BACKEND', '') or '(unset)'
         plugins = []
+        pack_text = 'none'
         try:
             import PySide6
             plugin_dir = Path(PySide6.__file__).resolve().parent / 'plugins' / 'multimedia'
@@ -231,7 +232,26 @@ class BackgroundWidget(QWidget):
                 )
         except Exception:
             pass
-        return f'QT_MEDIA_BACKEND={backend}; multimedia={plugins or "unknown"}'
+        try:
+            from core.media_pack import active_root, active_version
+            pack_root = active_root()
+            if pack_root is not None:
+                pack_text = active_version() or pack_root.name
+                pack_plugin_dir = pack_root / 'plugins' / 'multimedia'
+                if pack_plugin_dir.is_dir():
+                    pack_plugins = sorted(
+                        path.name for path in pack_plugin_dir.glob('*.dll')
+                    )
+                    if pack_plugins:
+                        plugins = [
+                            f'pack:{name}' for name in pack_plugins
+                        ] + plugins
+        except Exception:
+            pass
+        return (
+            f'QT_MEDIA_BACKEND={backend}; pack={pack_text}; '
+            f'multimedia={plugins or "unknown"}'
+        )
 
     def _video_failure_details(self, player=None):
         player = player or self._video_player

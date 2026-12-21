@@ -824,7 +824,8 @@ class VersionDetailPage(QWidget):
         version_list.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         version_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         version_list.setIconSize(QSize(18, 18))
-        version_list.setFixedHeight(150)
+        version_list.setMinimumHeight(0)
+        version_list.setMaximumHeight(0)
         version_list.hide()
         version_list.itemClicked.connect(
             (lambda item, lid=loader_id:
@@ -871,7 +872,7 @@ class VersionDetailPage(QWidget):
             item.setData(Qt.UserRole, value)
             body.addItem(item)
         if versions:
-            target = min(190, max(52, 32 * len(versions) + 8))
+            target = max(52, body.content_height())
             body._target_height = target
             if self._loader_animations.get(loader_id) is None:
                 if self._loader_expanded.get(loader_id):
@@ -923,7 +924,7 @@ class VersionDetailPage(QWidget):
         self._set_loader_arrow_state(loader_id, bool(expanded))
         target = int(getattr(body, '_target_height', 0) or 0)
         if target <= 0:
-            target = min(190, max(52, body.sizeHint().height() or 52))
+            target = max(52, body.content_height() or body.sizeHint().height() or 52)
             body._target_height = target
         if not animate or not self.isVisible():
             if expanded:
