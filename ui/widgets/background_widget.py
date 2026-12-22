@@ -16,6 +16,56 @@ from ui.design import WINDOW_DARK, WINDOW_LIGHT
 
 logger = logging.getLogger('Background')
 
+
+def loaded_multimedia_plugins():
+    '''返回当前进程实际加载的多媒体插件文件名；枚举失败返回 None。'''
+
+    import sys
+    if sys.platform != 'win32':
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        psapi = ctypes.WinDLL('psapi', use_last_error=True)
+        kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        enum_modules = psapi.EnumProcessModules
+        enum_modules.argtypes = [
+            wintypes.HANDLE,
+            ctypes.POINTER(wintypes.HMODULE),
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        enum_modules.restype = wintypes.BOOL
+        module_name = psapi.GetModuleFileNameExW
+        module_name.argtypes = [
+            wintypes.HANDLE, wintypes.HMODULE,
+            wintypes.LPWSTR, wintypes.DWORD,
+        ]
+        module_name.restype = wintypes.DWORD
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        process = kernel32.GetCurrentProcess()
+        modules = (wintypes.HMODULE * 1024)()
+        needed = wintypes.DWORD()
+        if not enum_modules(
+            process, modules, ctypes.sizeof(modules), ctypes.byref(needed)
+        ):
+            return None
+        count = min(
+            len(modules),
+            int(needed.value) // ctypes.sizeof(wintypes.HMODULE),
+        )
+        names = []
+        for index in range(count):
+            buffer = ctypes.create_unicode_buffer(1024)
+            if module_name(process, modules[index], buffer, 1024):
+                name = Path(buffer.value).name
+                if name.lower().endswith('mediaplugin.dll'):
+                    names.append(name)
+        return sorted(set(names), key=str.lower)
+    except Exception:
+        return None
+
+
 class BackgroundWidget(QWidget):
     video_state_changed = Signal(bool)
     def __init__(self, parent=None):
@@ -221,33 +271,30 @@ class BackgroundWidget(QWidget):
     @staticmethod
     def _media_backend_details():
         backend = os.environ.get('QT_MEDIA_BACKEND', '') or '(unset)'
-        plugins = []
         pack_text = 'none'
-        try:
-            import PySide6
-            plugin_dir = Path(PySide6.__file__).resolve().parent / 'plugins' / 'multimedia'
-            if plugin_dir.is_dir():
-                plugins = sorted(
-                    path.name for path in plugin_dir.glob('*.dll')
-                )
-        except Exception:
-            pass
         try:
             from core.media_pack import active_root, active_version
             pack_root = active_root()
             if pack_root is not None:
                 pack_text = active_version() or pack_root.name
-                pack_plugin_dir = pack_root / 'plugins' / 'multimedia'
-                if pack_plugin_dir.is_dir():
-                    pack_plugins = sorted(
-                        path.name for path in pack_plugin_dir.glob('*.dll')
-                    )
-                    if pack_plugins:
-                        plugins = [
-                            f'pack:{name}' for name in pack_plugins
-                        ] + plugins
         except Exception:
             pass
+        plugins = loaded_multimedia_plugins()
+        if plugins is None:
+            # 非 Windows 或 API 不可用时退回磁盘检测，避免诊断恒为 unknown。
+            plugins = []
+            try:
+                import PySide6
+                plugin_dir = (
+                    Path(PySide6.__file__).resolve().parent
+                    / 'plugins' / 'multimedia'
+                )
+                if plugin_dir.is_dir():
+                    plugins = sorted(
+                        path.name for path in plugin_dir.glob('*.dll')
+                    )
+            except Exception:
+                pass
         return (
             f'QT_MEDIA_BACKEND={backend}; pack={pack_text}; '
             f'multimedia={plugins or "unknown"}'

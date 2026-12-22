@@ -33,12 +33,22 @@ logger = logging.getLogger('MediaPack')
 # 默认清单放在本项目 Release 中；与更新附件共用加速线路，运行时测速选最快。
 from core.download_routes import asset_candidates as _release_asset_candidates
 
-_MEDIA_PACK_MANIFEST_URL = (
+# 优先读取最新 Release 的清单；旧版 V1.11.4 地址保留为历史兜底，
+# 避免清理旧 Release 或升级 Qt 后组件入口直接失效。
+_MEDIA_PACK_MANIFEST_URLS = (
     'https://github.com/Jimhow-Gu/Spark-Craft-Launcher/'
-    'releases/download/V1.11.4/media-ffmpeg.json'
+    'releases/latest/download/media-ffmpeg.json',
+    'https://github.com/Jimhow-Gu/Spark-Craft-Launcher/'
+    'releases/download/V1.11.4/media-ffmpeg.json',
 )
-DEFAULT_MANIFEST_URLS: tuple[str, ...] = tuple(
-    url for url, _headers in _release_asset_candidates(_MEDIA_PACK_MANIFEST_URL)
+DEFAULT_MANIFEST_URLS: tuple[str, ...] = tuple(dict.fromkeys(
+    url
+    for manifest_url in _MEDIA_PACK_MANIFEST_URLS
+    for url, _headers in _release_asset_candidates(manifest_url)
+))
+_RELEASE_ASSET_RE = re.compile(
+    r'^https://github\.com/Jimhow-Gu/Spark-Craft-Launcher/'
+    r'releases/download/[^/]+/([^/?#]+)$'
 )
 
 
@@ -74,6 +84,67 @@ def media_pack_dir(base_dir: str | Path | None = None) -> Path:
     if base_dir is not None:
         return Path(base_dir)
     return _scl_dir() / 'components' / COMPONENT_ID
+
+
+def apply_runtime_environment(pack_root: str | Path) -> tuple[str, str]:
+    '''把组件插件目录加入 QT_PLUGIN_PATH，把运行库目录加入 PATH。
+
+    必须在导入 PySide6 之前调用；返回 (plugins_dir, bin_dir) 供调用方
+    继续调用 os.add_dll_directory。保留已有 Qt 插件搜索路径，并把组件
+    目录放到最前面，确保下载的 ffmpegmediaplugin.dll 被优先发现。
+    '''
+
+    root = Path(pack_root)
+    plugin_dir = str(root / 'plugins')
+    bin_dir = str(root / 'bin')
+
+    def same_path(left: str, right: str) -> bool:
+        return os.path.normcase(os.path.abspath(left)) == os.path.normcase(
+            os.path.abspath(right)
+        )
+
+    plugin_parts = [
+        part for part in os.environ.get('QT_PLUGIN_PATH', '').split(os.pathsep)
+        if part
+    ]
+    plugin_parts = [p for p in plugin_parts if not same_path(p, plugin_dir)]
+    plugin_parts.insert(0, plugin_dir)
+    os.environ['QT_PLUGIN_PATH'] = os.pathsep.join(plugin_parts)
+
+    path_parts = [
+        part for part in os.environ.get('PATH', '').split(os.pathsep)
+        if part
+    ]
+    path_parts = [p for p in path_parts if not same_path(p, bin_dir)]
+    path_parts.insert(0, bin_dir)
+    os.environ['PATH'] = os.pathsep.join(path_parts)
+    return plugin_dir, bin_dir
+
+
+def apply_qt_library_path(pack_root: str | Path) -> bool:
+    '''在 QApplication 创建后把组件插件目录置于 Qt 搜索路径首位。
+
+    某些打包环境里的 qt.conf 会固定默认插件目录；即使环境变量已被
+    读取，这里仍显式写入 QCoreApplication 搜索路径，避免插件不可见。
+    '''
+
+    try:
+        from PySide6.QtCore import QCoreApplication
+        plugin_dir = str((Path(pack_root) / 'plugins').resolve())
+        if not os.path.isdir(plugin_dir):
+            return False
+        paths = list(QCoreApplication.libraryPaths() or [])
+        wanted = os.path.normcase(os.path.abspath(plugin_dir))
+        rest = [
+            path for path in paths
+            if os.path.normcase(os.path.abspath(str(path))) != wanted
+        ]
+        ordered = [plugin_dir] + rest
+        if paths != ordered:
+            QCoreApplication.setLibraryPaths(ordered)
+        return True
+    except Exception:
+        return False
 
 
 def active_file(base_dir: str | Path | None = None) -> Path:
@@ -365,6 +436,19 @@ def _normalize_manifest(data: dict) -> dict:
         archive = dict(archive)
         if not archive.get('name') and archive.get('url'):
             archive['name'] = Path(urlparse(str(archive['url'])).path).name or 'media-ffmpeg.zip'
+        urls = list(archive.get('urls') or [])
+        originals = [archive.get('asset_url'), *urls]
+        for original in originals:
+            match = _RELEASE_ASSET_RE.match(str(original or '').strip())
+            if not match:
+                continue
+            latest_url = (
+                'https://github.com/Jimhow-Gu/Spark-Craft-Launcher/'
+                f'releases/latest/download/{match.group(1)}'
+            )
+            if latest_url not in urls:
+                urls.append(latest_url)
+        archive['urls'] = urls
         result['archive'] = archive
     return result
 
@@ -579,6 +663,7 @@ status = media_pack_status
 __all__ = [
     'ACTIVE_FILE', 'COMPONENT_ID', 'MANIFEST_CONFIG_KEY', 'MANIFEST_ENV',
     'MediaPackError', 'MediaPackManager', 'MediaPack', 'activate_pack',
+    'apply_qt_library_path', 'apply_runtime_environment',
     'active_file', 'active_manifest',
     'active_root', 'active_version', 'deactivate_pack', 'fetch_manifest',
     'get_active_root', 'get_active_manifest', 'get_manifest_urls',

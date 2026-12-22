@@ -79,6 +79,31 @@ class NavigationFixTests(unittest.TestCase):
         MainWindow.close_download_manager_page(fake)
         self.assertEqual(opened, [(1, 'available', False)])
 
+    def test_restart_launcher_spawns_new_process_then_exits(self):
+        from unittest.mock import patch
+        fake = SimpleNamespace(
+            _closing=False,
+            _cancel_minimize_animation=lambda: None,
+            hide=lambda: None,
+            _flush_exit_state=lambda: None,
+            shutdown_media=lambda: None,
+            show=lambda: None,
+        )
+        with patch(
+            'core.single_instance.stop_activation_server'
+        ), patch(
+            'core.single_instance.release_single_instance'
+        ), patch('subprocess.Popen') as popen, patch(
+            'ui.main_window.taskbar_progress.shutdown'
+        ), patch('os._exit') as exit_mock:
+            MainWindow.restart_launcher(fake)
+        self.assertTrue(fake._closing)
+        self.assertTrue(popen.called)
+        command = popen.call_args.args[0]
+        self.assertEqual(command[0], __import__('sys').executable)
+        self.assertTrue(command[1].endswith('main.py'))
+        exit_mock.assert_called_once_with(0)
+
 
 if __name__ == '__main__':
     unittest.main()

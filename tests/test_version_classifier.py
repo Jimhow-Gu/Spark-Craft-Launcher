@@ -58,6 +58,17 @@ class VersionClassifierTests(unittest.TestCase):
     def test_unknown_type_falls_back_to_snapshot(self):
         self.assertEqual(classify_version(v('mystery', 'unknown')), 'snapshot')
 
+    def test_special_week_snapshot_suffix_is_recognized(self):
+        self.assertEqual(
+            classify_version(v('25w14craftmine', 'unknown')), 'fool'
+        )
+        self.assertEqual(
+            classify_version(v('23w13a_or_b', 'unknown')), 'fool'
+        )
+        self.assertEqual(
+            classify_version(v('27w14custom', 'release')), 'snapshot'
+        )
+
     def test_preview_and_special_icons_exist(self):
         self.assertEqual(ICON_FILES['preview'], 'CommandBlock.png')
         for name in (

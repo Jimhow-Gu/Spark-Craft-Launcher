@@ -551,6 +551,12 @@ class ComponentManager:
             root.parent.mkdir(parents=True, exist_ok=True)
             if backup.exists():
                 shutil.rmtree(backup, ignore_errors=True)
+            if backup.exists():
+                # 旧组件插件已在本进程加载时 .bak 可能无法删除，使用唯一
+                # 备份目录，保证“重新下载”可以再次完成替换。
+                backup = root.with_name(
+                    root.name + '.bak-' + uuid.uuid4().hex[:8]
+                )
             if root.exists():
                 _replace_with_retry(root, backup)
             try:

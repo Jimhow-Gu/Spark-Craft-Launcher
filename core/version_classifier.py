@@ -20,7 +20,7 @@ CATEGORIES = (
 CATEGORY_LABELS = dict(CATEGORIES)
 GROUP_ORDER = ('release', 'snapshot', 'preview', 'fool', 'old')
 
-_W_SNAPSHOT = re.compile(r'^\d{2}w\d{2}[a-z]$', re.I)
+_W_SNAPSHOT = re.compile(r'^\d{2}w\d{2}[a-z][0-9a-z_]*$', re.I)
 
 
 def _text(value):

@@ -116,6 +116,11 @@ class ComponentTests(unittest.TestCase):
             status = manager.check(manifest, full=True, strict_extra=True)
             self.assertIn('extra.dll', status.extra)
 
+            # 强制重新下载可修复损坏/多余文件（“重新下载”按钮路径）。
+            reinstalled = manager.install(manifest, force=True)
+            self.assertTrue(reinstalled.complete)
+            self.assertFalse((component_root / 'extra.dll').exists())
+
     def test_abi_mismatch_is_rejected_before_download(self):
         with TemporaryDirectory() as tmp:
             base = Path(tmp)

@@ -98,12 +98,16 @@ def _prepare_qt_runtime():
             os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(platforms)
     pack = _media_pack_root()
     if pack is not None:
-        extra_plugins = str(pack / "plugins")
-        current = os.environ.get("QT_PLUGIN_PATH", "")
-        parts = [extra_plugins] + [p for p in current.split(os.pathsep) if p and p != extra_plugins]
-        os.environ["QT_PLUGIN_PATH"] = os.pathsep.join(parts)
-        bin_dir = str(pack / "bin")
-        os.environ["PATH"] = bin_dir + os.pathsep + os.environ.get("PATH", "")
+        try:
+            from core.media_pack import apply_runtime_environment
+            _plugin_dir, bin_dir = apply_runtime_environment(pack)
+        except Exception:
+            extra_plugins = str(pack / "plugins")
+            current = os.environ.get("QT_PLUGIN_PATH", "")
+            parts = [p for p in current.split(os.pathsep) if p and p != extra_plugins]
+            os.environ["QT_PLUGIN_PATH"] = os.pathsep.join([extra_plugins] + parts)
+            bin_dir = str(pack / "bin")
+            os.environ["PATH"] = bin_dir + os.pathsep + os.environ.get("PATH", "")
         try:
             _DLL_DIR_HANDLES.append(os.add_dll_directory(bin_dir))
         except (AttributeError, OSError):
@@ -128,7 +132,7 @@ def _prepare_qt_runtime():
 _prepare_qt_runtime()
 
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QStyleFactory
-from PySide6.QtCore import Qt, QObject, QEvent, QTimer
+from PySide6.QtCore import QCoreApplication, Qt, QObject, QEvent, QTimer
 from PySide6.QtGui import QFont, QIcon
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -353,6 +357,15 @@ def main():
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
     )
     app = QApplication(sys.argv)
+    # 再次把已下载解码组件的插件目录写入 Qt 搜索路径首位：部分打包环境
+    # 的 qt.conf 会固定默认插件目录，仅依赖启动前环境变量可能漏掉。
+    pack_root = _media_pack_root()
+    if pack_root is not None:
+        try:
+            from core.media_pack import apply_qt_library_path
+            apply_qt_library_path(pack_root)
+        except Exception:
+            pass
     # 只提高主界面线程的调度优先级，避免电脑同时运行其他任务时
     # Qt 事件循环被长时间抢占而出现严重卡顿；后台下载线程不受影响。
     try:

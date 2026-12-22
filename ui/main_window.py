@@ -117,6 +117,9 @@ class MainWindow(QMainWindow):
         self._pump_depth = 0
         self._window_input_guard = None
         self._window_interaction_count = 0
+        self._was_minimized = False
+        self._restore_animation_pending = False
+        self._minimize_animator = None
         self._perf_timer = None
         self._perf_last = 0.0
         self._perf_started_at = 0.0
@@ -1583,13 +1586,63 @@ class MainWindow(QMainWindow):
                 pass
         return False
 
+    def _cancel_minimize_animation(self):
+        animator = getattr(self, '_minimize_animator', None)
+        if animator is not None:
+            try:
+                animator.cancel()
+            except Exception:
+                pass
+
+    def _start_restore_animation(self):
+        if not getattr(self, '_restore_animation_pending', False):
+            return
+        self._restore_animation_pending = False
+        started = False
+        if (
+            not getattr(self, '_closing', False)
+            and not self.isMinimized()
+            and self.isVisible()
+        ):
+            try:
+                from ui.widgets.minimize_animation import MinimizeAnimator
+                animator = getattr(self, '_minimize_animator', None)
+                if animator is None:
+                    animator = MinimizeAnimator(self)
+                    self._minimize_animator = animator
+                started = animator.start_restore()
+            except Exception:
+                started = False
+        if not started:
+            try:
+                self.setWindowOpacity(1.0)
+            except Exception:
+                pass
+
     def changeEvent(self, event):
         if event.type() == QEvent.WindowStateChange:
             if self.isMinimized():
+                self._was_minimized = True
+                self._restore_animation_pending = False
                 self._pause_background_media()
-            elif QApplication.applicationState() == Qt.ApplicationActive:
-                # 等窗口状态真正切换完成后再恢复，避免 isMinimized 仍为 True。
-                QTimer.singleShot(0, self._resume_background_media)
+            else:
+                was_minimized = bool(getattr(self, '_was_minimized', False))
+                self._was_minimized = False
+                if was_minimized and not getattr(self, '_closing', False):
+                    self._cancel_minimize_animation()
+                    self._restore_animation_pending = True
+                    try:
+                        # 恢复动画期间先隐藏真实窗口，由覆盖层完成展开动画，
+                        # 避免窗口直接闪现一帧后才开始动画。
+                        self.setWindowOpacity(0.0)
+                    except Exception:
+                        pass
+                    QTimer.singleShot(0, self._start_restore_animation)
+                else:
+                    self._cancel_minimize_animation()
+                if QApplication.applicationState() == Qt.ApplicationActive:
+                    # 等窗口状态真正切换完成后再恢复，避免 isMinimized 仍为 True。
+                    QTimer.singleShot(0, self._resume_background_media)
         super().changeEvent(event)
 
     def _apply_ui_depth(self):
@@ -2208,8 +2261,135 @@ class MainWindow(QMainWindow):
         except RuntimeError:
             pass
 
+    def restart_launcher(self):
+        '''保存状态后启动新进程并退出当前启动器（解码组件安装后使用）。'''
+
+        if getattr(self, '_closing', False):
+            return
+        self._closing = True
+        self._restore_animation_pending = False
+        try:
+            self._cancel_minimize_animation()
+        except Exception:
+            pass
+        try:
+            self.hide()
+        except Exception:
+            pass
+        try:
+            self._flush_exit_state()
+        except Exception:
+            pass
+        try:
+            from core.single_instance import (
+                release_single_instance, stop_activation_server,
+            )
+            stop_activation_server()
+            release_single_instance()
+        except Exception:
+            pass
+        spawned = False
+        try:
+            import subprocess
+            import sys
+            frozen = bool(getattr(sys, 'frozen', False))
+            if frozen:
+                program = sys.executable
+                args = [program] + list(sys.argv[1:])
+                cwd = str(Path(program).resolve().parent)
+            else:
+                main_py = Path(__file__).resolve().parent.parent / 'main.py'
+                program = sys.executable
+                args = [program, str(main_py)] + list(sys.argv[1:])
+                cwd = str(main_py.parent)
+            flags = 0
+            if sys.platform == 'win32':
+                flags = (
+                    getattr(subprocess, 'DETACHED_PROCESS', 0)
+                    | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+                )
+            subprocess.Popen(
+                args,
+                cwd=cwd,
+                env=os.environ.copy(),
+                close_fds=True,
+                creationflags=flags,
+            )
+            spawned = True
+        except Exception:
+            spawned = False
+        if not spawned:
+            self._closing = False
+            try:
+                from core.single_instance import (
+                    acquire_single_instance, start_activation_server,
+                )
+                acquire_single_instance()
+                start_activation_server()
+            except Exception:
+                pass
+            try:
+                self.show()
+            except Exception:
+                pass
+            QMessageBox.warning(
+                self, '重启失败',
+                '无法启动新的启动器进程，请手动重新打开启动器。',
+            )
+            return
+        try:
+            self.shutdown_media()
+        except Exception:
+            pass
+        try:
+            taskbar_progress.shutdown()
+        except Exception:
+            pass
+        try:
+            self._flush_exit_state()
+        except Exception:
+            pass
+        os._exit(0)
+
+    def showMinimized(self):
+        self._restore_animation_pending = False
+        try:
+            self.setWindowOpacity(1.0)
+        except Exception:
+            pass
+        if (
+            getattr(self, '_closing', False)
+            or self.isMinimized()
+            or not self.isVisible()
+        ):
+            super().showMinimized()
+            return
+        try:
+            from ui.widgets.minimize_animation import MinimizeAnimator
+            animator = getattr(self, '_minimize_animator', None)
+            if animator is None:
+                animator = MinimizeAnimator(self)
+                self._minimize_animator = animator
+            if animator.is_active():
+                animator.cancel()
+            if animator.start(lambda: QWidget.showMinimized(self)):
+                return
+        except Exception:
+            pass
+        super().showMinimized()
+
     def showEvent(self, event):
         super().showEvent(event)
+        animator = getattr(self, '_minimize_animator', None)
+        restoring = animator is not None and animator.is_restoring()
+        if not getattr(self, '_restore_animation_pending', False) and not restoring:
+            self._cancel_minimize_animation()
+        if getattr(self, '_was_minimized', False) and not self.isMinimized():
+            # 恢复事件里 showEvent 先于 changeEvent；先隐藏真实窗口避免闪现。
+            try:
+                self.setWindowOpacity(0.0)
+            except Exception:
+                pass
         if not getattr(self, '_taskbar_progress_attached', False):
             if taskbar_progress.attach(self):
                 self._taskbar_progress_attached = True
@@ -2633,6 +2813,7 @@ class MainWindow(QMainWindow):
         if getattr(self, '_closing', False):
             super().closeEvent(event)
             return
+        self._cancel_minimize_animation()
         try:
             active = []
             version_page = self.__dict__.get('version_page')
