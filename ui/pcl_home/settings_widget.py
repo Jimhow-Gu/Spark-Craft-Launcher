@@ -19,7 +19,9 @@ from .service import HomeMode, HomeSettings, custom_xaml_path
 
 _TUTORIAL_XAML = """<!-- SCL 主页自定义教学文件
      修改后保存，然后在 设置 → 主页 中点击“刷新主页”。
-     这里只使用 PCL 主页支持的标签；不要放入任何脚本。 -->
+     这里只使用 PCL 主页支持的标签；不要放入任何脚本。
+     卡片和页面默认半透明；可在 MyCard / StackPanel / Grid / Border 上
+     写 Background="#801E2929"（#AARRGGBB，前两位为透明度）自定义背景。 -->
 
 <local:MyCard Title="欢迎使用自定义主页" Margin="0,0,0,15" CanSwap="True" IsSwapped="False">
     <StackPanel Margin="25,40,23,15">
@@ -340,6 +342,8 @@ class HomeSettingsWidget(QWidget):
             "1. 点击「生成教学文件」，这会在 PCL 文件夹下生成 Custom.xaml 布局文件。\n"
             "2. 使用记事本等工具打开并修改，保存。\n"
             "3. 点击「刷新主页」，查看主页现在长什么样。\n\n"
+            "卡片默认半透明；可在 MyCard、StackPanel、Grid 或 Border 上写\n"
+            "Background=\"#801E2929\" 调整半透明背景（#AARRGGBB，前两位为透明度）。\n\n"
             "也可以直接把 .xaml 文件拖进启动器窗口，快捷加载。",
         )
 

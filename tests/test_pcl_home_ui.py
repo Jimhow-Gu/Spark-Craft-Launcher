@@ -570,9 +570,9 @@ class RendererTests(unittest.TestCase):
             view._service.load = lambda *_args, **_kwargs: None
             view.refresh()
             self.app.processEvents()
-            button = view._refresh_buttons[0]
-            self.assertEqual(button.text(), '刷新中…')
-            self.assertFalse(button.isEnabled())
+            # 刷新时清空旧页面，避免旧按钮卡在“刷新中…”和旧缓存提示残留。
+            self.assertEqual(view._refresh_buttons, [])
+            self.assertEqual(view.findChildren(PclCard), [])
             self.assertEqual(view._loading_overlay._mode, 'loading')
             self.assertIn(
                 '正在刷新主页', view._loading_overlay.status_label.text()

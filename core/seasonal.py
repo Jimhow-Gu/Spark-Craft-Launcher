@@ -99,8 +99,31 @@ def is_fireworks_period(day: date | None = None) -> bool:
     return is_new_year_period(day) or is_spring_festival_period(day)
 
 
+def snow_season_id(day: date | None = None) -> str:
+    """当前雪花周期的稳定标识；新周期默认重新开启特效。"""
+
+    day = day or date.today()
+    if is_christmas(day):
+        return f'christmas-{day.year}'
+    if is_lidong(day):
+        return f'lidong-{day.year}'
+    return ''
+
+
+def fireworks_season_id(day: date | None = None) -> str:
+    """当前烟花周期的稳定标识；新周期默认重新开启特效。"""
+
+    day = day or date.today()
+    if is_new_year_period(day):
+        return f'newyear-{day.year}'
+    if is_spring_festival_period(day):
+        return f'spring-{lunar_new_year_date(day.year).year}'
+    return ''
+
+
 __all__ = [
     'lidong_date', 'is_lidong', 'is_christmas', 'lunar_new_year_date',
     'is_new_year_period', 'is_spring_festival_period',
     'is_snow_period', 'is_fireworks_period',
+    'snow_season_id', 'fireworks_season_id',
 ]

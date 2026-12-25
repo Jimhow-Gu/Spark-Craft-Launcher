@@ -19,10 +19,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import (
+    QEasingCurve, QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer, QUrl,
+    Signal,
+)
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontMetrics,
-                           QPainter, QPainterPath, QPalette, QPen, QPixmap,
-                           QTextCharFormat, QTextCursor)
+                           QIcon, QPainter, QPainterPath, QPalette, QPen,
+                           QPixmap, QTextCharFormat, QTextCursor)
 from PySide6.QtWidgets import (
     QApplication, QFrame, QGraphicsDropShadowEffect, QGraphicsOpacityEffect,
     QGraphicsScene, QGraphicsView, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
@@ -33,6 +36,8 @@ from PySide6.QtWidgets import (
 
 from .images import ImageLoader
 from .xaml import XNode, replace_variables, xaml_text
+from ui.widgets.height_animation import HeightAnimation
+from ui.widgets.rotating_chevron import RotatingChevronButton
 
 
 # ---------------------------------------------------------------------------
@@ -44,7 +49,7 @@ class HomeTheme:
     # SCL 的版式和颜色令牌。PCL 页面只提供结构，主题不跟随 PCL 的
     # 5px 小圆角/25px 版心，否则在 SCL 中会显得又挤又旧。
     light: bool = False
-    page_margin: tuple[int, int, int, int] = (32, 26, 32, 28)
+    page_margin: tuple[int, int, int, int] = (40, 24, 40, 28)
     card_radius: int = 12
     card_header_height: int = 34
     title_size: int = 14
@@ -53,25 +58,32 @@ class HomeTheme:
     hint_radius: int = 8
     list_radius: int = 8
     image_radius: int = 10
-    background: str = "#121717"
-    card_bg: str = "#1E2929"
-    card_border: str = "rgba(136, 221, 221, 0.14)"
+    # 所有预设/自定义页面默认透明，让 SCL 背景图或视频透出；卡片和
+    # 内部面板使用与新闻页一致的半透明表面。
+    background: str = "transparent"
+    card_bg: str = "rgba(30, 41, 41, 0.88)"
+    card_border: str = "rgba(255, 255, 255, 0.18)"
     text: str = "#EAF7F7"
     muted: str = "#9DB8B8"
     accent: str = "#88DDDD"
+    brush4: str = "rgba(136, 221, 221, 0.78)"
     hint_blue: str = "rgba(45, 125, 145, 0.24)"
     hint_yellow: str = "rgba(240, 160, 48, 0.22)"
     hint_red: str = "rgba(220, 80, 80, 0.22)"
     button_bg: str = "rgba(255, 255, 255, 0.07)"
     button_hover: str = "rgba(136, 221, 221, 0.18)"
     button_text: str = "#EAF7F7"
-    highlight_text: str = "#102B2B"
+    highlight_bg: str = "rgba(136, 221, 221, 0.18)"
+    highlight_hover: str = "rgba(136, 221, 221, 0.28)"
+    highlight_border: str = "rgba(136, 221, 221, 0.48)"
+    highlight_text: str = "#E8FFFF"
+    danger_bg: str = "rgba(220, 80, 80, 0.18)"
+    danger_hover: str = "rgba(220, 80, 80, 0.28)"
+    danger_border: str = "rgba(255, 120, 120, 0.48)"
+    danger_text: str = "#FFD6D6"
     list_hover: str = "rgba(136, 221, 221, 0.12)"
-    # PCL 的 ColorBrush7 是浅色面板、ColorBrush8 是浅色标题/罩层。
-    # 深色主题必须把 Brush7 反过来做成深色表面，否则白字落在近白
-    # 背景上（壁纸页日期标签）几乎不可读。
     brush6: str = "rgba(16, 58, 58, 0.78)"
-    brush7: str = "#1E2929"
+    brush7: str = "rgba(30, 41, 41, 0.88)"
     brush8: str = "#EAF7F7"
     brush8_bg: str = "rgba(15, 32, 32, 0.58)"
 
@@ -81,25 +93,33 @@ class HomeTheme:
             return cls()
         return cls(
             light=True,
-            page_margin=(32, 26, 32, 28),
-            background="#F4F8F8",
-            card_bg="#FFFFFF",
-            card_border="#E4EEEE",
+            page_margin=(40, 24, 40, 28),
+            background="transparent",
+            card_bg="rgba(248, 251, 251, 0.88)",
+            card_border="rgba(0, 0, 0, 0.12)",
             text="#1C3333",
             muted="#6B8585",
             accent="#3F9999",
+            brush4="rgba(63, 153, 153, 0.86)",
             hint_blue="rgba(45, 125, 145, 0.12)",
             hint_yellow="rgba(240, 160, 48, 0.16)",
             hint_red="rgba(220, 80, 80, 0.14)",
             button_bg="rgba(63, 153, 153, 0.09)",
             button_hover="rgba(63, 153, 153, 0.16)",
             button_text="#1C3333",
-            highlight_text="#FFFFFF",
+            highlight_bg="rgba(47, 111, 111, 0.12)",
+            highlight_hover="rgba(47, 111, 111, 0.20)",
+            highlight_border="rgba(47, 111, 111, 0.45)",
+            highlight_text="#1B4F4F",
+            danger_bg="rgba(220, 80, 80, 0.12)",
+            danger_hover="rgba(220, 80, 80, 0.20)",
+            danger_border="rgba(190, 60, 60, 0.42)",
+            danger_text="#8A2020",
             list_hover="rgba(63, 153, 153, 0.10)",
-            brush6="#DDF1F1",
-            brush7="#F4F8F8",
+            brush6="rgba(221, 241, 241, 0.88)",
+            brush7="rgba(248, 251, 251, 0.88)",
             brush8="#FFFFFF",
-            brush8_bg="#F4F8F8",
+            brush8_bg="rgba(248, 251, 251, 0.88)",
         )
 
     def brush(self, n: int) -> str:
@@ -107,7 +127,7 @@ class HomeTheme:
             1: self.text,
             2: self.accent,
             3: self.muted,
-            4: "rgba(136, 221, 221, 0.78)",
+            4: self.brush4,
             5: self.accent,
             6: self.brush6,
             7: self.brush7,
@@ -317,10 +337,13 @@ def _color(value: str, ctx: RenderContext, default: str = "") -> str:
     m = re.match(r"\{DynamicResource\s+ColorBrush(\d)\}", value)
     if m:
         return ctx.theme.brush(int(m.group(1)))
+    if "transparent" in value.lower():
+        return "transparent"
     named = {
         "white": "#ffffff", "black": "#000000", "red": "#e05a5a",
         "green": "#5ac07a", "blue": "#62a8e8", "yellow": "#e8c45a",
         "transparent": "transparent", "gray": "#999999", "grey": "#999999",
+        "orange": "#f0a030", "purple": "#a78bfa",
     }
     if value.lower() in named:
         return named[value.lower()]
@@ -329,6 +352,84 @@ def _color(value: str, ctx: RenderContext, default: str = "") -> str:
     if value.startswith("rgba") or value.startswith("rgb"):
         return value
     return default
+
+
+def _corner_radius(raw: str, default: int = 0) -> int:
+    """解析 WPF CornerRadius（支持四角写法，Qt 侧取最大圆角近似）。"""
+
+    text = str(raw or "").strip()
+    if not text:
+        return max(0, int(default or 0))
+    parts = [p.strip() for p in text.replace(" ", ",").split(",") if p.strip()]
+    values = []
+    for part in parts:
+        try:
+            values.append(max(0.0, float(part)))
+        except ValueError:
+            continue
+    if not values:
+        return max(0, int(default or 0))
+    return int(round(max(values)))
+
+
+def _layout_height_for_width(layout, width: int) -> int:
+    if layout is None:
+        return 0
+    height = 0
+    for name in ("totalHeightForWidth", "heightForWidth"):
+        method = getattr(layout, name, None)
+        if not callable(method):
+            continue
+        try:
+            value = int(method(max(1, int(width))))
+        except (TypeError, RuntimeError, ValueError):
+            continue
+        height = max(height, value)
+    return height
+
+
+def _apply_container_background(
+    widget: QWidget, node: XNode, ctx: RenderContext,
+) -> None:
+    """支持 Grid/StackPanel/WrapPanel 等容器在 Custom.xaml 里写 Background。"""
+
+    raw = (node.attr("Background") or "").strip()
+    if not raw or raw.lower() in {"transparent", "none"}:
+        return
+    if raw == "{DynamicResource ColorBrush8}":
+        bg = ctx.theme.brush8_bg
+    else:
+        bg = _color(raw, ctx, "")
+    if not bg or bg == "transparent":
+        return
+    radius = _corner_radius(node.attr("CornerRadius"), 0)
+    name = f"PclBg{id(widget):x}"
+    widget.setObjectName(name)
+    widget.setAttribute(Qt.WA_StyledBackground, True)
+    widget.setStyleSheet(
+        f"QWidget#{name} {{ background: {bg}; border: none;"
+        f" border-radius: {radius}px; }}"
+    )
+
+
+def _apply_widget_background(
+    widget: QWidget, node: XNode, ctx: RenderContext,
+) -> None:
+    raw = (node.attr("Background") or "").strip()
+    if not raw or raw.lower() in {"transparent", "none"}:
+        return
+    bg = _color(raw, ctx, "")
+    if not bg or bg == "transparent":
+        return
+    radius = _corner_radius(node.attr("CornerRadius"), 0)
+    name = f"PclBg{id(widget):x}"
+    widget.setObjectName(name)
+    widget.setAttribute(Qt.WA_StyledBackground, True)
+    widget.setStyleSheet(
+        f"QWidget#{name} {{ background: {bg}; border: none;"
+        f" border-radius: {radius}px; }}"
+    )
+
 
 
 def _text_color(value: str, ctx: RenderContext, default: str = "") -> str:
@@ -353,6 +454,8 @@ def _text_color(value: str, ctx: RenderContext, default: str = "") -> str:
 def _to_qcolor(value: str, fallback: QColor | None = None) -> QColor:
     """把 QSS 颜色（含 rgba()）转成 QColor，供自绘文本使用。"""
     text = str(value or '').strip()
+    if text.lower() == 'transparent':
+        return QColor(0, 0, 0, 0)
     if text.startswith('rgba') or text.startswith('rgb'):
         m = re.match(r'rgba?\(([^)]+)\)', text, re.I)
         if m:
@@ -387,9 +490,14 @@ def _font(node: XNode, ctx: RenderContext, base_size: int = 14) -> QFont:
     if size is None:
         size = _num(style.get("FontSize"), base_size) or base_size
     f = QFont()
+    family = (
+        node.attr("FontFamily") or style.get("FontFamily") or ""
+    ).strip().strip("'\"")
+    if family and not family.startswith("{"):
+        f.setFamily(family)
     f.setPixelSize(max(9, int(round(size))))
     weight = (node.attr("FontWeight") or style.get("FontWeight") or "").lower()
-    if weight in {"bold", "600", "700", "800", "900"}:
+    if weight in {"bold", "semibold", "600", "700", "800", "900"}:
         f.setBold(True)
     if "italic" in weight:
         f.setItalic(True)
@@ -650,11 +758,23 @@ class AsyncImageLabel(QWidget):
         self._explicit_width = _num(node.attr("Width"), None)
         self._preferred_width = 0
         self._updating_height = False
+        self._load_started = False
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.setMinimumWidth(1)
         self.setMinimumHeight(24)
+
+    def _ensure_load(self) -> None:
+        '''只在图片真正可见时加载：折叠卡片/隐藏标签页/未选页面不下载图片。'''
+
+        if self._load_started:
+            return
+        self._load_started = True
         self._load()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._ensure_load()
 
     def setFixedSize(self, *args) -> None:
         self._external_fixed_size = True
@@ -763,7 +883,10 @@ class AsyncImageLabel(QWidget):
             # 图片未加载完成时始终显示占位块，避免卡片出现空白洞。
             radius = max(4, int(self.ctx.theme.image_radius))
             accent = QColor(self.ctx.theme.accent)
-            fill = QColor(255, 255, 255, 22)
+            fill = (
+                QColor(0, 0, 0, 16)
+                if self.ctx.theme.light else QColor(255, 255, 255, 22)
+            )
             border = QColor(accent)
             border.setAlpha(70)
             p.setPen(QPen(border, 1))
@@ -1070,8 +1193,349 @@ class PclViewbox(QGraphicsView):
         QTimer.singleShot(0, self._fit)
 
 
+_SVG_TOKEN_RE = re.compile(
+    r'[MmZzLlHhVvCcSsQqTtAa]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?'
+)
+_SVG_COMMANDS = set('MmZzLlHhVvCcSsQqTtAa')
+
+
+def _svg_arc_to_cubics(x1, y1, rx, ry, phi_deg, large_arc, sweep, x2, y2):
+    if rx == 0 or ry == 0:
+        return [(x1, y1, x2, y2, x2, y2)]
+    rx, ry = abs(rx), abs(ry)
+    phi = math.radians(phi_deg % 360.0)
+    cphi, sphi = math.cos(phi), math.sin(phi)
+    dx, dy = (x1 - x2) / 2.0, (y1 - y2) / 2.0
+    x1p = cphi * dx + sphi * dy
+    y1p = -sphi * dx + cphi * dy
+    lam = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry)
+    if lam > 1.0:
+        scale = math.sqrt(lam)
+        rx *= scale
+        ry *= scale
+    num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p
+    den = rx * rx * y1p * y1p + ry * ry * x1p * x1p
+    coef = 0.0
+    if den > 0:
+        coef = math.sqrt(max(0.0, num / den))
+        if bool(large_arc) == bool(sweep):
+            coef = -coef
+    cxp = coef * rx * y1p / ry
+    cyp = -coef * ry * x1p / rx
+    cx = cphi * cxp - sphi * cyp + (x1 + x2) / 2.0
+    cy = sphi * cxp + cphi * cyp + (y1 + y2) / 2.0
+
+    def vector_angle(ux, uy, vx, vy):
+        dot = ux * vx + uy * vy
+        lengths = math.hypot(ux, uy) * math.hypot(vx, vy)
+        if lengths <= 1e-12:
+            return 0.0
+        angle = math.acos(max(-1.0, min(1.0, dot / lengths)))
+        return -angle if ux * vy - uy * vx < 0 else angle
+
+    theta1 = vector_angle(1.0, 0.0, (x1p - cxp) / rx, (y1p - cyp) / ry)
+    dtheta = vector_angle(
+        (x1p - cxp) / rx, (y1p - cyp) / ry,
+        (-x1p - cxp) / rx, (-y1p - cyp) / ry,
+    )
+    if not sweep and dtheta > 0:
+        dtheta -= 2.0 * math.pi
+    elif sweep and dtheta < 0:
+        dtheta += 2.0 * math.pi
+    segments = max(1, int(math.ceil(abs(dtheta) / (math.pi / 2.0))))
+    delta = dtheta / segments
+    k = 4.0 / 3.0 * math.tan(delta / 4.0)
+
+    def point(angle):
+        ex, ey = rx * math.cos(angle), ry * math.sin(angle)
+        return cphi * ex - sphi * ey + cx, sphi * ex + cphi * ey + cy
+
+    def derivative(angle):
+        ex, ey = -rx * math.sin(angle), ry * math.cos(angle)
+        return cphi * ex - sphi * ey, sphi * ex + cphi * ey
+
+    result = []
+    for index in range(segments):
+        a1 = theta1 + delta * index
+        a2 = a1 + delta
+        p1, p2 = point(a1), point(a2)
+        d1, d2 = derivative(a1), derivative(a2)
+        c1 = (p1[0] + k * d1[0], p1[1] + k * d1[1])
+        c2 = (p2[0] - k * d2[0], p2[1] - k * d2[1])
+        result.append((c1[0], c1[1], c2[0], c2[1], p2[0], p2[1]))
+    return result
+
+
+def parse_svg_path(data: str) -> QPainterPath:
+    """把 SVG path 的 d/Data 转成 QPainterPath（不依赖 QtSvg）。"""
+
+    tokens = _SVG_TOKEN_RE.findall(str(data or ''))
+    path = QPainterPath()
+    path.setFillRule(Qt.WindingFill)
+    index = 0
+    command = ''
+    cx = cy = start_x = start_y = 0.0
+    last_cubic = None
+    last_quad = None
+
+    def take(count):
+        nonlocal index
+        values = []
+        for _ in range(count):
+            if index >= len(tokens) or tokens[index] in _SVG_COMMANDS:
+                return None
+            try:
+                values.append(float(tokens[index]))
+            except ValueError:
+                return None
+            index += 1
+        return values
+
+    while index < len(tokens):
+        token = tokens[index]
+        if token in _SVG_COMMANDS:
+            command = token
+            index += 1
+        elif not command:
+            index += 1
+            continue
+        op = command.upper()
+        rel = command.islower()
+        if op == 'Z':
+            path.closeSubpath()
+            cx, cy = start_x, start_y
+            last_cubic = last_quad = None
+            command = ''
+            continue
+        if op == 'M':
+            args = take(2)
+            if args is None:
+                break
+            x, y = args
+            if rel:
+                x, y = cx + x, cy + y
+            path.moveTo(x, y)
+            cx, cy = x, y
+            start_x, start_y = x, y
+            last_cubic = last_quad = None
+            command = 'l' if rel else 'L'
+        elif op == 'L':
+            args = take(2)
+            if args is None:
+                break
+            x, y = args
+            if rel:
+                x, y = cx + x, cy + y
+            path.lineTo(x, y)
+            cx, cy = x, y
+            last_cubic = last_quad = None
+        elif op == 'H':
+            args = take(1)
+            if args is None:
+                break
+            x = cx + args[0] if rel else args[0]
+            path.lineTo(x, cy)
+            cx = x
+            last_cubic = last_quad = None
+        elif op == 'V':
+            args = take(1)
+            if args is None:
+                break
+            y = cy + args[0] if rel else args[0]
+            path.lineTo(cx, y)
+            cy = y
+            last_cubic = last_quad = None
+        elif op == 'C':
+            args = take(6)
+            if args is None:
+                break
+            if rel:
+                x1, y1 = cx + args[0], cy + args[1]
+                x2, y2 = cx + args[2], cy + args[3]
+                x, y = cx + args[4], cy + args[5]
+            else:
+                x1, y1, x2, y2, x, y = args
+            path.cubicTo(x1, y1, x2, y2, x, y)
+            last_cubic = (x2, y2)
+            last_quad = None
+            cx, cy = x, y
+        elif op == 'S':
+            args = take(4)
+            if args is None:
+                break
+            if rel:
+                x2, y2 = cx + args[0], cy + args[1]
+                x, y = cx + args[2], cy + args[3]
+            else:
+                x2, y2, x, y = args
+            x1, y1 = (
+                (2.0 * cx - last_cubic[0], 2.0 * cy - last_cubic[1])
+                if last_cubic is not None else (cx, cy)
+            )
+            path.cubicTo(x1, y1, x2, y2, x, y)
+            last_cubic = (x2, y2)
+            last_quad = None
+            cx, cy = x, y
+        elif op == 'Q':
+            args = take(4)
+            if args is None:
+                break
+            if rel:
+                x1, y1 = cx + args[0], cy + args[1]
+                x, y = cx + args[2], cy + args[3]
+            else:
+                x1, y1, x, y = args
+            path.quadTo(x1, y1, x, y)
+            last_quad = (x1, y1)
+            last_cubic = None
+            cx, cy = x, y
+        elif op == 'T':
+            args = take(2)
+            if args is None:
+                break
+            if rel:
+                x, y = cx + args[0], cy + args[1]
+            else:
+                x, y = args
+            x1, y1 = (
+                (2.0 * cx - last_quad[0], 2.0 * cy - last_quad[1])
+                if last_quad is not None else (cx, cy)
+            )
+            path.quadTo(x1, y1, x, y)
+            last_quad = (x1, y1)
+            last_cubic = None
+            cx, cy = x, y
+        elif op == 'A':
+            args = take(7)
+            if args is None:
+                break
+            rx, ry, rotation, large_arc, sweep, x, y = args
+            if rel:
+                x, y = cx + x, cy + y
+            for cubic in _svg_arc_to_cubics(
+                cx, cy, rx, ry, rotation, bool(large_arc), bool(sweep), x, y
+            ):
+                path.cubicTo(*cubic)
+            cx, cy = x, y
+            last_cubic = last_quad = None
+        else:
+            break
+    return path
+
+
+def _is_svg_path_data(value: str) -> bool:
+    text = str(value or '').strip()
+    return bool(re.match(r'^[Mm]\s*[-+0-9.]', text)) and any(
+        ch in _SVG_COMMANDS for ch in text[1:]
+    )
+
+
+def _paint_svg_path(
+    painter: QPainter, path: QPainterPath, rect: QRectF,
+    fill: QColor, stroke: QColor | None = None, stroke_width: float = 0.0,
+    stretch: str = 'uniform',
+) -> None:
+    if path.isEmpty():
+        return
+    bounds = path.boundingRect()
+    if bounds.width() <= 1e-6 or bounds.height() <= 1e-6:
+        return
+    if rect.width() <= 0 or rect.height() <= 0:
+        return
+    if str(stretch or '').lower() == 'fill':
+        sx = rect.width() / bounds.width()
+        sy = rect.height() / bounds.height()
+    else:
+        sx = sy = min(
+            rect.width() / bounds.width(),
+            rect.height() / bounds.height(),
+        )
+    draw_w = bounds.width() * sx
+    draw_h = bounds.height() * sy
+    painter.save()
+    painter.translate(
+        rect.x() + (rect.width() - draw_w) / 2.0 - bounds.x() * sx,
+        rect.y() + (rect.height() - draw_h) / 2.0 - bounds.y() * sy,
+    )
+    painter.scale(sx, sy)
+    if fill.alpha() > 0:
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(fill)
+        painter.drawPath(path)
+    if stroke is not None and stroke.alpha() > 0 and stroke_width > 0:
+        pen = QPen(stroke, float(stroke_width))
+        pen.setJoinStyle(Qt.RoundJoin)
+        pen.setCapStyle(Qt.RoundCap)
+        painter.setPen(pen)
+        painter.setBrush(Qt.NoBrush)
+        painter.drawPath(path)
+    painter.restore()
+
+
+def svg_path_pixmap(
+    path_data: str, size: int, color: QColor, stroke: QColor | None = None,
+    stroke_width: float = 0.0,
+) -> QPixmap:
+    size = max(8, int(size))
+    try:
+        dpr = float(QApplication.primaryScreen().devicePixelRatio() or 1.0)
+    except Exception:
+        dpr = 1.0
+    dpr = max(1.0, min(3.0, dpr))
+    physical = max(1, int(round(size * dpr)))
+    pixmap = QPixmap(physical, physical)
+    pixmap.setDevicePixelRatio(dpr)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing, True)
+    _paint_svg_path(
+        painter, parse_svg_path(path_data),
+        QRectF(0, 0, size, size),
+        color, stroke, stroke_width, 'uniform',
+    )
+    painter.end()
+    return pixmap
+
+
+class SvgPathWidget(QWidget):
+    """Path / Logo 的 SVG 路径绘制控件。"""
+
+    def __init__(
+        self, path_data: str, fill: QColor,
+        stroke: QColor | None = None, stroke_width: float = 0.0,
+        stretch: str = 'uniform', size: int = 18,
+    ):
+        super().__init__()
+        self._path = parse_svg_path(path_data)
+        self._fill = QColor(fill)
+        self._stroke = QColor(stroke) if stroke is not None else QColor(0, 0, 0, 0)
+        self._stroke_width = max(0.0, float(stroke_width or 0.0))
+        self._stretch = str(stretch or 'uniform').lower()
+        self._hint = max(8, int(size))
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.setMinimumSize(8, 8)
+
+    def sizeHint(self) -> QSize:
+        return QSize(self._hint, self._hint)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(8, 8)
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        _paint_svg_path(
+            painter, self._path, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+            self._fill, self._stroke, self._stroke_width, self._stretch,
+        )
+        painter.end()
+
+
 class PclCard(QFrame):
     """PCL MyCard：标题覆盖在内容上方，支持 CanSwap/IsSwapped。"""
+
+    COLLAPSED_HEIGHT = 40
 
     def __init__(self, ctx: RenderContext, node: XNode):
         super().__init__()
@@ -1080,17 +1544,58 @@ class PclCard(QFrame):
         self._collapsed = node.bool_attr("IsSwapped") or node.bool_attr("IsSwaped")
         self._can_swap = node.bool_attr("CanSwap")
         self._content: QWidget | None = None
+        self._arrow = None
+        self._height_anim = None
+        self._bg_pixmap = QPixmap()
         self.setObjectName("PclHomeCard")
-        radius = int(_num(node.attr("CornerRadius"), ctx.theme.card_radius)
-                     or ctx.theme.card_radius)
-        border = (f"1px solid {ctx.theme.card_border}"
-                  if ctx.theme.card_border not in {"", "transparent", "none"} else "none")
-        self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setStyleSheet(
-            f"QFrame#PclHomeCard {{ background: {ctx.theme.card_bg};"
-            f" border: {border}; border-radius: {radius}px; }}"
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setAutoFillBackground(False)
+        self.setFrameShape(QFrame.NoFrame)
+        radius = _corner_radius(
+            node.attr("CornerRadius"), ctx.theme.card_radius
         )
+        self._card_radius = float(max(0, radius or ctx.theme.card_radius))
+        raw_bg = (node.attr("Background") or "").strip()
+        if raw_bg == "{DynamicResource ColorBrush8}":
+            bg_value = ctx.theme.brush8_bg
+        else:
+            bg_value = _color(raw_bg, ctx, ctx.theme.card_bg)
+        self._card_bg = _to_qcolor(
+            bg_value, _to_qcolor(ctx.theme.card_bg)
+        )
+        border_value = _color(
+            node.attr("BorderBrush"), ctx, ctx.theme.card_border
+        )
+        self._card_border = _to_qcolor(
+            border_value, QColor(0, 0, 0, 0)
+        )
+        if node.attr("BorderThickness"):
+            parts = [
+                p for p in node.attr("BorderThickness").replace(
+                    " ", ","
+                ).split(",") if p.strip()
+            ]
+            widths = []
+            for part in parts:
+                try:
+                    widths.append(float(part))
+                except ValueError:
+                    continue
+            self._card_border_width = max(widths) if widths else 1.0
+        else:
+            self._card_border_width = (
+                0.0
+                if ctx.theme.card_border in {"", "transparent", "none"}
+                else 1.0
+            )
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
+        bg_image = _brush_image(node)
+        if bg_image:
+            self.ctx.image_loader.load(
+                self.ctx.resolve_url(bg_image),
+                self._on_bg_image,
+                base_dir=self.ctx.base_dir,
+            )
         self._grid = QGridLayout(self)
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setSpacing(0)
@@ -1131,6 +1636,7 @@ class PclCard(QFrame):
         # 标题下方开始，避免标题压住正文。
         title = ctx.resolve_text(node.attr("Title"))
         header_h = int(ctx.theme.card_header_height)
+        self._header_height = header_h
         if title and children:
             tops = [_margin_parts(child)[1] for child in children]
             if tops and all(top >= 0 for top in tops) and min(tops) < header_h:
@@ -1151,14 +1657,23 @@ class PclCard(QFrame):
             hl.addWidget(lab, 0, Qt.AlignVCenter)
         hl.addStretch(1)
         if self._can_swap:
-            self._arrow = QLabel("⌄" if self._collapsed else "⌃")
-            self._arrow.setStyleSheet(
-                f"color: {ctx.theme.brush(3)}; font-size: 17px; background: transparent;"
+            # 与新闻页新闻卡片使用同一个旋转箭头和 190ms 高度动画。
+            self._arrow = RotatingChevronButton(
+                size=30,
+                collapsed_angle=0,
+                expanded_angle=180,
+                light_color='#2F6F6F',
+                dark_color='#A8E6E6',
             )
+            self._arrow.setProperty('_theme_ignore', True)
+            self._arrow.setCursor(Qt.ArrowCursor)
             self._arrow.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+            self._arrow.set_light(bool(ctx.theme.light))
+            self._arrow.set_expanded(not self._collapsed, animate=False)
+            self._arrow.setToolTip('收起' if not self._collapsed else '展开')
             hl.addWidget(self._arrow, 0, Qt.AlignVCenter)
             header.setCursor(Qt.PointingHandCursor)
-            header.mousePressEvent = lambda event: self.toggle()
+            header.mousePressEvent = self._on_header_press
         self._grid.addWidget(header, 0, 0, Qt.AlignTop)
         if not title and not self._can_swap:
             header.hide()
@@ -1175,23 +1690,147 @@ class PclCard(QFrame):
         if self._collapsed:
             self._apply_collapsed()
 
+    def _on_bg_image(self, pixmap: QPixmap) -> None:
+        try:
+            if pixmap is not None and not pixmap.isNull():
+                self._bg_pixmap = pixmap
+                self.update()
+        except RuntimeError:
+            pass
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if rect.width() <= 0 or rect.height() <= 0:
+            painter.end()
+            return
+        path = QPainterPath()
+        path.addRoundedRect(
+            rect, self._card_radius, self._card_radius
+        )
+        painter.fillPath(path, self._card_bg)
+        if not self._bg_pixmap.isNull():
+            painter.save()
+            painter.setClipPath(path)
+            scaled = self._bg_pixmap.scaled(
+                self.size(), Qt.KeepAspectRatioByExpanding,
+                Qt.SmoothTransformation,
+            )
+            x = (self.width() - scaled.width()) // 2
+            y = (self.height() - scaled.height()) // 2
+            painter.drawPixmap(x, y, scaled)
+            painter.restore()
+        if self._card_border_width > 0:
+            painter.setBrush(Qt.NoBrush)
+            painter.setPen(QPen(self._card_border, self._card_border_width))
+            painter.drawPath(path)
+        painter.end()
+
+    def _on_header_press(self, event) -> None:
+        if event.button() == Qt.LeftButton:
+            self.toggle()
+            event.accept()
+            return
+        event.ignore()
+
     def toggle(self) -> None:
         if not self._can_swap:
             return
-        self._collapsed = not self._collapsed
-        if hasattr(self, "_arrow"):
-            self._arrow.setText("⌄" if self._collapsed else "⌃")
-        # QVBoxLayout 会把卡片压扁到视口高度；显式给最小高度，滚动区才会
-        # 拥有正确的内容高度，也不会出现子控件互相覆盖。
-        QTimer.singleShot(0, self._sync_min_height)
-        QTimer.singleShot(120, self._sync_min_height)
+        self._set_collapsed(not self._collapsed, animate=self.isVisible())
+
+    def _expanded_height(self) -> int:
+        if self._content is None:
+            return self.COLLAPSED_HEIGHT
+        try:
+            lay = self._content.layout()
+            width = max(1, self.width())
+            need = self._content.sizeHint().height()
+            if lay is not None:
+                need = max(need, lay.sizeHint().height())
+                need = max(need, _layout_height_for_width(lay, width))
+            return max(self.COLLAPSED_HEIGHT, int(need))
+        except RuntimeError:
+            return self.COLLAPSED_HEIGHT
+
+    def _stop_height_anim(self) -> None:
+        animation = self._height_anim
+        self._height_anim = None
+        if animation is not None:
+            try:
+                animation.stop()
+                animation.deleteLater()
+            except RuntimeError:
+                pass
+
+    def _set_collapsed(self, collapsed: bool, animate: bool = True) -> None:
+        self._stop_height_anim()
+        animate = bool(animate and self.isVisible())
+        self._collapsed = bool(collapsed)
+        if self._arrow is not None:
+            self._arrow.set_expanded(not self._collapsed, animate=animate)
+            self._arrow.setToolTip('收起' if not self._collapsed else '展开')
+        if not animate:
+            if self._collapsed:
+                if self._content:
+                    self._content.hide()
+                self.setMinimumHeight(self.COLLAPSED_HEIGHT)
+                self.setMaximumHeight(self.COLLAPSED_HEIGHT)
+            else:
+                if self._content:
+                    self._content.show()
+                self.setMaximumHeight(16777215)
+                self._sync_min_height()
+            self.updateGeometry()
+            return
         if self._collapsed:
-            self._apply_collapsed()
-        else:
-            self._apply_expanded()
+            start = max(self.COLLAPSED_HEIGHT, self.height())
+            self.setMinimumHeight(self.COLLAPSED_HEIGHT)
+            self.setMaximumHeight(start)
+            animation = HeightAnimation(self, self)
+            animation.setDuration(190)
+            animation.setStartValue(start)
+            animation.setEndValue(self.COLLAPSED_HEIGHT)
+            animation.setEasingCurve(QEasingCurve.OutCubic)
+
+            def finish_collapse():
+                if self._height_anim is not animation:
+                    return
+                self._height_anim = None
+                if self._content:
+                    self._content.hide()
+                self.setMinimumHeight(self.COLLAPSED_HEIGHT)
+                self.setMaximumHeight(self.COLLAPSED_HEIGHT)
+
+            animation.finished.connect(finish_collapse)
+            self._height_anim = animation
+            animation.start()
+            return
+        if self._content:
+            self._content.show()
+        target = self._expanded_height()
+        self.setMinimumHeight(self.COLLAPSED_HEIGHT)
+        self.setMaximumHeight(self.COLLAPSED_HEIGHT)
+        animation = HeightAnimation(self, self)
+        animation.setDuration(190)
+        animation.setStartValue(self.COLLAPSED_HEIGHT)
+        animation.setEndValue(max(self.COLLAPSED_HEIGHT, target))
+        animation.setEasingCurve(QEasingCurve.OutCubic)
+
+        def finish_expand():
+            if self._height_anim is not animation:
+                return
+            self._height_anim = None
+            self.setMaximumHeight(16777215)
+            self._sync_min_height()
+
+        animation.finished.connect(finish_expand)
+        self._height_anim = animation
+        animation.start()
 
     def _sync_min_height(self) -> None:
-        if self._collapsed or self._content is None:
+        if self._collapsed or self._content is None or self._height_anim is not None:
             return
         try:
             lay = self._content.layout()
@@ -1199,41 +1838,46 @@ class PclCard(QFrame):
             need = self._content.sizeHint().height()
             if lay is not None:
                 need = max(need, lay.sizeHint().height())
-                try:
-                    # Grid 卡片（游戏推荐/皮肤）里图片的高度由 width 决定，
-                    # 只用 sizeHint 会拿到图片加载前的 24px，正文就会压到
-                    # 图片上。这里按实际卡片宽度再算一次。
-                    need = max(need, lay.totalHeightForWidth(width))
-                except (TypeError, RuntimeError):
-                    pass
+                # Grid 卡片（游戏推荐/皮肤）里图片的高度由 width 决定，
+                # 只用 sizeHint 会拿到图片加载前的 24px，正文就会压到
+                # 图片上。这里按实际卡片宽度再算一次。
+                need = max(need, _layout_height_for_width(lay, width))
             self.setMinimumHeight(max(self._min_card_height(), int(need)))
             self.updateGeometry()
         except RuntimeError:
             pass
 
     def _min_card_height(self) -> int:
-        return 40
+        return self.COLLAPSED_HEIGHT
 
     def _apply_collapsed(self) -> None:
         if self._content:
             self._content.hide()
-        self.setMaximumHeight(40)
-        self.setMinimumHeight(40)
+        self.setMaximumHeight(self.COLLAPSED_HEIGHT)
+        self.setMinimumHeight(self.COLLAPSED_HEIGHT)
 
     def _apply_expanded(self) -> None:
         if self._content:
             self._content.show()
         self.setMaximumHeight(16777215)
-        self.setMinimumHeight(max(40, self._content.sizeHint().height()))
-        self.adjustSize()
+        self._sync_min_height()
 
 
 class HintWidget(QFrame):
     def __init__(self, ctx: RenderContext, node: XNode):
         super().__init__()
+        self.ctx = ctx
+        self.node = node
         theme = (node.attr("Theme") or "Blue").lower()
-        bg = {"blue": ctx.theme.hint_blue, "yellow": ctx.theme.hint_yellow,
-              "red": ctx.theme.hint_red}.get(theme, ctx.theme.hint_blue)
+        if node.bool_attr("IsWarn"):
+            bg = ctx.theme.hint_yellow
+        elif theme == "red" or theme == "error":
+            bg = ctx.theme.hint_red
+        elif theme in {"yellow", "warn", "warning"}:
+            bg = ctx.theme.hint_yellow
+        else:
+            bg = ctx.theme.hint_blue
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setStyleSheet(
             f"QFrame {{ background: {bg}; border: 1px solid {ctx.theme.card_border};"
             f" border-radius: {ctx.theme.hint_radius}px; }}"
@@ -1244,12 +1888,18 @@ class HintWidget(QFrame):
         text = QLabel(ctx.resolve_text(node.attr("Text") or xaml_text(node)))
         text.setWordWrap(True)
         text.setFont(_font(node, ctx, 12))
+        text.setStyleSheet(
+            f"color: {ctx.theme.text}; background: transparent; border: none;"
+        )
         lay.addWidget(text, 1)
         if node.bool_attr("CanClose"):
             close = QPushButton("×")
             close.setFixedSize(18, 18)
             close.setFlat(True)
-            close.setStyleSheet("QPushButton { color: rgba(255,255,255,0.65); border:none; }")
+            close.setStyleSheet(
+                f"QPushButton {{ color: {ctx.theme.muted}; border:none;"
+                " background: transparent; }"
+            )
             close.clicked.connect(self.hide)
             lay.addWidget(close, 0, Qt.AlignTop)
 
@@ -1267,12 +1917,25 @@ class ListItemWidget(QFrame):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(6, 6, 8, 6)
         lay.setSpacing(10)
-        logo = node.attr("Logo")
+        logo = node.attr("Logo").strip()
         if logo:
-            img = AsyncImageLabel(ctx, XNode("Image", {"Source": logo, "Height": "38"}))
-            img.setFixedSize(40, 40)
-            img.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-            lay.addWidget(img, 0, Qt.AlignVCenter)
+            if _is_svg_path_data(logo):
+                logo_scale = _num(node.attr("LogoScale"), 1.0) or 1.0
+                logo_scale = max(0.5, min(1.5, float(logo_scale)))
+                icon_size = max(16, int(round(34 * logo_scale)))
+                icon = SvgPathWidget(
+                    logo, _to_qcolor(ctx.theme.text), size=icon_size
+                )
+                icon.setFixedSize(icon_size, icon_size)
+                icon.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+                lay.addWidget(icon, 0, Qt.AlignVCenter)
+            else:
+                img = AsyncImageLabel(
+                    ctx, XNode("Image", {"Source": logo, "Height": "38"})
+                )
+                img.setFixedSize(40, 40)
+                img.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+                lay.addWidget(img, 0, Qt.AlignVCenter)
         textbox = QWidget()
         textbox.setAttribute(Qt.WA_TranslucentBackground, True)
         tl = QVBoxLayout(textbox)
@@ -1303,46 +1966,106 @@ class ListItemWidget(QFrame):
 
 
 class ButtonWidget(QPushButton):
-    def __init__(self, ctx: RenderContext, node: XNode, flat: bool = False):
+    def __init__(
+        self, ctx: RenderContext, node: XNode, flat: bool = False,
+        icon_button: bool = False,
+    ):
         text = ctx.resolve_text(node.attr("Text") or xaml_text(node))
         super().__init__(text)
         self.ctx = ctx
         self.node = node
         color_type = node.attr("ColorType").lower()
-        if color_type == "red":
-            accent = ctx.theme.hint_red
-        elif color_type == "highlight":
-            accent = ctx.theme.accent
-        else:
-            accent = ctx.theme.button_bg
         self.setFont(_font(node, ctx, 12))
-        padding = node.attr("Padding") or "12,0,12,0"
+        padding = node.attr("Padding") or (
+            "10,0,10,0" if icon_button else "12,0,12,0"
+        )
         try:
             p = [int(float(x)) for x in padding.split(",")]
             pad_css = f"{p[1]}px {p[2] if len(p) > 2 else p[0]}px"
         except Exception:
-            pad_css = "0 12px"
+            pad_css = "0 10px" if icon_button else "0 12px"
         if flat:
+            # MyTextButton 保持轻量文字链接（正文里的内联按钮）。
+            icon_color = ctx.theme.accent
             self.setFlat(True)
             self.setStyleSheet(
                 f"QPushButton {{ background: transparent; color: {ctx.theme.accent};"
                 f" border: none; padding: {pad_css}; text-align:left; }}"
                 f"QPushButton:hover {{ color: {ctx.theme.text}; }}"
             )
-        else:
-            text_color = (
-                ctx.theme.highlight_text
-                if color_type == "highlight" else ctx.theme.button_text
-            )
+        elif not text.strip() and not icon_button:
+            # PCL 皮肤页用空文本按钮覆盖在卡片上作为整块点击区域。
+            icon_color = ctx.theme.button_text
             self.setStyleSheet(
-                f"QPushButton {{ background: {accent}; color: {text_color};"
-                f" border: 1px solid {ctx.theme.card_border};"
+                "QPushButton { background: transparent; border: none; }"
+                "QPushButton:hover { background: rgba(255,255,255,0.04); }"
+            )
+        else:
+            # 默认按钮和彩色按钮都使用低对比半透明表面：有边界和层次，
+            # 但不会像实心高亮块那样抢眼。
+            if color_type == "red":
+                bg = ctx.theme.danger_bg
+                hover = ctx.theme.danger_hover
+                border = ctx.theme.danger_border
+                text_color = ctx.theme.danger_text
+            elif color_type == "highlight":
+                bg = ctx.theme.highlight_bg
+                hover = ctx.theme.highlight_hover
+                border = ctx.theme.highlight_border
+                text_color = ctx.theme.highlight_text
+            else:
+                bg = ctx.theme.button_bg
+                hover = ctx.theme.button_hover
+                border = ctx.theme.card_border
+                text_color = ctx.theme.button_text
+            icon_color = text_color
+            self.setStyleSheet(
+                f"QPushButton {{ background: {bg}; color: {text_color};"
+                f" border: 1px solid {border};"
                 f" border-radius: {ctx.theme.button_radius}px;"
                 f" padding: {pad_css}; }}"
-                f"QPushButton:hover {{ background: {ctx.theme.button_hover}; }}"
+                f"QPushButton:hover {{ background: {hover};"
+                f" border-color: {ctx.theme.accent}; }}"
+                f"QPushButton:pressed {{ background: {hover}; }}"
             )
         self.setCursor(Qt.PointingHandCursor)
+        self._apply_logo(icon_color)
         self.clicked.connect(self._clicked)
+
+    def _apply_logo(self, color: str) -> None:
+        logo = self.node.attr("Logo").strip()
+        if not logo:
+            return
+        scale = _num(self.node.attr("LogoScale"), 1.0) or 1.0
+        scale = max(0.6, min(1.6, float(scale)))
+        icon_size = max(10, int(round(16.0 * scale)))
+        if _is_svg_path_data(logo):
+            pixmap = svg_path_pixmap(
+                logo, icon_size, _to_qcolor(color, QColor('#ffffff'))
+            )
+            self.setIcon(QIcon(pixmap))
+            self.setIconSize(QSize(icon_size, icon_size))
+            return
+
+        def apply_icon(pixmap: QPixmap) -> None:
+            try:
+                if pixmap is None or pixmap.isNull():
+                    return
+                scaled = pixmap.scaled(
+                    icon_size, icon_size,
+                    Qt.KeepAspectRatio, Qt.SmoothTransformation,
+                )
+                self.setIcon(QIcon(scaled))
+                self.setIconSize(QSize(icon_size, icon_size))
+            except RuntimeError:
+                pass
+
+        try:
+            self.ctx.image_loader.load(
+                logo, apply_icon, base_dir=self.ctx.base_dir
+            )
+        except Exception:
+            pass
 
     def _clicked(self) -> None:
         for ev_type, ev_data in _all_events(self.node):
@@ -1460,7 +2183,7 @@ class RichDocumentView(QTextBrowser):
                 body.append(f"</{tag}>")
                 return
             if name in {"Run", "Bold", "Underline", "LineBreak", "TextBlock",
-                         "MyTextButton"}:
+                         "MyTextButton", "TextBox"}:
                 body.append(_inline_html(n, self.ctx))
                 return
             for c in n.content_children():
@@ -1527,6 +2250,13 @@ def _inline_html(node: XNode, ctx: RenderContext) -> str:
             return "<b>" + render_children(n) + "</b>"
         if n.name == "Underline":
             return "<u>" + render_children(n) + "</u>"
+        if n.name == "TextBox":
+            text = html.escape(ctx.resolve_text(n.attr("Text") or xaml_text(n)))
+            return (
+                "<span style='font-family:Consolas,\"Courier New\",monospace;"
+                " background:rgba(136,221,221,0.14); padding:1px 4px;"
+                " border-radius:4px;'>" + text + "</span>"
+            )
         if n.name == "MyTextButton":
             text = html.escape(ctx.resolve_text(n.attr("Text") or xaml_text(n)))
             event_type = n.attr("EventType")
@@ -1561,7 +2291,7 @@ def _inline_html(node: XNode, ctx: RenderContext) -> str:
 
 def _resolve_resource(value: str, ctx: RenderContext) -> str:
     m = re.fullmatch(
-        r"\{StaticResource\s+([^}]+)\}", str(value or "").strip()
+        r"\{(?:Static|Dynamic)Resource\s+([^}]+)\}", str(value or "").strip()
     )
     if not m:
         return value
@@ -1597,8 +2327,7 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
     elif name in {"MyButton", "MyTextButton"}:
         w = ButtonWidget(ctx, styled, flat=(name == "MyTextButton"))
     elif name in {"MyIconButton", "MyIconTextButton"}:
-        # 图标按钮先使用文字按钮，尽量保留可点击性；Logo 路径不强行解析。
-        w = ButtonWidget(ctx, styled, flat=(name == "MyIconTextButton"))
+        w = ButtonWidget(ctx, styled, icon_button=True)
     elif name == "MyListItem":
         w = ListItemWidget(ctx, styled)
     elif name in {"MyImage", "Image"}:
@@ -1612,6 +2341,11 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         html_text = re.sub(
             r"^(?:\s|<br\s*/?>)+", "", html_text, flags=re.I
         )
+        decoration = styled.attr("TextDecorations").lower()
+        if "strikethrough" in decoration:
+            html_text = f"<s>{html_text}</s>"
+        elif "underline" in decoration and not html_text.startswith("<u>"):
+            html_text = f"<u>{html_text}</u>"
         label.setText(html_text)
         label.setFont(_font(styled, ctx, 13))
         plain = html.unescape(
@@ -1703,6 +2437,7 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         finally:
             ctx.wrap_depth -= 1
         w.setLayout(fl)
+        _apply_container_background(w, styled, ctx)
     elif name == "UniformGrid":
         w = _build_uniform_grid(styled, ctx)
     elif name == "Grid":
@@ -1746,14 +2481,46 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         w.setStyleSheet(f"QFrame {{ background: {grad or bg}; border: none; }}")
     elif name == "Line":
         w = QFrame()
-        w.setFrameShape(QFrame.HLine)
-        w.setStyleSheet(f"QFrame {{ color: {ctx.theme.card_border}; }}")
+        w.setFrameShape(QFrame.NoFrame)
+        color = _color(styled.attr("Stroke"), ctx, ctx.theme.card_border)
+        thickness = _num(styled.attr("StrokeThickness"), 1.0) or 1.0
+        line_height = max(1, int(round(min(8.0, thickness))))
+        w.setFixedHeight(line_height)
+        w.setStyleSheet(
+            f"QFrame {{ background: {color}; border: none;"
+            f" border-radius: {line_height // 2}px; }}"
+        )
+        w.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
     elif name == "TextBox":
+        text = ctx.resolve_text(styled.attr("Text") or xaml_text(styled))
         if styled.bool_attr("AcceptsReturn"):
             w = QTextEdit()
-            w.setPlainText(ctx.resolve_text(styled.attr("Text")))
+            w.setPlainText(text)
+            w.setReadOnly(styled.bool_attr("IsReadOnly", False))
         else:
-            w = QLineEdit(ctx.resolve_text(styled.attr("Text")))
+            w = QLineEdit(text)
+            w.setReadOnly(styled.bool_attr("IsReadOnly", False))
+        w.setFont(_font(styled, ctx, 12))
+        w.setStyleSheet(
+            f"QLineEdit, QTextEdit {{ background: {ctx.theme.button_bg};"
+            f" color: {ctx.theme.text}; border: 1px solid {ctx.theme.card_border};"
+            f" border-radius: 5px; padding: 2px 5px;"
+            " selection-background-color: rgba(136,221,221,0.32); }"
+        )
+        w.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+    elif name == "Path":
+        data = styled.attr("Data")
+        fill = _to_qcolor(
+            _color(styled.attr("Fill"), ctx, ctx.theme.brush(1)),
+            _to_qcolor(ctx.theme.brush(1)),
+        )
+        stroke_raw = _color(styled.attr("Stroke"), ctx, "transparent")
+        stroke = _to_qcolor(stroke_raw, QColor(0, 0, 0, 0))
+        stroke_width = _num(styled.attr("StrokeThickness"), 0.0) or 0.0
+        stretch = styled.attr("Stretch") or "uniform"
+        w = SvgPathWidget(
+            data, fill, stroke, stroke_width, stretch=stretch, size=18
+        )
     elif name in {"ContentControl", "ContentPresenter"}:
         w = QWidget()
         w.setAttribute(Qt.WA_TranslucentBackground, True)
@@ -1763,7 +2530,8 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
             child_widget = build_widget(child, ctx)
             _inherit_fill_row(w, child_widget)
             lay.addWidget(child_widget)
-    elif name in {"Path", "Geometry", "ImageBrush", "LinearGradientBrush",
+        _apply_container_background(w, styled, ctx)
+    elif name in {"Geometry", "ImageBrush", "LinearGradientBrush",
                   "GradientStop", "DropShadowEffect", "TextBlock.Effect",
                   "Rectangle.Fill", "Border.Background"}:
         w = QWidget()
@@ -1888,6 +2656,7 @@ def _build_tabcontrol(node: XNode, ctx: RenderContext) -> QWidget:
     if index is not None and 0 <= int(index) < tw.count():
         tw.setCurrentIndex(int(index))
     tw.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+    _apply_container_background(tw, node, ctx)
     return tw
 
 
@@ -1923,14 +2692,22 @@ def _build_stack(node: XNode, ctx: RenderContext) -> QWidget:
         else:
             lay.addWidget(widget)
     lay.addStretch(0)
+    _apply_container_background(w, node, ctx)
     return w
 
 
 def _build_uniform_grid(node: XNode, ctx: RenderContext) -> QWidget:
-    """PCL UniformGrid：固定列数的等宽网格。"""
+    """PCL UniformGrid：固定列数/行数的等宽网格。"""
 
     children = node.content_children()
-    columns = int(_num(node.attr("Columns"), 2) or 2)
+    columns_value = _num(node.attr("Columns"), None)
+    rows_value = _num(node.attr("Rows"), None)
+    if columns_value:
+        columns = int(columns_value)
+    elif rows_value and rows_value > 0 and children:
+        columns = max(1, int(math.ceil(len(children) / rows_value)))
+    else:
+        columns = 2
     columns = max(1, columns)
     w = QWidget()
     w.setAttribute(Qt.WA_TranslucentBackground, True)
@@ -1946,6 +2723,7 @@ def _build_uniform_grid(node: XNode, ctx: RenderContext) -> QWidget:
         grid.addWidget(widget, index // columns, index % columns)
     for column in range(columns):
         grid.setColumnStretch(column, 1)
+    _apply_container_background(w, node, ctx)
     return w
 
 
@@ -2025,6 +2803,7 @@ def _build_grid(node: XNode, ctx: RenderContext) -> QWidget:
         z = _num(child.attr("Panel.ZIndex"))
         if z:
             widget.raise_()
+    _apply_container_background(w, node, ctx)
     return w
 
 
@@ -2032,7 +2811,8 @@ class ImageBackgroundFrame(QFrame):
     """Border 的 ImageBrush 背景：等比裁切填满，不拉伸变形。"""
 
     def __init__(self, ctx: RenderContext, source: str, radius: int,
-                 border: str, thickness: int, bg: str = "transparent"):
+                 border: str, thickness: int, bg: str = "transparent",
+                 blur_radius: float = 0.0):
         super().__init__()
         self.ctx = ctx
         self.source = source
@@ -2040,15 +2820,41 @@ class ImageBackgroundFrame(QFrame):
         self.border = border
         self.thickness = max(0, int(thickness))
         self.bg = bg
+        self.blur_radius = max(0.0, float(blur_radius or 0.0))
         self._pixmap = QPixmap()
+        self._load_started = False
         self.setAttribute(Qt.WA_TranslucentBackground, True)
-        self.ctx.image_loader.load(self.ctx.resolve_url(source), self._on_image,
-                                   base_dir=self.ctx.base_dir)
+
+    def _ensure_load(self) -> None:
+        if self._load_started:
+            return
+        self._load_started = True
+        self.ctx.image_loader.load(
+            self.ctx.resolve_url(self.source), self._on_image,
+            base_dir=self.ctx.base_dir,
+        )
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._ensure_load()
+
+    def _blur(self, pixmap: QPixmap) -> QPixmap:
+        if self.blur_radius <= 0 or pixmap.isNull():
+            return pixmap
+        factor = max(0.06, 1.0 / (1.0 + self.blur_radius * 0.35))
+        small_w = max(32, int(pixmap.width() * factor))
+        small_h = max(18, int(pixmap.height() * factor))
+        small = pixmap.scaled(
+            small_w, small_h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation
+        )
+        return small.scaled(
+            pixmap.size(), Qt.IgnoreAspectRatio, Qt.SmoothTransformation
+        )
 
     def _on_image(self, pm: QPixmap) -> None:
         try:
             if not pm.isNull():
-                self._pixmap = pm
+                self._pixmap = self._blur(pm)
                 self.update()
         except RuntimeError:
             pass
@@ -2056,11 +2862,14 @@ class ImageBackgroundFrame(QFrame):
     def paintEvent(self, event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        rect = self.rect().adjusted(0, 0, -1, -1)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         path = QPainterPath()
         path.addRoundedRect(rect, self.radius, self.radius)
         p.setClipPath(path)
-        p.fillRect(rect, QColor(self.bg) if self.bg not in ("", "transparent") else Qt.transparent)
+        if self.bg not in ("", "transparent"):
+            p.fillRect(self.rect(), _to_qcolor(self.bg, QColor(0, 0, 0, 0)))
+        else:
+            p.fillRect(self.rect(), Qt.transparent)
         if not self._pixmap.isNull():
             pm = self._pixmap.scaled(self.size(), Qt.KeepAspectRatioByExpanding,
                                      Qt.SmoothTransformation)
@@ -2069,7 +2878,7 @@ class ImageBackgroundFrame(QFrame):
             p.drawPixmap(x, y, pm)
         p.setClipping(False)
         if self.thickness:
-            pen = QColor(self.border)
+            pen = QColor(_to_qcolor(self.border, QColor(255, 255, 255, 40)))
             p.setPen(pen)
             p.setBrush(Qt.NoBrush)
             p.drawRoundedRect(rect, self.radius, self.radius)
@@ -2129,7 +2938,7 @@ def _build_border(node: XNode, ctx: RenderContext) -> QWidget:
     else:
         bg = _color(raw_bg, ctx, "transparent")
     border = _color(node.attr("BorderBrush"), ctx, ctx.theme.card_border)
-    radius = _num(node.attr("CornerRadius"), 0) or 0
+    radius = _corner_radius(node.attr("CornerRadius"), 0)
     thick = node.attr("BorderThickness") or "1"
     try:
         bt = max(0, int(float(thick.split(",")[0])))
@@ -2137,7 +2946,15 @@ def _build_border(node: XNode, ctx: RenderContext) -> QWidget:
         bt = 1
     image = _brush_image(node)
     if image:
-        w = ImageBackgroundFrame(ctx, image, int(radius), border, bt, bg)
+        blur_radius = 0.0
+        for child in node.children:
+            if child.name in {"Border.Effect", "Effect", "Effect.Border"}:
+                for effect in child.children:
+                    if effect.name == "BlurEffect":
+                        blur_radius = _num(effect.attr("Radius"), 0.0) or 0.0
+        w = ImageBackgroundFrame(
+            ctx, image, int(radius), border, bt, bg, blur_radius
+        )
     else:
         w = QFrame()
         w.setAttribute(Qt.WA_StyledBackground, True)
@@ -2200,7 +3017,7 @@ def _collect_styles(root: XNode, ctx: RenderContext) -> None:
             key = (child.attr("x:Key") or child.attr("x_Key")
                    or child.attr("Key") or "").strip()
             if key and child.name in {
-                "String", "Int32", "Int64", "Double", "Boolean",
+                "String", "Int32", "Int64", "Double", "Boolean", "Geometry",
             }:
                 value = (child.text or child.attr("Value") or "").strip()
                 if value:

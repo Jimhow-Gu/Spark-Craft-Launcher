@@ -24,14 +24,48 @@ from ui.widgets.brand_logo import BrandLogo
 from ui.theme import ThemeManager
 from core.build_info import BUILD_LABEL, RELEASE_BUILD, RESOURCE_PACK_SEQUENCE, EXECUTABLE_BUILD
 from core.release_info import CURRENT_VERSION
+from core.seasonal import (
+    fireworks_season_id, is_fireworks_period, is_snow_period,
+    snow_season_id,
+)
 from core.taskbar_progress import taskbar_progress
-from core.seasonal import is_fireworks_period, is_snow_period
 from ui.scaling import apply_control_scale, apply_widget_scale, control_scale
 
 _WINDOW_FILTER_EVENTS = frozenset((
     QEvent.Enter, QEvent.Leave, QEvent.DragEnter, QEvent.DragMove, QEvent.Drop,
     QEvent.ApplicationDeactivate, QEvent.ApplicationActivate, QEvent.Show,
 ))
+
+
+def _seasonal_effect_default_enabled(effect: str, available: bool) -> bool:
+    """节日期间默认开启对应特效；用户在当前周期手动关闭才保持关闭。
+
+    每个节日周期记录单独标记：进入新周期时重置为开启，避免上一次关闭
+    状态或旧配置残留导致“到了时间却没有特效”。
+    """
+
+    if not available:
+        return False
+    if effect == 'snow':
+        enabled_key = 'lidong_snow_enabled'
+        season_key = 'lidong_snow_season'
+        current_season = snow_season_id()
+    else:
+        enabled_key = 'newyear_fireworks_enabled'
+        season_key = 'newyear_fireworks_season'
+        current_season = fireworks_season_id()
+    try:
+        from core.config import ConfigManager
+        config = ConfigManager()
+        stored_season = str(config.get(season_key, '') or '')
+        if current_season and stored_season != current_season:
+            config.set(enabled_key, True, auto_save=False)
+            config.set(season_key, current_season, auto_save=False)
+            config.save()
+            return True
+        return bool(config.get(enabled_key, True))
+    except Exception:
+        return True
 
 
 class _DepthOverlay(QWidget):
@@ -280,18 +314,12 @@ class MainWindow(QMainWindow):
         self.fireworks_toggle_btn.setIconSize(QSize(16, 16))
         self.fireworks_toggle_btn.clicked.connect(self._toggle_fireworks_effect)
         self.fireworks_toggle_btn.hide()
-        if self._snow_available:
-            try:
-                from core.config import ConfigManager
-                self._snow_enabled = bool(ConfigManager().get('lidong_snow_enabled', True))
-            except Exception:
-                self._snow_enabled = True
-        if self._fireworks_available:
-            try:
-                from core.config import ConfigManager
-                self._fireworks_enabled = bool(ConfigManager().get('newyear_fireworks_enabled', True))
-            except Exception:
-                self._fireworks_enabled = True
+        self._snow_enabled = _seasonal_effect_default_enabled(
+            'snow', self._snow_available
+        )
+        self._fireworks_enabled = _seasonal_effect_default_enabled(
+            'fireworks', self._fireworks_available
+        )
         self._update_snow_button()
         self._update_fireworks_button()
         self.media_row = media_row
@@ -1255,7 +1283,8 @@ class MainWindow(QMainWindow):
         try:
             from core.config import ConfigManager
             config = ConfigManager()
-            config.set('lidong_snow_enabled', self._snow_enabled)
+            config.set('lidong_snow_enabled', self._snow_enabled, auto_save=False)
+            config.set('lidong_snow_season', snow_season_id(), auto_save=False)
             config.save()
         except Exception:
             pass
@@ -1269,32 +1298,36 @@ class MainWindow(QMainWindow):
             fireworks_available = bool(is_fireworks_period())
         except Exception:
             return
-        snow_changed = snow_available != getattr(self, '_snow_available', False)
-        fireworks_changed = fireworks_available != getattr(self, '_fireworks_available', False)
+        snow_changed = snow_available != getattr(
+            self, '_snow_available', False
+        )
+        fireworks_changed = fireworks_available != getattr(
+            self, '_fireworks_available', False
+        )
         if not snow_changed and not fireworks_changed:
             return
         if snow_changed:
             self._snow_available = snow_available
             if snow_available:
-                try:
-                    from core.config import ConfigManager
-                    self._snow_enabled = bool(ConfigManager().get('lidong_snow_enabled', True))
-                except Exception:
-                    self._snow_enabled = True
+                self._snow_enabled = _seasonal_effect_default_enabled(
+                    'snow', True
+                )
             self._update_snow_button()
             if hasattr(self, 'snow_overlay'):
-                self.snow_overlay.set_active(snow_available and self._snow_enabled)
+                self.snow_overlay.set_active(
+                    snow_available and self._snow_enabled
+                )
         if fireworks_changed:
             self._fireworks_available = fireworks_available
             if fireworks_available:
-                try:
-                    from core.config import ConfigManager
-                    self._fireworks_enabled = bool(ConfigManager().get('newyear_fireworks_enabled', True))
-                except Exception:
-                    self._fireworks_enabled = True
+                self._fireworks_enabled = _seasonal_effect_default_enabled(
+                    'fireworks', True
+                )
             self._update_fireworks_button()
             if hasattr(self, 'fireworks_overlay'):
-                self.fireworks_overlay.set_active(fireworks_available and self._fireworks_enabled)
+                self.fireworks_overlay.set_active(
+                    fireworks_available and self._fireworks_enabled
+                )
         self._position_media_buttons()
         self._update_media_buttons()
 
@@ -1305,7 +1338,14 @@ class MainWindow(QMainWindow):
         try:
             from core.config import ConfigManager
             config = ConfigManager()
-            config.set('newyear_fireworks_enabled', self._fireworks_enabled)
+            config.set(
+                'newyear_fireworks_enabled', self._fireworks_enabled,
+                auto_save=False,
+            )
+            config.set(
+                'newyear_fireworks_season', fireworks_season_id(),
+                auto_save=False,
+            )
             config.save()
         except Exception:
             pass
@@ -1594,6 +1634,19 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
 
+    def _begin_restore_transition(self):
+        if not getattr(self, '_was_minimized', False):
+            return
+        self._was_minimized = False
+        if getattr(self, '_closing', False) or self.isMinimized():
+            return
+        self._cancel_minimize_animation()
+        self._restore_animation_pending = True
+        if self.isVisible():
+            self._start_restore_animation()
+        if getattr(self, '_restore_animation_pending', False):
+            QTimer.singleShot(0, self._start_restore_animation)
+
     def _start_restore_animation(self):
         if not getattr(self, '_restore_animation_pending', False):
             return
@@ -1627,19 +1680,16 @@ class MainWindow(QMainWindow):
                 self._pause_background_media()
             else:
                 was_minimized = bool(getattr(self, '_was_minimized', False))
-                self._was_minimized = False
-                if was_minimized and not getattr(self, '_closing', False):
-                    self._cancel_minimize_animation()
-                    self._restore_animation_pending = True
-                    try:
-                        # 恢复动画期间先隐藏真实窗口，由覆盖层完成展开动画，
-                        # 避免窗口直接闪现一帧后才开始动画。
-                        self.setWindowOpacity(0.0)
-                    except Exception:
-                        pass
-                    QTimer.singleShot(0, self._start_restore_animation)
+                if was_minimized:
+                    self._begin_restore_transition()
                 else:
-                    self._cancel_minimize_animation()
+                    animator = getattr(self, '_minimize_animator', None)
+                    restoring = animator is not None and animator.is_restoring()
+                    if (
+                        not restoring
+                        and not getattr(self, '_restore_animation_pending', False)
+                    ):
+                        self._cancel_minimize_animation()
                 if QApplication.applicationState() == Qt.ApplicationActive:
                     # 等窗口状态真正切换完成后再恢复，避免 isMinimized 仍为 True。
                     QTimer.singleShot(0, self._resume_background_media)
@@ -2354,7 +2404,8 @@ class MainWindow(QMainWindow):
     def showMinimized(self):
         self._restore_animation_pending = False
         try:
-            self.setWindowOpacity(1.0)
+            if abs(float(self.windowOpacity()) - 1.0) > 0.001:
+                self.setWindowOpacity(1.0)
         except Exception:
             pass
         if (
@@ -2380,16 +2431,12 @@ class MainWindow(QMainWindow):
 
     def showEvent(self, event):
         super().showEvent(event)
+        if getattr(self, '_was_minimized', False) and not self.isMinimized():
+            self._begin_restore_transition()
         animator = getattr(self, '_minimize_animator', None)
         restoring = animator is not None and animator.is_restoring()
         if not getattr(self, '_restore_animation_pending', False) and not restoring:
             self._cancel_minimize_animation()
-        if getattr(self, '_was_minimized', False) and not self.isMinimized():
-            # 恢复事件里 showEvent 先于 changeEvent；先隐藏真实窗口避免闪现。
-            try:
-                self.setWindowOpacity(0.0)
-            except Exception:
-                pass
         if not getattr(self, '_taskbar_progress_attached', False):
             if taskbar_progress.attach(self):
                 self._taskbar_progress_attached = True

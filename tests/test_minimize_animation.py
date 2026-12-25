@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from unittest.mock import patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
@@ -11,6 +12,7 @@ from PySide6.QtCore import QRect
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtWidgets import QApplication, QWidget
 
+import ui.widgets.minimize_animation as animation_mod
 from ui.widgets.minimize_animation import (
     MinimizeAnimator,
     MinimizeOverlay,
@@ -59,6 +61,62 @@ class MinimizeAnimationTests(unittest.TestCase):
         self.assertAlmostEqual(overlay._opacity, 0.5)
         overlay.close()
         overlay.deleteLater()
+
+    def test_overlay_is_painted_before_window_transition(self):
+        events = []
+
+        class _FakeOverlay:
+            def __init__(self, pixmap, start_rect):
+                self._opacity = 1.0
+
+            def set_frame(self, rect, opacity):
+                self._opacity = opacity
+
+            def show(self):
+                events.append('show')
+
+            def raise_(self):
+                events.append('raise')
+
+            def repaint(self):
+                events.append('repaint')
+
+            def hide(self):
+                events.append('hide')
+
+            def close(self):
+                pass
+
+            def deleteLater(self):
+                pass
+
+        class _Window(QWidget):
+            def setWindowOpacity(self, opacity):
+                events.append(('opacity', round(float(opacity), 1)))
+                super().setWindowOpacity(opacity)
+
+        window = _Window()
+        window.resize(240, 160)
+        window.show()
+        self.app.processEvents()
+        animator = MinimizeAnimator(window)
+        with patch.object(
+            MinimizeAnimator, '_disabled', staticmethod(lambda: False)
+        ), patch.object(animation_mod, 'MinimizeOverlay', _FakeOverlay):
+            started = animator.start(lambda: events.append('minimize'))
+            self.assertTrue(started)
+            self.assertLess(events.index('repaint'), events.index('minimize'))
+            animator.cancel()
+
+            events.clear()
+            started = animator.start_restore()
+            self.assertTrue(started)
+            self.assertLess(events.index('repaint'), events.index(('opacity', 0.0)))
+            animator.cancel()
+            self.assertIn(('opacity', 1.0), events)
+            self.assertFalse(animator.is_active())
+        window.close()
+        window.deleteLater()
 
     def test_animator_degrades_on_offscreen_platform(self):
         window = QWidget()

@@ -25,6 +25,59 @@ _NETWORK_STATE_LOCK = threading.Lock()
 _NETWORK_STATE = (0.0, True)
 
 
+def summarize_network_error(value):
+    '''把 requests/urllib3 的长异常转成简洁可读的中文原因。'''
+
+    text = str(value or '').strip()
+    if not text:
+        return ''
+    low = text.lower()
+    host = ''
+    match = re.search(r"host=['\"]([^'\"]+)['\"]", text)
+    if not match:
+        match = re.search(r"https?://([^/\s'\"?#:]+)", text)
+    if match:
+        host = match.group(1)
+    suffix = f'（{host}）' if host else ''
+    if any(token in low for token in (
+        'certificate verify failed', 'certificate', 'sslerror', '[ssl:',
+    )):
+        return f'HTTPS 证书校验失败{suffix}'
+    if 'proxyerror' in low or 'proxy connection' in low or '代理连接' in text:
+        return f'代理连接失败{suffix}'
+    if any(token in low for token in (
+        'name resolution', 'failed to resolve', 'nodename nor servname',
+        'getaddrinfo', 'name or service not known', '11001',
+    )):
+        return f'域名解析失败{suffix}'
+    if any(token in low for token in (
+        'timed out', 'timeout', 'read timed out', 'connecttimeout', '10060',
+    )):
+        return f'连接超时{suffix}'
+    if any(token in low for token in (
+        'connection reset', 'remote end closed', 'remotedisconnected',
+        'connection aborted', 'connectionreseterror', '10054',
+    )):
+        return f'连接被远端中断{suffix}'
+    if re.search(r'\b403\b', low) or 'forbidden' in low:
+        return '服务器拒绝访问（403）'
+    if re.search(r'\b404\b', low) or 'not found' in low:
+        return '地址已失效（404）'
+    if re.search(r'\b(500|502|503|504|521)\b', low):
+        return '服务器暂时不可用'
+    if 'offline' in low and not any(
+        token in low for token in ('max retries', 'newconnectionerror')
+    ):
+        return '网络不可用'
+    if any(token in low for token in (
+        'max retries exceeded', 'newconnectionerror', 'httpsconnectionpool',
+        'failed to establish a new connection', 'connection refused',
+        'connectionerror', '10061', '10051', '10050',
+    )):
+        return f'无法连接到服务器{suffix}'
+    return ''
+
+
 def is_network_error_text(text):
     '''判断错误文本是否属于网络连接类问题。'''
 

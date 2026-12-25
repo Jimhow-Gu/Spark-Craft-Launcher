@@ -180,6 +180,8 @@ class ConfigManager:
             'default_nav_page': 'home',
             'lidong_snow_enabled': True,
             'newyear_fireworks_enabled': True,
+            'lidong_snow_season': '',
+            'newyear_fireworks_season': '',
             'homepage_mode': 'preset',
             'homepage_preset': 'mcnews',
             'homepage_online_url': 'https://news.bugjump.net',

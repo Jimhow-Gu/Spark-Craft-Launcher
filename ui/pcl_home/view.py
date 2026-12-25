@@ -1,6 +1,7 @@
 """可嵌入 SCL 主页页面的 PCL 主页容器。"""
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -53,6 +54,7 @@ class PclHomeView(QWidget):
         self._pending_content = None
         self._rendering = False
         self._render_steps = 0
+        self._last_render_pump = 0.0
         self._last_scroll = 0
         self._refresh_buttons: list = []
         self._variables: dict[str, str] = {}
@@ -106,15 +108,17 @@ class PclHomeView(QWidget):
         if settings is not None:
             self.settings = settings
             self._variables = dict(settings.variables)
+        elif self._variables:
+            # 「修改变量」事件可能修改了预设/自定义地址里的变量，刷新时
+            # 需要把最新值同步回服务层，而不是仍用首次加载的旧变量。
+            self.settings.variables = dict(self._variables)
         self._request_id = str(id(self)) + "-load"
         self._last_scroll = self.scroll.verticalScrollBar().value()
-        if refresh and self._current_content is not None:
-            # 手动刷新时保留旧内容在遮罩后面，避免整页瞬间空白。
-            self._show_loading('正在刷新主页', clear=False)
-        elif self._current_content is None:
-            self._show_loading('正在加载主页')
-        else:
-            self._show_loading('正在加载主页')
+        # 加载/刷新时清空旧页面，避免旧缓存警告和“刷新中”按钮留在
+        # 遮罩后面，也避免数千个旧控件持续重绘拖慢加载。
+        self._show_loading(
+            '正在刷新主页' if refresh else '正在加载主页', clear=True
+        )
         self._set_refresh_busy(True)
         self._service.load(self.settings, self._request_id)
 
@@ -176,20 +180,82 @@ class PclHomeView(QWidget):
             pass
         self._service.shutdown()
 
-    def _apply_page_surface(self, theme: HomeTheme) -> None:
-        """把 SCL 的页面底色铺到视图上，而不是只换卡片。
+    def _handle_page_event(self, page: str, section: str = '') -> None:
+        """响应 Custom.xaml / 预设里的「切换页面」事件。"""
 
-        PclHomeView 的背景默认透明，宿主深色页面会把 SCL Light 的白色
-        卡片衬成一圈黑边；这里显式设置视图/滚动区/内容层底色。
+        try:
+            window = self.window()
+            if window is None:
+                return
+            page_key = str(page or '').strip().lower()
+            section_key = str(section or '').strip().lower()
+            sections = {
+                'available', 'installed', 'mod', 'modpack', 'datapack',
+                'resourcepack', 'shader', 'backup',
+            }
+            if page_key in {'1', 'download', 'version', 'versions'}:
+                target = section_key if section_key in sections else 'available'
+                if hasattr(window, 'show_download_section'):
+                    window.show_download_section(target)
+                elif hasattr(window, '_switch_page'):
+                    window._switch_page(1)
+                return
+            mapping = {
+                '0': 0, 'launch': 0, 'start': 0,
+                '2': 2, 'account': 2,
+                '3': 3, 'settings': 3,
+                '4': 4, 'about': 4,
+                '6': 6, 'home': 6, 'news': 6,
+            }
+            index = mapping.get(page_key)
+            if index is not None and hasattr(window, '_switch_page'):
+                window._switch_page(index)
+        except Exception:
+            pass
+
+    def _handle_launch_event(self, version_id: str = '', _extra: str = '') -> None:
+        """响应「启动游戏」事件：选择目标版本并走现有启动检查流程。"""
+
+        try:
+            window = self.window()
+            if window is None:
+                return
+            home = window.__dict__.get('home_page')
+            if home is None:
+                try:
+                    home = window.home_page
+                except Exception:
+                    home = None
+            if home is None:
+                return
+            version = str(version_id or '').strip()
+            if version and version != getattr(home, 'selected_version_id', None):
+                try:
+                    home._on_version_clicked(version)
+                except Exception:
+                    pass
+            home._on_action_clicked()
+        except Exception:
+            pass
+
+    def _apply_page_surface(self, theme: HomeTheme) -> None:
+        """所有 PCL 预设和自定义页面都保持透明页面底。
+
+        与新闻页一致，让 SCL 背景图/视频透出；卡片、提示条和文件里显式
+        写的 Background 才绘制半透明或自定义表面。
         """
 
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setAutoFillBackground(False)
         self.setStyleSheet(
-            f"PclHomeView {{ background: {theme.background}; }}"
-            f" QScrollArea {{ background: transparent; border: none; }}"
-            f" QScrollArea > QWidget > QWidget {{ background: transparent; }}"
+            "PclHomeView { background: transparent; }"
+            " QScrollArea { background: transparent; border: none; }"
+            " QScrollArea > QWidget > QWidget { background: transparent; }"
         )
         try:
-            self.scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+            self.scroll.setStyleSheet(
+                "QScrollArea { background: transparent; border: none; }"
+            )
             self.scroll.viewport().setAutoFillBackground(False)
             self.container.setStyleSheet("background: transparent;")
         except (AttributeError, RuntimeError):
@@ -200,8 +266,13 @@ class PclHomeView(QWidget):
         if light == self._light:
             return
         self._light = light
+        try:
+            self._last_scroll = self.scroll.verticalScrollBar().value()
+        except (AttributeError, RuntimeError):
+            pass
         if self._current_content is not None:
             self._render_current()
+            QTimer.singleShot(0, self._restore_scroll)
 
     # ------------------------------------------------------------------
     def _clear(self) -> None:
@@ -211,6 +282,7 @@ class PclHomeView(QWidget):
             w = item.widget()
             if w is not None:
                 w.hide()
+                w.setParent(None)
                 w.deleteLater()
         self.container_layout.addStretch(0)
 
@@ -236,9 +308,11 @@ class PclHomeView(QWidget):
 
     def _render_tick(self) -> None:
         self._render_steps += 1
-        if self._render_steps % 10:
+        now = time.monotonic()
+        if now - self._last_render_pump < 0.08:
             return
-        # 只放行窗口移动/缩放和定时器绘制，页面点击仍被屏蔽。
+        self._last_render_pump = now
+        # 按时间合并事件泵，避免几千个控件渲染时反复进事件循环造成卡顿。
         pump_window_events(self)
 
     def _render_current(self) -> None:
@@ -264,6 +338,7 @@ class PclHomeView(QWidget):
             return
         self._rendering = True
         self._render_steps = 0
+        self._last_render_pump = time.monotonic()
         try:
             import datetime
             now = datetime.datetime.now()
@@ -277,7 +352,7 @@ class PclHomeView(QWidget):
                 base_dir=self.launcher_dir,
                 cache_dir=self.cache_dir,
                 variables=dict(self._variables or self.settings.variables),
-                setup=dict(self.settings.setup),
+                setup=self.settings.setup,
                 document_context={
                     "date": now.strftime("%Y/%m/%d"),
                     "time": now.strftime("%H:%M"),
@@ -286,6 +361,8 @@ class PclHomeView(QWidget):
                 reload_callback=self.refresh,
                 variable_changed=self._on_variable_changed,
                 tick_callback=self._render_tick,
+                page_callback=self._handle_page_event,
+                launch_callback=self._handle_launch_event,
             )
             self._render_ctx = ctx
             view = render_document(root, ctx)
@@ -293,11 +370,15 @@ class PclHomeView(QWidget):
             self._bind_refresh_buttons(view)
             self.container_layout.insertWidget(0, view)
             if content.error:
-                warning = QLabel(
-                    f"已显示缓存：{self._friendly_error(content.error)}"
+                friendly = self._friendly_error(content.error)
+                prefix = (
+                    "已显示缓存"
+                    if (content.from_cache or "缓存" in str(content.error))
+                    else "提示"
                 )
+                warning = QLabel(f"{prefix}：{friendly}")
                 warning.setWordWrap(True)
-                warning.setToolTip(str(content.error or ''))
+                warning.setToolTip(friendly)
                 warning.setStyleSheet(
                     "QLabel { color: palette(text);"
                     " background: rgba(240,160,48,0.18);"
@@ -331,8 +412,26 @@ class PclHomeView(QWidget):
 
     @staticmethod
     def _friendly_error(message):
-        text = str(message or '')
+        from core.net import summarize_network_error
+        text = str(message or '').strip()
+        prefixes = (
+            '联网失败，已显示缓存：', '联网失败，已显示缓存:',
+            '已显示缓存：', '已显示缓存:',
+            '联网失败：', '联网失败:',
+        )
+        changed = True
+        while changed:
+            changed = False
+            for prefix in prefixes:
+                if text.startswith(prefix):
+                    text = text[len(prefix):].strip()
+                    changed = True
+        if not text:
+            return '当前显示的是上次缓存内容。'
         low = text.lower()
+        summary = summarize_network_error(text)
+        if summary:
+            return summary
         if '403' in low:
             return '主页源拒绝了访问（403），该预设地址可能需要更新。'
         if '404' in low:
@@ -345,7 +444,7 @@ class PclHomeView(QWidget):
             return '主页源返回了人机验证页，不是 PCL 主页；请稍后重试或切换其他预设。'
         if '主页 xaml 渲染失败' in low:
             return text
-        return text[:180] if len(text) > 180 else text
+        return text[:180] + ('…' if len(text) > 180 else '')
 
     def _show_error(self, message: str) -> None:
         if self._light:

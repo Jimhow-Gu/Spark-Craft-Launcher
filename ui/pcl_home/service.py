@@ -333,6 +333,8 @@ class _Worker(QThread):
             r.raise_for_status()
             text = _response_text(r)
         except Exception as exc:
+            from core.net import summarize_network_error
+            reason = summarize_network_error(exc) or '无法连接到主页服务器'
             if cache.is_file():
                 try:
                     cached = _repair_mojibake(
@@ -343,11 +345,11 @@ class _Worker(QThread):
                         return HomeContent(
                             cached, url, mode, preset=preset, from_cache=True,
                             version=str(meta.get("version", "")),
-                            error=f"联网失败，已显示缓存：{exc}",
+                            error=f"联网失败，已显示缓存：{reason}",
                         )
                 except OSError:
                     pass
-            return HomeContent("", url, mode, preset=preset, error=f"联网失败：{exc}")
+            return HomeContent("", url, mode, preset=preset, error=f"联网失败：{reason}")
 
         text = text.lstrip("\ufeff")
         if len(text.encode("utf-8", "ignore")) > MAX_XAML_BYTES:

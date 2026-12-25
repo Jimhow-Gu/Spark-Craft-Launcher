@@ -186,6 +186,9 @@ class MinimizeAnimator(QObject):
             self._active = True
             overlay.show()
             overlay.raise_()
+            # 先让覆盖层完成首次绘制，再真正最小化主窗口；否则主窗口
+            # 先隐藏会让桌面闪出一帧，看起来就是“闪一下再最小化”。
+            overlay.repaint()
             minimize_callback()
             if not self._active:
                 return True
@@ -232,7 +235,7 @@ class MinimizeAnimator(QObject):
             return False
         try:
             overlay = MinimizeOverlay(pixmap, start_rect)
-            overlay.set_frame(start_rect, 0.25)
+            overlay.set_frame(start_rect, 1.0)
             animation = QVariantAnimation(self)
             animation.setDuration(RESTORE_DURATION_MS)
             animation.setStartValue(0.0)
@@ -260,8 +263,7 @@ class MinimizeAnimator(QObject):
                         width,
                         height,
                     )
-                    opacity = min(1.0, 0.25 + t * 3.0)
-                    overlay.set_frame(frame, opacity)
+                    overlay.set_frame(frame, 1.0)
                 except RuntimeError:
                     pass
 
@@ -271,12 +273,14 @@ class MinimizeAnimator(QObject):
             self._anim = animation
             self._mode = 'restore'
             self._active = True
+            overlay.show()
+            overlay.raise_()
+            # 覆盖层先完成绘制再隐藏真实窗口，避免恢复时露出桌面一帧。
+            overlay.repaint()
             try:
                 window.setWindowOpacity(0.0)
             except Exception:
                 pass
-            overlay.show()
-            overlay.raise_()
             animation.start()
             return True
         except Exception:
@@ -308,6 +312,16 @@ class MinimizeAnimator(QObject):
         overlay = self._overlay
         self._overlay = None
         self._active = False
+        if mode == 'restore':
+            window = self._window
+            if window is not None:
+                try:
+                    # 先恢复真实窗口再撤掉覆盖层，避免中间出现透明帧。
+                    window.setWindowOpacity(1.0)
+                except Exception:
+                    pass
+            self._last_pixmap = None
+            self._last_geometry = None
         if overlay is not None:
             try:
                 overlay.hide()
@@ -315,15 +329,6 @@ class MinimizeAnimator(QObject):
                 overlay.deleteLater()
             except RuntimeError:
                 pass
-        if mode == 'restore':
-            window = self._window
-            if window is not None:
-                try:
-                    window.setWindowOpacity(1.0)
-                except Exception:
-                    pass
-            self._last_pixmap = None
-            self._last_geometry = None
 
 
 __all__ = [
