@@ -86,9 +86,9 @@ class _SmoothIconLabel(QWidget):
         self._window = None
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.PreciseTimer)
-        self._timer.setInterval(frame_interval_ms(self, 30))
+        self._timer.setInterval(frame_interval_ms(self))
         self._timer.timeout.connect(self._frame_tick)
-        self._rate_watcher = RefreshRateWatcher(self, 30, self)
+        self._rate_watcher = RefreshRateWatcher(self, parent=self)
         self._rate_watcher.interval_changed.connect(self._on_frame_interval)
         self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self.setFixedSize(84, 84)
@@ -121,7 +121,7 @@ class _SmoothIconLabel(QWidget):
         self._frame_key = key
 
     def _on_frame_interval(self, interval):
-        interval = max(4, int(interval))
+        interval = max(1, int(interval))
         if self._timer.interval() != interval:
             self._timer.setInterval(interval)
 
@@ -129,7 +129,7 @@ class _SmoothIconLabel(QWidget):
         self._ensure_frames()
         if not self._frames:
             return
-        self._timer.setInterval(frame_interval_ms(self, 30))
+        self._timer.setInterval(frame_interval_ms(self))
         self._rate_watcher.start()
         self._timer.start()
 

@@ -24,9 +24,9 @@ class LaunchProgressButton(QPushButton):
         self._anim.setEasingCurve(QEasingCurve.OutCubic)
         self._shimmer = QTimer(self)
         self._shimmer.setTimerType(Qt.PreciseTimer)
-        self._shimmer.setInterval(frame_interval_ms(self, 60))
+        self._shimmer.setInterval(frame_interval_ms(self))
         self._shimmer.timeout.connect(self._tick)
-        self._rate_watcher = RefreshRateWatcher(self, 60, self)
+        self._rate_watcher = RefreshRateWatcher(self, parent=self)
         self._rate_watcher.interval_changed.connect(self._on_frame_interval)
         self._window = None
         self.setFont(ui_font(14, QFont.DemiBold))
@@ -79,12 +79,12 @@ class LaunchProgressButton(QPushButton):
         self.update()
 
     def _on_frame_interval(self, interval):
-        interval = max(4, int(interval))
+        interval = max(1, int(interval))
         if self._shimmer.interval() != interval:
             self._shimmer.setInterval(interval)
 
     def _start_shimmer(self):
-        self._shimmer.setInterval(frame_interval_ms(self, 60))
+        self._shimmer.setInterval(frame_interval_ms(self))
         self._rate_watcher.start()
         self._shimmer.start()
 

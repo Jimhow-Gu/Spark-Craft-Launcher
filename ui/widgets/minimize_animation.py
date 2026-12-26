@@ -8,15 +8,63 @@
 from __future__ import annotations
 
 import os
+import time
 
 from PySide6.QtCore import (
-    QEasingCurve, QObject, QPointF, QRect, QRectF, Qt, QVariantAnimation,
+    QEasingCurve, QObject, QPointF, QRect, QRectF, Qt, QTimer,
+    QVariantAnimation,
 )
 from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QWidget
 
 DURATION_MS = 200
 RESTORE_DURATION_MS = 220
+OVERLAY_PRESENT_TIMEOUT_MS = 120
+
+
+def _present_overlay(overlay, callback, parent, timeout_ms=OVERLAY_PRESENT_TIMEOUT_MS):
+    '''等覆盖层完成首帧绘制后再回调，避免主窗口先隐藏闪出桌面。
+
+    show() 之后窗口要等事件循环处理 Expose/Paint 才真正绘制；之前
+    直接 repaint() 并不会立刻把内容送到 DWM。这里轮询覆盖层的首次
+    绘制标记，画完后再让调用方隐藏/透明化主窗口并启动动画。
+    '''
+
+    timer = QTimer(parent)
+    timer.setInterval(2)
+    deadline = time.monotonic() + max(1, int(timeout_ms)) / 1000.0
+    fired = False
+
+    def finish():
+        nonlocal fired
+        if fired:
+            return
+        fired = True
+        try:
+            timer.stop()
+            timer.deleteLater()
+        except RuntimeError:
+            pass
+        QTimer.singleShot(0, callback)
+
+    def check():
+        if fired:
+            return
+        try:
+            if not timer.isActive():
+                return
+            painted = bool(getattr(overlay, '_painted', True))
+        except RuntimeError:
+            return
+        except Exception:
+            painted = True
+        if painted or time.monotonic() >= deadline:
+            finish()
+
+    timer.timeout.connect(check)
+    timer.start()
+    QTimer.singleShot(0, check)
+    return timer
 
 
 def minimize_animation_rects(start_rect, screen_rect, available_rect=None):
@@ -65,6 +113,7 @@ class MinimizeOverlay(QWidget):
         super().__init__(None, flags)
         self._pixmap = pixmap
         self._opacity = 1.0
+        self._painted = False
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self.setAttribute(Qt.WA_ShowWithoutActivating, True)
@@ -80,6 +129,7 @@ class MinimizeOverlay(QWidget):
 
     def paintEvent(self, event):
         if self._pixmap.isNull() or self._opacity <= 0.0:
+            self._painted = True
             return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
@@ -87,6 +137,7 @@ class MinimizeOverlay(QWidget):
         painter.setOpacity(self._opacity)
         painter.drawPixmap(self.rect(), self._pixmap)
         painter.end()
+        self._painted = True
 
 
 class MinimizeAnimator(QObject):
@@ -101,6 +152,9 @@ class MinimizeAnimator(QObject):
         self._mode = ''
         self._last_pixmap = None
         self._last_geometry = None
+        self._present_timer = None
+        self._paint_token = 0
+        self._pending_minimize = None
 
     def is_active(self):
         return self._active
@@ -184,19 +238,60 @@ class MinimizeAnimator(QObject):
             self._anim = animation
             self._mode = 'minimize'
             self._active = True
+            self._pending_minimize = minimize_callback
+            self._paint_token += 1
+            token = self._paint_token
             overlay.show()
             overlay.raise_()
-            # 先让覆盖层完成首次绘制，再真正最小化主窗口；否则主窗口
-            # 先隐藏会让桌面闪出一帧，看起来就是“闪一下再最小化”。
             overlay.repaint()
-            minimize_callback()
-            if not self._active:
-                return True
-            animation.start()
+            overlay.update()
+            # 等覆盖层真正完成首帧绘制再最小化主窗口，避免点击时
+            # 主窗口先消失、覆盖层还没显示导致桌面闪一下。
+            self._present_timer = _present_overlay(
+                overlay,
+                lambda: self._commit_minimize(token),
+                self,
+            )
             return True
         except Exception:
             self._cleanup()
             return False
+
+    def _commit_minimize(self, token):
+        if (
+            token != self._paint_token
+            or not self._active
+            or self._mode != 'minimize'
+        ):
+            return
+        self._present_timer = None
+        window = self._window
+        animation = self._anim
+        overlay = self._overlay
+        callback = self._pending_minimize
+        self._pending_minimize = None
+        try:
+            if window is None or animation is None or overlay is None:
+                self._cleanup()
+                return
+            if not window.isVisible() or window.isMinimized():
+                self._cleanup()
+                return
+            overlay.raise_()
+            # 最小化前把真实窗口设为透明并一直保持到恢复动画结束：
+            # 从任务栏恢复时系统先显示窗口，若仍是不透明就会在桌面闪
+            # 一帧，然后才被覆盖层/恢复动画接管。
+            try:
+                window.setWindowOpacity(0.0)
+            except Exception:
+                pass
+            if callable(callback):
+                callback()
+            if not self._active or self._anim is not animation:
+                return
+            animation.start()
+        except Exception:
+            self._cleanup()
 
     def start_restore(self):
         '''从任务栏恢复时，将截图从任务栏位置展开到窗口实际大小。'''
@@ -290,18 +385,28 @@ class MinimizeAnimator(QObject):
     def _finish(self):
         self._cleanup()
 
-    def cancel(self):
+    def cancel(self, keep_hidden: bool = False):
         animation = self._anim
         if animation is not None:
             try:
                 animation.stop()
             except RuntimeError:
                 pass
-        self._cleanup()
+        self._cleanup(keep_hidden=keep_hidden)
 
-    def _cleanup(self):
+    def _cleanup(self, keep_hidden: bool = False):
         mode = self._mode
         self._mode = ''
+        self._paint_token += 1
+        self._pending_minimize = None
+        timer = self._present_timer
+        self._present_timer = None
+        if timer is not None:
+            try:
+                timer.stop()
+                timer.deleteLater()
+            except RuntimeError:
+                pass
         animation = self._anim
         self._anim = None
         if animation is not None:
@@ -312,16 +417,26 @@ class MinimizeAnimator(QObject):
         overlay = self._overlay
         self._overlay = None
         self._active = False
+        window = self._window
         if mode == 'restore':
-            window = self._window
             if window is not None:
                 try:
-                    # 先恢复真实窗口再撤掉覆盖层，避免中间出现透明帧。
-                    window.setWindowOpacity(1.0)
+                    # 先恢复真实窗口再撤掉覆盖层，避免中间出现透明帧；
+                    # 若动画途中又被最小化，则继续保持透明防止恢复闪烁。
+                    if not window.isMinimized():
+                        window.setWindowOpacity(1.0)
                 except Exception:
                     pass
             self._last_pixmap = None
             self._last_geometry = None
+        elif mode == 'minimize' and window is not None:
+            try:
+                # 真实窗口保持最小化时透明度维持 0，等恢复动画接管；
+                # 动画被取消但窗口仍在桌面时恢复不透明，避免窗口消失。
+                if not keep_hidden and not window.isMinimized():
+                    window.setWindowOpacity(1.0)
+            except Exception:
+                pass
         if overlay is not None:
             try:
                 overlay.hide()
@@ -333,5 +448,6 @@ class MinimizeAnimator(QObject):
 
 __all__ = [
     'DURATION_MS', 'MinimizeAnimator', 'MinimizeOverlay',
-    'RESTORE_DURATION_MS', 'minimize_animation_rects',
+    'OVERLAY_PRESENT_TIMEOUT_MS', 'RESTORE_DURATION_MS',
+    '_present_overlay', 'minimize_animation_rects',
 ]

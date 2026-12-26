@@ -264,6 +264,25 @@ class RendererTests(unittest.TestCase):
             view.hide()
         view.deleteLater()
 
+    def test_wrapped_text_size_hint_uses_natural_width_not_20_chars(self):
+        from PySide6.QtGui import QFont
+        label = PclLabel()
+        label.setWordWrap(True)
+        label.setTextFormat(Qt.PlainText)
+        font = QFont()
+        font.setPixelSize(14)
+        label.setFont(font)
+        text = '再按一次刷新，也许会有不同的回声。'
+        label.setText(text)
+        hint = label.sizeHint()
+        natural = label.fontMetrics().horizontalAdvance(text)
+        # QLabel 默认会把换行 sizeHint 宽度限制在约 20 个字符宽，导致
+        # 实际能单行显示的回声洞文本被算成两行并在下方留白。
+        self.assertEqual(hint.width(), natural)
+        self.assertEqual(hint.height(), label.heightForWidth(hint.width()))
+        self.assertLessEqual(hint.height(), label.fontMetrics().height() + 2)
+        label.deleteLater()
+
     def test_border_padding_is_applied(self):
         text = '''
         <Border Padding="12,8">
@@ -567,9 +586,13 @@ class RendererTests(unittest.TestCase):
             )
             self.app.processEvents()
             self.assertEqual(len(view._refresh_buttons), 1)
-            view._service.load = lambda *_args, **_kwargs: None
+            load_calls = []
+            view._service.load = (
+                lambda *_args, **kwargs: load_calls.append(kwargs)
+            )
             view.refresh()
             self.app.processEvents()
+            self.assertEqual(load_calls[0].get('force'), True)
             # 刷新时清空旧页面，避免旧按钮卡在“刷新中…”和旧缓存提示残留。
             self.assertEqual(view._refresh_buttons, [])
             self.assertEqual(view.findChildren(PclCard), [])
@@ -579,6 +602,159 @@ class RendererTests(unittest.TestCase):
             )
             view.shutdown()
             view.deleteLater()
+
+    def test_container_margin_is_applied_once(self):
+        text = (
+            '<StackPanel Margin="12,20,12,6">'
+            '<TextBlock Text="单次边距" /></StackPanel>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = RenderContext(
+                theme=HomeTheme(),
+                image_loader=ImageLoader(Path(tmp) / 'images'),
+                base_dir=Path(tmp), cache_dir=Path(tmp),
+            )
+            view = render_document(parse_xaml(text), ctx)
+            view.resize(500, 200)
+            view.show()
+            self.app.processEvents()
+            label = next(
+                x for x in view.findChildren(PclLabel)
+                if x.text() == '单次边距'
+            )
+            pos = label.mapTo(view, label.rect().topLeft())
+            self.assertEqual((pos.x(), pos.y()), (12, 20))
+            view.deleteLater()
+
+    def test_builtin_cave_refresh_button_only_updates_body_text(self):
+        from PySide6.QtWidgets import QPushButton
+        from ui.pcl_home.presets import by_key
+        from ui.pcl_home.xaml import DEFAULT_CAVES
+        with tempfile.TemporaryDirectory() as tmp:
+            view = PclHomeView(Path(tmp))
+            view.resize(900, 360)
+            view.show()
+            self.app.processEvents()
+            content = HomeContent(
+                by_key('cave').builtin_xaml, 'preset:cave',
+                HomeMode.PRESET,
+            )
+            view._request_id = 'cave'
+            view._on_content(content, 'cave')
+            self.app.processEvents()
+            card = view.findChild(PclCard)
+            self.assertIsNotNone(card)
+            body = next(
+                label for label in view.findChildren(PclLabel)
+                if label.text() in DEFAULT_CAVES
+            )
+            self.assertIs(view._builtin_text_label, body)
+            pos = body.mapTo(card, body.rect().topLeft())
+            self.assertEqual((pos.x(), pos.y()), (25, 38))
+            # 标题与正文不再出现成倍叠加的空白间距。
+            self.assertLessEqual(card.height(), 80)
+            button = next(
+                btn for btn in view.findChildren(QPushButton)
+                if btn.toolTip() == '换一条回声'
+            )
+            button_pos = button.mapTo(card, button.rect().topLeft())
+            self.assertGreater(button_pos.x(), card.width() - 60)
+            self.assertLess(button_pos.y(), 20)
+            # 刷新按钮不应带显眼的方块底板/边框。
+            self.assertIn('background: transparent', button.styleSheet())
+            self.assertIn('border: none', button.styleSheet())
+            before = body.text()
+            load_calls = []
+            view._service.load = (
+                lambda *_args, **kwargs: load_calls.append(kwargs)
+            )
+            mode_before = view._loading_overlay._mode
+            button.click()
+            self.app.processEvents()
+            after = view._builtin_text_label.text()
+            self.assertNotEqual(before, after)
+            self.assertIn(after, DEFAULT_CAVES)
+            self.assertEqual(load_calls, [])
+            self.assertEqual(view._loading_overlay._mode, mode_before)
+            self.assertNotEqual(view._loading_overlay._mode, 'loading')
+            # 主题切换重绘时保留当前刷出来的正文。
+            view.set_light(not view._light)
+            self.app.processEvents()
+            self.assertEqual(view._builtin_text_label.text(), after)
+            view.shutdown()
+            view.deleteLater()
+
+    def test_clamped_text_collapse_reclaims_card_and_root_height(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        text = (
+            '<StackPanel><local:MyCard Title="长文本卡片"><WrapPanel>'
+            '<StackPanel><TextBlock TextWrapping="Wrap" Text="'
+            + '很长的介绍文字，用来自动折叠并在收起后回收空白。' * 80
+            + '"/></StackPanel></WrapPanel></local:MyCard></StackPanel>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = RenderContext(
+                theme=HomeTheme(),
+                image_loader=ImageLoader(Path(tmp) / 'images'),
+                base_dir=Path(tmp), cache_dir=Path(tmp),
+            )
+            view = render_document(parse_xaml(text), ctx)
+            view.resize(900, 500)
+            view.show()
+            self.app.processEvents()
+            self.app.processEvents()
+            card = view.findChild(PclCard)
+            label = next(
+                item for item in view.findChildren(PclLabel)
+                if getattr(item, '_clamp_source', '')
+            )
+            expanded_min = card.minimumHeight()
+            self.assertGreater(expanded_min, 150)
+            QTest.mouseClick(label, Qt.LeftButton)
+            self.app.processEvents()
+            self.app.processEvents()
+            self.assertFalse(label._clamp_expanded)
+            self.assertLessEqual(label.height(), 60)
+            # 收起后卡片最小高度与根容器高度都必须回收，不能保留展开时的空白。
+            self.assertLess(card.minimumHeight(), 120)
+            self.assertLess(card.height(), 120)
+            self.assertLess(view.minimumHeight(), expanded_min)
+            view.hide()
+        view.deleteLater()
+
+    def test_swap_card_collapse_animation_reclaims_root_height(self):
+        import time
+        text = (
+            '<StackPanel><local:MyCard Title="动画卡片" CanSwap="True">'
+            '<StackPanel><TextBlock Text="正文" Height="220" /></StackPanel>'
+            '</local:MyCard></StackPanel>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = RenderContext(
+                theme=HomeTheme(),
+                image_loader=ImageLoader(Path(tmp) / 'images'),
+                base_dir=Path(tmp), cache_dir=Path(tmp),
+            )
+            view = render_document(parse_xaml(text), ctx)
+            view.resize(600, 500)
+            view.show()
+            self.app.processEvents()
+            self.app.processEvents()
+            card = view.findChild(PclCard)
+            expanded_root = view.minimumHeight()
+            self.assertGreaterEqual(expanded_root, 220)
+            card.toggle()
+            end = time.time() + 0.35
+            while time.time() < end:
+                self.app.processEvents()
+                time.sleep(0.01)
+            self.assertTrue(card._collapsed)
+            self.assertEqual(card.height(), PclCard.COLLAPSED_HEIGHT)
+            self.assertEqual(card.minimumHeight(), PclCard.COLLAPSED_HEIGHT)
+            self.assertLess(view.minimumHeight(), expanded_root)
+            view.hide()
+        view.deleteLater()
 
     def test_cached_content_is_rendered_with_warning(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -674,7 +850,7 @@ class SettingsWidgetTests(unittest.TestCase):
         })
         widget = HomeSettingsWidget('.', config)
         self.assertEqual(len(widget._mode_buttons), 4)
-        self.assertEqual(widget.preset_combo.count(), 21)
+        self.assertEqual(widget.preset_combo.count(), 18)
         widget._mode_buttons[HomeMode.LOCAL].setChecked(True)
         self.assertTrue(widget.local_panel.isVisibleTo(widget))
         self.assertFalse(widget.preset_panel.isVisibleTo(widget))
@@ -688,6 +864,14 @@ class SettingsWidgetTests(unittest.TestCase):
             config.data['homepage_online_url'],
             'https://example.org/a.xaml',
         )
+        refreshes = []
+        widget.refresh_requested.connect(lambda: refreshes.append(True))
+        self.assertTrue(widget.online_refresh_btn.isVisibleTo(widget))
+        widget.online_refresh_btn.click()
+        widget._mode_buttons[HomeMode.PRESET].setChecked(True)
+        self.assertTrue(widget.preset_refresh_btn.isVisibleTo(widget))
+        widget.preset_refresh_btn.click()
+        self.assertEqual(refreshes, [True, True])
         widget.deleteLater()
 
     def test_legacy_preset_alias_maps_to_mcnews(self):
@@ -701,12 +885,13 @@ class _FakeNews(QWidget):
     def __init__(self):
         super().__init__()
         self.mode = ''
+        self.show_calls = []
 
     def apply_homepage_mode(self, mode):
         self.mode = mode
 
-    def show_news_home(self):
-        pass
+    def show_news_home(self, force=False):
+        self.show_calls.append(bool(force))
 
     def set_light(self, _light):
         pass
@@ -755,13 +940,76 @@ class HostRoutingTests(unittest.TestCase):
         self.assertEqual(news.mode, 'preset')
 
         host.apply_homepage_settings(
-            HomeSettings(mode=HomeMode.PRESET, preset='hint')
+            HomeSettings(mode=HomeMode.PRESET, preset='cave')
         )
         self.assertIs(host._stack.currentWidget(), pcl)
-        self.assertEqual(pcl.loaded.preset, 'hint')
+        self.assertEqual(pcl.loaded.preset, 'cave')
 
         host.apply_homepage_settings(HomeSettings(mode=HomeMode.BLANK))
         self.assertIs(host._stack.currentWidget(), host._blank)
+        host.shutdown()
+        host.deleteLater()
+
+    def test_refresh_current_forces_news_and_pcl_refresh(self):
+        from ui.pages.pcl_home_host import PclHomeHost
+        host = PclHomeHost()
+        news = _FakeNews()
+        pcl = _FakePcl()
+        refreshed = []
+        pcl.refresh = lambda: refreshed.append(True)
+        host._stack.addWidget(news)
+        host._stack.addWidget(pcl)
+        host._news_page = news
+        host._pcl_view = pcl
+
+        host.apply_homepage_settings(
+            HomeSettings(mode=HomeMode.PRESET, preset='mcnews')
+        )
+        host.refresh_current()
+        self.assertEqual(news.show_calls[-1], True)
+
+        # 普通导航回主页不应强制重新联网。
+        from unittest.mock import patch
+        with patch(
+            'ui.pages.pcl_home_host.settings_from_config',
+            return_value=HomeSettings(
+                mode=HomeMode.PRESET, preset='mcnews'
+            ),
+        ):
+            host.show_news_home()
+        self.assertEqual(news.show_calls[-1], False)
+
+        host.apply_homepage_settings(
+            HomeSettings(mode=HomeMode.PRESET, preset='cave')
+        )
+        host.refresh_current()
+        self.assertEqual(refreshed, [True])
+        host.shutdown()
+        host.deleteLater()
+
+    def test_refresh_current_builds_homepage_when_not_created_yet(self):
+        from unittest.mock import patch
+        from ui.pages.pcl_home_host import PclHomeHost
+        host = PclHomeHost()
+        news = _FakeNews()
+        pcl = _FakePcl()
+        refreshed = []
+        pcl.refresh = lambda: refreshed.append(True)
+        host._stack.addWidget(news)
+        host._stack.addWidget(pcl)
+        host._news_page = news
+        host._pcl_view = pcl
+        # 当前仍是初始 blank 页时，设置里的“刷新主页”也要按配置加载。
+        self.assertIs(host._stack.currentWidget(), host._blank)
+        with patch(
+            'ui.pages.pcl_home_host.settings_from_config',
+            return_value=HomeSettings(
+                mode=HomeMode.PRESET, preset='cave'
+            ),
+        ):
+            host.refresh_current()
+        self.assertEqual(pcl.loaded.preset, 'cave')
+        self.assertEqual(refreshed, [True])
         host.shutdown()
         host.deleteLater()
 

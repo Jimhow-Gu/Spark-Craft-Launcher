@@ -13,6 +13,16 @@ _SCALE_STEP = 0.02
 _BASE_PROPERTY = '_scl_control_base'
 
 
+def window_interacting(widget):
+    '''用户正在拖动/缩放主窗口时为 True，供绘制走低成本临时代替路径。'''
+
+    try:
+        window = widget.window()
+        return int(getattr(window, '_window_interaction_count', 0) or 0) > 0
+    except (RuntimeError, AttributeError, TypeError, ValueError):
+        return False
+
+
 def control_scale(window_width):
     raw = float(window_width) / BASE_WIDTH
     raw = max(MIN_CONTROL_SCALE, min(MAX_CONTROL_SCALE, raw))

@@ -1,6 +1,7 @@
 """可嵌入 SCL 主页页面的 PCL 主页容器。"""
 from __future__ import annotations
 
+import random
 import time
 from pathlib import Path
 from typing import Callable
@@ -13,9 +14,10 @@ from PySide6.QtWidgets import (
 )
 
 from .images import ImageLoader
-from .renderer import HomeTheme, RenderContext, render_document
+from .presets import by_key_or_pcl
+from .renderer import HomeTheme, PclLabel, RenderContext, render_document
 from .service import HomeContent, HomeContentService, HomeMode, HomeSettings
-from .xaml import parse_xaml
+from .xaml import DEFAULT_CAVES, parse_xaml
 from ui.widgets.loading_overlay import LoadingOverlay
 from ui.widgets.window_pump import pump_window_events
 
@@ -60,6 +62,10 @@ class PclHomeView(QWidget):
         self._variables: dict[str, str] = {}
         self._variable_render_pending = False
         self._render_ctx: RenderContext | None = None
+        self._rendered_view = None
+        self._builtin_text_current: dict[str, str] = {}
+        self._builtin_text_kind = ''
+        self._builtin_text_label: PclLabel | None = None
         self._light = self.palette().color(
             QPalette.Window
         ).lightness() > 128
@@ -103,7 +109,7 @@ class PclHomeView(QWidget):
     # ------------------------------------------------------------------
     def load(
         self, settings: HomeSettings | None = None, *,
-        refresh: bool = False,
+        refresh: bool = False, force: bool = False,
     ) -> None:
         if settings is not None:
             self.settings = settings
@@ -113,6 +119,8 @@ class PclHomeView(QWidget):
             # 需要把最新值同步回服务层，而不是仍用首次加载的旧变量。
             self.settings.variables = dict(self._variables)
         self._request_id = str(id(self)) + "-load"
+        # 重新加载整页时重新抽取内置提示/回声文本。
+        self._builtin_text_current = {}
         self._last_scroll = self.scroll.verticalScrollBar().value()
         # 加载/刷新时清空旧页面，避免旧缓存警告和“刷新中”按钮留在
         # 遮罩后面，也避免数千个旧控件持续重绘拖慢加载。
@@ -120,7 +128,7 @@ class PclHomeView(QWidget):
             '正在刷新主页' if refresh else '正在加载主页', clear=True
         )
         self._set_refresh_busy(True)
-        self._service.load(self.settings, self._request_id)
+        self._service.load(self.settings, self._request_id, force=force)
 
     def _show_loading(
         self, text: str = '正在加载主页', clear: bool = True,
@@ -171,7 +179,8 @@ class PclHomeView(QWidget):
             # 这里直接本地重绘，不要重新联网拉取整页。
             self._apply_variable_render()
             return
-        self.load(refresh=True)
+        # 手动刷新必须强制重新下载，不能复用未变化的版本缓存。
+        self.load(refresh=True, force=True)
 
     def shutdown(self) -> None:
         try:
@@ -277,6 +286,9 @@ class PclHomeView(QWidget):
     # ------------------------------------------------------------------
     def _clear(self) -> None:
         self._refresh_buttons = []
+        self._rendered_view = None
+        self._builtin_text_kind = ''
+        self._builtin_text_label = None
         while self.container_layout.count():
             item = self.container_layout.takeAt(0)
             w = item.widget()
@@ -309,7 +321,7 @@ class PclHomeView(QWidget):
     def _render_tick(self) -> None:
         self._render_steps += 1
         now = time.monotonic()
-        if now - self._last_render_pump < 0.08:
+        if now - self._last_render_pump < 0.045:
             return
         self._last_render_pump = now
         # 按时间合并事件泵，避免几千个控件渲染时反复进事件循环造成卡顿。
@@ -346,6 +358,16 @@ class PclHomeView(QWidget):
             theme = HomeTheme.for_light(self._light)
             self._apply_page_surface(theme)
             self.container_layout.setContentsMargins(*theme.page_margin)
+            builtin_key = self._builtin_preset_key(content)
+            document_context = {
+                "date": now.strftime("%Y/%m/%d"),
+                "time": now.strftime("%H:%M"),
+                "path": str(self.launcher_dir),
+            }
+            if builtin_key:
+                current_text = self._builtin_text_current.get(builtin_key)
+                if current_text:
+                    document_context[builtin_key] = current_text
             ctx = RenderContext(
                 theme=theme,
                 image_loader=self._image_loader,
@@ -353,12 +375,9 @@ class PclHomeView(QWidget):
                 cache_dir=self.cache_dir,
                 variables=dict(self._variables or self.settings.variables),
                 setup=self.settings.setup,
-                document_context={
-                    "date": now.strftime("%Y/%m/%d"),
-                    "time": now.strftime("%H:%M"),
-                    "path": str(self.launcher_dir),
-                },
+                document_context=document_context,
                 reload_callback=self.refresh,
+                text_refresh_callback=self._refresh_builtin_text,
                 variable_changed=self._on_variable_changed,
                 tick_callback=self._render_tick,
                 page_callback=self._handle_page_event,
@@ -368,6 +387,13 @@ class PclHomeView(QWidget):
             view = render_document(root, ctx)
             _mark_theme_ignore(view)
             self._bind_refresh_buttons(view)
+            self._rendered_view = view
+            if builtin_key:
+                labels = view.findChildren(PclLabel)
+                if labels:
+                    self._builtin_text_kind = builtin_key
+                    self._builtin_text_label = labels[0]
+                    self._builtin_text_current[builtin_key] = labels[0].text()
             self.container_layout.insertWidget(0, view)
             if content.error:
                 friendly = self._friendly_error(content.error)
@@ -400,6 +426,79 @@ class PclHomeView(QWidget):
                 QTimer.singleShot(
                     0, lambda p=pending: self._on_content(p[0], p[1])
                 )
+
+    def _builtin_preset_key(self, content=None) -> str:
+        content = content if content is not None else self._current_content
+        if content is not None:
+            source = str(content.source or '')
+            if source.startswith('preset:'):
+                key = source.split(':', 1)[1].strip().lower()
+                if key == 'cave':
+                    try:
+                        if by_key_or_pcl(key).is_builtin:
+                            return key
+                    except Exception:
+                        pass
+        try:
+            if self.settings.mode != HomeMode.PRESET:
+                return ''
+            preset = by_key_or_pcl(self.settings.preset)
+            if preset.is_builtin and preset.key == 'cave':
+                return preset.key
+        except Exception:
+            pass
+        return ''
+
+    def _refresh_builtin_text(self, kind: str = '', source=None) -> None:
+        """内置「回声洞」右上角刷新：只换正文文字，不刷新页面。"""
+
+        key = str(kind or self._builtin_text_kind or '').strip().lower()
+        if key != 'cave':
+            return
+        label = self._builtin_text_label
+        if label is None:
+            return
+        try:
+            current = self._builtin_text_current.get(key) or label.text()
+        except RuntimeError:
+            return
+        choices = list(DEFAULT_CAVES)
+        if not choices:
+            return
+        pool = [item for item in choices if item != current] or choices
+        new_text = random.choice(pool)
+        self._builtin_text_current[key] = new_text
+        self._builtin_text_kind = key
+        try:
+            label.setTextFormat(Qt.PlainText)
+            label.setText(new_text)
+            label.updateGeometry()
+            parent = label.parentWidget()
+            card = None
+            while parent is not None:
+                layout = parent.layout()
+                if layout is not None:
+                    try:
+                        layout.invalidate()
+                        layout.activate()
+                    except RuntimeError:
+                        pass
+                schedule = getattr(parent, '_schedule_sync_min_height', None)
+                if callable(schedule):
+                    card = parent
+                parent = parent.parentWidget()
+            if card is not None:
+                card._sync_min_height()
+            root = self._rendered_view
+            if root is not None:
+                if hasattr(root, '_sync_content_height'):
+                    root._sync_content_height()
+                root.updateGeometry()
+            self.container_layout.invalidate()
+            self.container_layout.activate()
+            self.container.adjustSize()
+        except RuntimeError:
+            pass
 
     def _restore_scroll(self) -> None:
         bar = self.scroll.verticalScrollBar()

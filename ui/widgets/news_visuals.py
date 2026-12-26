@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.design import IMAGE_PLACEHOLDER_DARK, IMAGE_PLACEHOLDER_LIGHT
+from ui.scaling import window_interacting
 from ui.widgets.fireworks_loader import FireworksLoader
 
 MAX_IMAGE_PIXELS = 40_000_000
@@ -56,6 +57,8 @@ class NewsImageLabel(QWidget):
     ):
         super().__init__(parent)
         self._source = None
+        self._paint_cache = QPixmap()
+        self._paint_key = None
         self._adaptive_height = bool(adaptive_height)
         self._max_height = max(180, int(max_height))
         self._min_height = max(80, int(min_height))
@@ -134,6 +137,8 @@ class NewsImageLabel(QWidget):
         if pixmap is None or pixmap.isNull():
             return
         self._source = pixmap
+        self._paint_cache = QPixmap()
+        self._paint_key = None
         self._placeholder.hide()
         self._sync_height()
         self.update()
@@ -174,35 +179,60 @@ class NewsImageLabel(QWidget):
         if source.width() <= 0 or source.height() <= 0:
             painter.end()
             return
-        painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
         if self._adaptive_height:
             # 版本详情封面按完整图片显示，极端宽高比时留主题色边，
             # 不再把 1170×500 的横版图裁成中间一条。
             painter.fillRect(target, QColor(self._placeholder_color()))
-            scaled = source.scaled(
-                target.size(), Qt.KeepAspectRatio,
-                Qt.SmoothTransformation,
-            )
+        # 缩放/裁切结果按源图和目标尺寸缓存，滚动重绘不再反复解码缩放。
+        cache_key = (
+            source.cacheKey(), target.width(), target.height(),
+            self._adaptive_height,
+        )
+        cached_key = self._paint_key
+        fast_resize = (
+            cached_key != cache_key
+            and cached_key is not None
+            and cached_key[0] == source.cacheKey()
+            and cached_key[3] == self._adaptive_height
+            and not self._paint_cache.isNull()
+            and window_interacting(self)
+        )
+        if fast_resize:
+            # 拖动/缩放窗口期间先快速拉伸旧缓存，结束后再重算清晰图。
+            painter.setRenderHint(QPainter.SmoothPixmapTransform, False)
+            painter.drawPixmap(target, self._paint_cache)
+            painter.end()
+            return
+        if cached_key != cache_key or self._paint_cache.isNull():
+            if self._adaptive_height:
+                self._paint_cache = source.scaled(
+                    target.size(), Qt.KeepAspectRatio,
+                    Qt.SmoothTransformation,
+                )
+            else:
+                scale = max(
+                    target.width() / source.width(),
+                    target.height() / source.height(),
+                )
+                crop_w = max(1, int(target.width() / scale))
+                crop_h = max(1, int(target.height() / scale))
+                crop_x = max(0, (source.width() - crop_w) // 2)
+                crop_y = max(0, (source.height() - crop_h) // 2)
+                cropped = source.copy(
+                    crop_x, crop_y, crop_w, crop_h
+                )
+                self._paint_cache = cropped.scaled(
+                    target.size(), Qt.IgnoreAspectRatio,
+                    Qt.SmoothTransformation,
+                )
+            self._paint_key = cache_key
+        scaled = self._paint_cache
+        if self._adaptive_height:
             x = (target.width() - scaled.width()) // 2
             y = (target.height() - scaled.height()) // 2
             painter.drawPixmap(x, y, scaled)
-            painter.end()
-            return
-        scale = max(target.width() / source.width(), target.height() / source.height())
-        crop_w = max(1, int(target.width() / scale))
-        crop_h = max(1, int(target.height() / scale))
-        crop_x = max(0, (source.width() - crop_w) // 2)
-        crop_y = max(0, (source.height() - crop_h) // 2)
-        painter.drawPixmap(
-            target,
-            source,
-            source.rect().adjusted(
-                crop_x,
-                crop_y,
-                -(source.width() - crop_x - crop_w),
-                -(source.height() - crop_y - crop_h),
-            ),
-        )
+        else:
+            painter.drawPixmap(target.topLeft(), scaled)
         painter.end()
 
 

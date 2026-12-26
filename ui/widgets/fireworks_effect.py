@@ -11,7 +11,7 @@ from PySide6.QtCore import QRectF, QTimer, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
-from ui.refresh_rate import MAX_FPS, RefreshRateWatcher, frame_interval_ms
+from ui.refresh_rate import RefreshRateWatcher, frame_interval_ms
 
 
 @dataclass
@@ -40,6 +40,7 @@ class TitleFireworksOverlay(QWidget):
         self._active = False
         self._enabled = False
         self._paused = False
+        self._interaction_paused = False
         self._throttled = False
         self._sparks = []
         self._burst_delay = 0.0
@@ -47,16 +48,19 @@ class TitleFireworksOverlay(QWidget):
         self._last_time = time.monotonic()
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.PreciseTimer)
-        self._timer.setInterval(frame_interval_ms(self, 30))
+        self._timer.setInterval(frame_interval_ms(self))
         self._timer.timeout.connect(self._tick)
-        self._rate_watcher = RefreshRateWatcher(self, 30, self)
+        self._rate_watcher = RefreshRateWatcher(self, parent=self)
         self._rate_watcher.interval_changed.connect(self._on_frame_interval)
         self.hide()
 
     def set_active(self, active):
         active = bool(active)
         if active == self._active:
-            if active and not self._paused and self._enabled:
+            if (
+                active and not self._paused
+                and not self._interaction_paused and self._enabled
+            ):
                 self._last_time = time.monotonic()
                 self._start_animation_timer()
                 self.show()
@@ -69,7 +73,7 @@ class TitleFireworksOverlay(QWidget):
             self._burst_slot = 1
             self._last_time = time.monotonic()
             self.show()
-            if not self._paused:
+            if not self._paused and not self._interaction_paused:
                 self._start_animation_timer()
         else:
             self._enabled = False
@@ -87,7 +91,7 @@ class TitleFireworksOverlay(QWidget):
             self._burst_delay = 0.1
             self._last_time = time.monotonic()
             self.show()
-            if not self._paused:
+            if not self._paused and not self._interaction_paused:
                 self._start_animation_timer()
             return
         self._enabled = False
@@ -100,7 +104,24 @@ class TitleFireworksOverlay(QWidget):
         self._throttled = bool(throttled)
         if self._throttled:
             self._stop_animation_timer()
-        elif self._active and not self._paused and self.isVisible():
+        elif (
+            self._active and not self._interaction_paused
+            and self.isVisible() and (not self._paused or self._sparks)
+        ):
+            self._last_time = time.monotonic()
+            self._start_animation_timer()
+
+    def set_interaction_paused(self, paused):
+        paused = bool(paused)
+        if paused == self._interaction_paused:
+            return
+        self._interaction_paused = paused
+        if paused:
+            self._stop_animation_timer()
+        elif (
+            self._active and not self._throttled and self.isVisible()
+            and (not self._paused or self._sparks)
+        ):
             self._last_time = time.monotonic()
             self._start_animation_timer()
 
@@ -108,17 +129,39 @@ class TitleFireworksOverlay(QWidget):
         return self._active
 
     def set_paused(self, paused):
-        self._paused = bool(paused)
-        if self._paused:
-            self._stop_animation_timer()
-        elif self._active and self.isVisible():
+        '''切到后台/游戏运行时的暂停：不再放新烟花，已绽放的继续。'''
+
+        paused = bool(paused)
+        if paused == self._paused:
+            return
+        self._paused = paused
+        if paused:
             self._last_time = time.monotonic()
+            if not self._sparks:
+                self._stop_animation_timer()
+                self.hide()
+            elif not self._throttled and not self._interaction_paused:
+                self._start_animation_timer()
+            return
+        if (
+            self._active and not self._throttled
+            and not self._interaction_paused
+            and (self._enabled or self._sparks)
+        ):
+            if self._enabled:
+                self._burst_delay = min(self._burst_delay, 0.1)
+            self._last_time = time.monotonic()
+            self.show()
+            self.lower()
             self._start_animation_timer()
 
     def showEvent(self, event):
         super().showEvent(event)
         self.lower()
-        if self._active and self._enabled and not self._paused:
+        if (
+            self._active and self._enabled and not self._paused
+            and not self._interaction_paused
+        ):
             self._last_time = time.monotonic()
             self._start_animation_timer()
 
@@ -170,14 +213,16 @@ class TitleFireworksOverlay(QWidget):
                 )
 
     def _on_frame_interval(self, interval):
-        interval = max(4, int(interval))
+        interval = max(1, int(interval))
         if self._timer.interval() != interval:
             self._timer.setInterval(interval)
 
     def _start_animation_timer(self):
-        if self._throttled:
+        if self._throttled or self._interaction_paused:
             return
-        self._timer.setInterval(frame_interval_ms(self, 30))
+        if self._paused and not self._sparks:
+            return
+        self._timer.setInterval(frame_interval_ms(self))
         self._rate_watcher.start()
         self._timer.start()
 
@@ -186,7 +231,10 @@ class TitleFireworksOverlay(QWidget):
         self._rate_watcher.stop()
 
     def _tick(self):
-        if not self._active or self._paused or self._throttled:
+        if (
+            not self._active or self._throttled
+            or self._interaction_paused
+        ):
             return
         try:
             if not self.isVisible() or self.window().isMinimized():
@@ -211,13 +259,14 @@ class TitleFireworksOverlay(QWidget):
             if -20 <= spark.x <= width + 20 and -20 <= spark.y <= height + 20:
                 alive.append(spark)
         self._sparks = alive
-        if self._enabled:
+        if self._enabled and not self._paused:
             self._burst_delay -= dt
             if self._burst_delay <= 0:
                 self._add_burst()
                 self._burst_delay = random.uniform(0.35, 0.9)
-        if not self._enabled and not self._sparks:
-            self._active = False
+        if not self._sparks and (self._paused or not self._enabled):
+            if not self._paused:
+                self._active = False
             self._stop_animation_timer()
             self.hide()
             return

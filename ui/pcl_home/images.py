@@ -7,12 +7,15 @@ from collections import deque
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QByteArray, QObject, Qt, QUrl
-from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QObject, Qt, QUrl
+from PySide6.QtGui import QColor, QImageReader, QPainter, QPixmap
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
+# 超高分主页图片按展示上限等比缩小解码，避免 4K 原图在主线程解码/缩放
+# 造成明显卡顿，同时保证 1080p/2K 窗口下卡片仍然清晰。
+MAX_DECODE_DIMENSION = 1920
 PCL_USER_AGENT = 'PCL2/2.99.0.1.50'
 # 图片 CDN 对并发连接很敏感：PCL 页面经常把同一 URL 重复用于列表图标，
 # 一次性放 10+ 个请求会全部超时/被拒。限制并发并合并重复 URL。
@@ -168,6 +171,46 @@ class ImageLoader(QObject):
                 # 页面已切换，控件被销毁；其余等待者仍应收到结果。
                 pass
 
+    @staticmethod
+    def _decode_pixmap(data: bytes) -> QPixmap:
+        """解码主页图片；超大图片直接按上限缩放解码，降低主线程峰值耗时。"""
+
+        if not data:
+            return QPixmap()
+        buffer = QBuffer()
+        try:
+            buffer.setData(QByteArray(data))
+            if not buffer.open(QIODevice.ReadOnly):
+                return QPixmap()
+            reader = QImageReader(buffer)
+            reader.setAutoTransform(True)
+            size = reader.size()
+            if (
+                size.isValid()
+                and max(size.width(), size.height()) > MAX_DECODE_DIMENSION
+            ):
+                reader.setScaledSize(
+                    size.scaled(
+                        MAX_DECODE_DIMENSION, MAX_DECODE_DIMENSION,
+                        Qt.KeepAspectRatio,
+                    )
+                )
+            image = reader.read()
+            if not image.isNull():
+                pixmap = QPixmap.fromImage(image)
+                if not pixmap.isNull():
+                    return pixmap
+        except Exception:
+            pass
+        finally:
+            try:
+                buffer.close()
+            except Exception:
+                pass
+        pixmap = QPixmap()
+        pixmap.loadFromData(QByteArray(data))
+        return pixmap
+
     def _download(self, url: str, fallback: str,
                   base_dir: Path | None) -> None:
         req = QNetworkRequest(QUrl(url))
@@ -192,7 +235,7 @@ class ImageLoader(QObject):
                         data = raw
                 reply.deleteLater()
                 if data:
-                    pixmap.loadFromData(QByteArray(data))
+                    pixmap = self._decode_pixmap(data)
                     if not pixmap.isNull():
                         try:
                             cache = self._cache_path(url)

@@ -407,6 +407,16 @@ class ThemeManager(QObject):
         if not self._theme or widget is None:
             return
         try:
+            if widget.property('_theme_ignore'):
+                # PCL 主页/新闻页等自管理主题的页面：只同步根节点，
+                # 避免每次切换页面都分片遍历几千个内部控件。
+                setter = getattr(widget, 'set_light', None)
+                if callable(setter):
+                    try:
+                        setter(self._light)
+                    except Exception:
+                        pass
+                return
             widgets = [widget] + list(widget.findChildren(QWidget))
         except RuntimeError:
             return

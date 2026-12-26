@@ -20,18 +20,41 @@ import subprocess
 import logging
 import threading
 import time
-import urllib.request
-import urllib.error
 from pathlib import Path
 from typing import (Optional, List, Callable, Any, Dict)
 from PySide6.QtCore import (QThread, Signal, QObject)
-import requests
-import certifi
 from core.config import ConfigManager
 from core.paths import safe_rmtree
-from core.net import DownloadCancelled, HttpClient
 from core.logging_setup import LOG_DIR
 from core.paths import scl_dir
+
+# requests / certifi / core.net 首次导入约 0.25 秒。版本列表、主页等
+# 只需要 VersionManager 的界面不应被网络栈拖慢，因此改成首次真正发起
+# 网络请求时再加载。
+requests = None
+certifi = None
+DownloadCancelled = None
+HttpClient = None
+_HTTP_DEPS_LOADED = False
+
+
+def _ensure_http_deps():
+    global requests, certifi, DownloadCancelled, HttpClient, _HTTP_DEPS_LOADED
+    if _HTTP_DEPS_LOADED:
+        return
+    import requests as _requests
+    import certifi as _certifi
+    from core.net import (
+        DownloadCancelled as _DownloadCancelled,
+        HttpClient as _HttpClient,
+    )
+    requests = _requests
+    certifi = _certifi
+    DownloadCancelled = _DownloadCancelled
+    HttpClient = _HttpClient
+    _HTTP_DEPS_LOADED = True
+
+
 logger = logging.getLogger('VersionManager')
 PROJECT_TEMP = scl_dir() / 'temp_install'
 PROJECT_TEMP.mkdir(parents=True, exist_ok=True)
@@ -147,15 +170,27 @@ class DownloadHelper:
         self.timeout = timeout
         self.retries = retries
         self.mirrors = mirrors if mirrors else ConfigManager().get_mirror_list()
-        self.session = requests.Session()
-        self.session.headers.update({'User-Agent': 'PMGL-Launcher/1.0', 'Accept-Language': 'zh-CN,zh;q=0.9', 'Connection': 'keep-alive'})
-        self.session.max_redirects = 30
+        self._session = None
+
+    @property
+    def session(self):
+        self._ensure_session()
+        return self._session
+
+    def _ensure_session(self):
+        if self._session is not None:
+            return
+        _ensure_http_deps()
+        session = requests.Session()
+        session.headers.update({'User-Agent': 'PMGL-Launcher/1.0', 'Accept-Language': 'zh-CN,zh;q=0.9', 'Connection': 'keep-alive'})
+        session.max_redirects = 30
         from requests.adapters import HTTPAdapter
         from urllib3.util.retry import Retry
-        retry_strategy = Retry(total=retries, backoff_factor=1, status_forcelist=[429, 500, 502, 503, 504], allowed_methods=['GET'])
+        retry_strategy = Retry(total=self.retries, backoff_factor=1, status_forcelist=[429, 500, 502, 503, 504], allowed_methods=['GET'])
         adapter = HTTPAdapter(max_retries=retry_strategy)
-        self.session.mount('http://', adapter)
-        self.session.mount('https://', adapter)
+        session.mount('http://', adapter)
+        session.mount('https://', adapter)
+        self._session = session
 
     def _build_full_url(self, path: str) -> str:
         if path.startswith('http'):
@@ -165,6 +200,7 @@ class DownloadHelper:
         return f'{base}/{clean_path}'
 
     def _fetch_raw(self, url: str, accept_json: bool=False, fallback_urls: Optional[List[str]]=None):
+        _ensure_http_deps()
         urls_to_try = [self._build_full_url(url)]
         if fallback_urls:
             for fb in fallback_urls:
@@ -209,6 +245,7 @@ class DownloadHelper:
         return self._fetch_raw(url, accept_json=True, fallback_urls=fallback_urls)
 
     def download_absolute(self, url: str, dest: Path, retries: Optional[int]=None) -> bool:
+        _ensure_http_deps()
         if retries is None:
             retries = self.retries
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -707,6 +744,7 @@ class VersionManager:
         return [mirror, official]
 
     def get_latest_fabric_api_version(self, mc_version: str) -> Optional[str]:
+        _ensure_http_deps()
         params = {'game_versions': f'["{mc_version}"]', 'loaders': '["fabric"]', 'limit': 1}
         last_error = None
         for base in self._modrinth_api_bases():
@@ -734,6 +772,7 @@ class VersionManager:
     def download_fabric_api(self, version_id: str, mc_dir: str, mc_version: str, version: Optional[str]=None, progress_cb=None, cancel=(lambda: False)) -> bool:
         """下载指定 Fabric API 版本到实例对应的 mods 目录。"""
 
+        _ensure_http_deps()
         if version is None:
             version = self.get_latest_fabric_api_version(mc_version)
             if not version:
@@ -883,6 +922,7 @@ class ModSearchWorker(QThread):
         self._cancelled = True
 
     def run(self):
+        _ensure_http_deps()
         try:
             self.progress_updated.emit(10)
             url = 'https://api.modrinth.com/v2/search'
@@ -1396,6 +1436,7 @@ class FullInstallWorker(QThread):
         self.finished_success.emit(custom)
 
     def run(self):
+        _ensure_http_deps()
         versions_dir = Path(self.mc_dir) / 'versions'
         self._before_dirs = register_active_install(self._install_token, versions_dir)
         try:

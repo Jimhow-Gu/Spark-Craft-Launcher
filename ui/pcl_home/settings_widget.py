@@ -152,6 +152,10 @@ class HomeSettingsWidget(QWidget):
         self.preset_combo.currentIndexChanged.connect(self._emit_changed)
         preset_layout.addWidget(label, 0)
         preset_layout.addWidget(self.preset_combo, 1)
+        self.preset_refresh_btn = QPushButton("刷新主页")
+        self.preset_refresh_btn.setStyleSheet(_BUTTON_STYLE)
+        self.preset_refresh_btn.clicked.connect(self.refresh_requested.emit)
+        preset_layout.addWidget(self.preset_refresh_btn, 0)
         layout.addWidget(self.preset_panel)
 
         # 本地
@@ -208,6 +212,10 @@ class HomeSettingsWidget(QWidget):
         self.url_edit.editingFinished.connect(self._emit_changed)
         url_row.addWidget(url_label, 0)
         url_row.addWidget(self.url_edit, 1)
+        self.online_refresh_btn = QPushButton("刷新主页")
+        self.online_refresh_btn.setStyleSheet(_BUTTON_STYLE)
+        self.online_refresh_btn.clicked.connect(self.refresh_requested.emit)
+        url_row.addWidget(self.online_refresh_btn, 0)
         online_layout.addLayout(url_row)
         layout.addWidget(self.online_panel)
 
@@ -244,8 +252,13 @@ class HomeSettingsWidget(QWidget):
         try:
             self._mode_buttons[mode].setChecked(True)
             idx = self.preset_combo.findData(by_key_or_pcl(preset).key)
-            if idx >= 0:
-                self.preset_combo.setCurrentIndex(idx)
+            if idx < 0:
+                # 已被隐藏的预设（如旧配置指向带 PCL 字样的预设）回退到
+                # 列表中的默认 Minecraft 新闻预设。
+                idx = self.preset_combo.findData('mcnews')
+            if idx < 0:
+                idx = 0
+            self.preset_combo.setCurrentIndex(idx)
             self.url_edit.setText(url)
         finally:
             self._loading = False

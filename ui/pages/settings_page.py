@@ -69,12 +69,13 @@ class SettingsPage(QWidget):
         self._suppress_settings_emit = True
         self._initializing = True
         self._build_started = False
+        self._build_timer_elapsed = False
         self._loading_overlay = LoadingOverlay(self)
         self._loading_overlay.attach_to(self)
         self._loading_overlay.start_auto('正在加载设置')
         # 先把设置页本身（含加载卡片）挂到页面栈，等页面切换/侧栏动画
         # 走完再构建分组；不能用上一页做背景，否则看起来像启动器卡住。
-        QTimer.singleShot(220, self._build_ui_deferred)
+        QTimer.singleShot(220, self._on_build_timer)
         self._bg_timer = QTimer(self)
         self._bg_timer.setSingleShot(True)
         self._bg_timer.setInterval(140)
@@ -105,8 +106,16 @@ class SettingsPage(QWidget):
         self.java_scan = JavaScanService.instance()
         self.java_scan.finished.connect(self._on_java_scan_finished)
 
+    def _on_build_timer(self):
+        self._build_timer_elapsed = True
+        self._build_ui_deferred()
+
     def _build_ui_deferred(self):
         if self._build_started:
+            return
+        if self.parentWidget() is not None and not self.isVisible():
+            # 用户在设置页首帧出现前已经切走：不要在后台构建隐藏的
+            # 设置页，否则会拖慢当前页面；等再次显示时再构建。
             return
         self._build_started = True
         try:
@@ -985,6 +994,12 @@ class SettingsPage(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
+        if (
+            getattr(self, '_build_timer_elapsed', False)
+            and not getattr(self, '_build_started', False)
+        ):
+            # 上次因切走而推迟的首次构建，重新显示后立即补上。
+            QTimer.singleShot(30, self._build_ui_deferred)
         self._update_version_settings_button()
         # Java 扫描会遍历安装目录并运行 java -version。等设置页切换
         # 动画和首帧稳定后再在后台检测，避免和侧栏/视频抢资源。

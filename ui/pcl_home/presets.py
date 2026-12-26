@@ -36,28 +36,34 @@ class PclHomePreset:
         return bool(self.builtin_xaml)
 
 
-# PCL 的 0/1 号是内置 XAML；2 号开始基本是联网 XAML。
+# PCL 的 1 号是内置回声洞；其余为联网 XAML。
 # 这里保留 PCL 的 UiCustomPreset 编号，方便导入/导出 PCL 配置。
-_BUILTIN_HINT = """
-<local:MyCard Title="你知道吗？" Margin="0,0,0,15">
-  <StackPanel Margin="25,38,23,15">
-    <TextBlock FontSize="13.5" TextWrapping="Wrap"
-               Text="{hint}" Foreground="{DynamicResource ColorBrush1}" />
-  </StackPanel>
-</local:MyCard>
-"""
+_REFRESH_LOGO = (
+    "M512.0 838.3c-80.2 0-153.4-29.3-210.2-77.4l75.5-75.5c11.5-11.5 "
+    "25.8-22.0 25.8-37.0a27.2 27.2 0 0 0-27.1-27.1H104.0c-27.1 0-27.1 "
+    "23.9-27.1 27.1v271.9a27.1 27.1 0 0 0 27.1 27.1c15.0 0 27.8-16.6 "
+    "42.5-31.2l77.9-77.9c76.6 67.7 177.1 108.9 287.4 108.9 221.7 0 "
+    "404.5-166.0 431.2-380.6h-109.8c-25.9 154.2-159.7 271.9-321.3 "
+    "271.9zM919.9 76.6c-15.0 0-27.8 16.6-42.5 31.3L799.5 185.8c-76.5-67.7-"
+    "177.1-108.9-287.4-108.9-221.8 0-404.5 166.1-431.3 380.6H190.6c25.9-"
+    "154.2 159.7-271.9 321.4-271.9 80.2 0 153.4 29.3 210.1 77.4l-75.5 "
+    "75.5c-11.6 11.5-25.8 22.0-25.8 37.1a27.2 27.2 0 0 0 27.1 27.1h271.9"
+    "c27.1 0 27.1-23.9 27.1-27.1V103.8a27.1 27.1 0 0 0-27.1-27.1z"
+)
 
-_BUILTIN_CAVE = """
+_BUILTIN_CAVE = f"""
 <local:MyCard Title="回声洞" Margin="0,0,0,15">
-  <StackPanel Margin="25,38,23,15">
-    <TextBlock FontSize="13.5" TextWrapping="Wrap"
-               Text="{cave}" Foreground="{DynamicResource ColorBrush1}" />
-  </StackPanel>
+  <TextBlock Margin="25,38,23,15" FontSize="13.5" IsHitTestVisible="False"
+             Text="{{cave}}" TextWrapping="Wrap"
+             Foreground="{{DynamicResource ColorBrush1}}" />
+  <local:MyIconButton Height="22" Width="22" Margin="9"
+      VerticalAlignment="Top" HorizontalAlignment="Right"
+      EventType="刷新文本" EventData="cave" ToolTip="换一条回声"
+      Logo="{_REFRESH_LOGO}" />
 </local:MyCard>
 """
 
 PRESETS: tuple[PclHomePreset, ...] = (
-    PclHomePreset("hint", 0, "你知道吗？", builtin_xaml=_BUILTIN_HINT),
     PclHomePreset("cave", 1, "回声洞", builtin_xaml=_BUILTIN_CAVE),
     # SCL 已有 Minecraft 新闻的专用解析器；这里给通用加载器一个可用的
     # XAML 源。PCL 原版是 https://mcnews.meloong.com，但 SCL 现有默认
@@ -79,8 +85,10 @@ PRESETS: tuple[PclHomePreset, ...] = (
     PclHomePreset("news_flash", 8, "PCL 新闻速报", "Joker2184",
                   url="https://pclhomeplazaoss.lingyunawa.top:26994/d/Homepages/Joker2184/UpdateHomepage.xaml",
                   enabled=False),
+    # 列表隐藏标题/页面带 PCL 专属字样的内容，仍保留编号兼容读取。
     PclHomePreset("whats_new", 9, "PCL 新功能说明书", "WForst-Breeze",
-                  url="https://raw.gitcode.com/WForst-Breeze/WhatsNewPCL/raw/main/Custom.xaml"),
+                  url="https://raw.gitcode.com/WForst-Breeze/WhatsNewPCL/raw/main/Custom.xaml",
+                  enabled=False),
     PclHomePreset("openmcim", 10, "OpenMCIM Dashboard", "SALTWOOD",
                   url="https://files.mcimirror.top/PCL",
                   enabled=False),
@@ -93,7 +101,8 @@ PRESETS: tuple[PclHomePreset, ...] = (
                       "https://cdn.jsdelivr.net/gh/Neclyon/Magazine-Homepage-PCL@output/Custom.xaml",
                   )),
     PclHomePreset("github_dashboard", 12, "PCL GitHub 仪表盘", "Deep-Dark-Forest",
-                  url="https://ddf.pcl-community.top/Custom.xaml"),
+                  url="https://ddf.pcl-community.top/Custom.xaml",
+                  enabled=False),
     PclHomePreset("mc_summary", 13, "Minecraft 更新摘要", "pynickle",
                   url="https://raw.gitcode.com/ENC_Euphony/PCL-AI-Summary-HomePage/raw/master/Custom.xaml"),
     PclHomePreset("today_news", 14, "今日新闻热点", "EYicheng",

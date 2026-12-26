@@ -12,7 +12,6 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, Signal
 
-from core.net import HttpClient
 from core.paths import scl_dir
 from core.version_text import release_year
 
@@ -122,6 +121,9 @@ class FoolLoreFetchWorker(QThread):
             logger.warning('愚人节文案缓存写入失败: %s', exc)
 
     def run(self):
+        # 网络栈只在真正刷新愚人节文案时加载，避免版本列表/主页图标
+        # 解析因为 core.net -> requests 的导入链卡顿半秒。
+        from core.net import HttpClient
         last_error = ''
         for url in self.urls:
             if not str(url).startswith('https://'):

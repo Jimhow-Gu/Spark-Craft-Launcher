@@ -27,7 +27,7 @@ from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontMetrics,
                            QIcon, QPainter, QPainterPath, QPalette, QPen,
                            QPixmap, QTextCharFormat, QTextCursor)
 from PySide6.QtWidgets import (
-    QApplication, QFrame, QGraphicsDropShadowEffect, QGraphicsOpacityEffect,
+    QApplication, QFrame, QGraphicsOpacityEffect,
     QGraphicsScene, QGraphicsView, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
     QLayout,
     QLineEdit, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QTabWidget,
@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from .images import ImageLoader
 from .xaml import XNode, replace_variables, xaml_text
+from ui.scaling import window_interacting
 from ui.widgets.height_animation import HeightAnimation
 from ui.widgets.rotating_chevron import RotatingChevronButton
 
@@ -147,6 +148,7 @@ class RenderContext:
     document_context: dict[str, Any] = field(default_factory=dict)
     event_handler: Callable[[str, str, QWidget | None], None] | None = None
     reload_callback: Callable[[], None] | None = None
+    text_refresh_callback: Callable[[str, QWidget | None], None] | None = None
     page_callback: Callable[[str, str], None] | None = None
     launch_callback: Callable[[str, str], None] | None = None
     variable_changed: Callable[[str, str], None] | None = None
@@ -478,6 +480,36 @@ def _to_qcolor(value: str, fallback: QColor | None = None) -> QColor:
     return fallback or QColor('#f0f1f3')
 
 
+def _draw_cover_fast(painter: QPainter, pixmap: QPixmap, target) -> None:
+    """拖动/缩放窗口时，用已有缓存图快速铺满目标矩形，不再重新平滑缩放。"""
+
+    rw = max(1, int(target.width()))
+    rh = max(1, int(target.height()))
+    cw = max(1, pixmap.width())
+    ch = max(1, pixmap.height())
+    scale = max(rw / float(cw), rh / float(ch))
+    src_w = max(1, min(cw, int(round(rw / scale))))
+    src_h = max(1, min(ch, int(round(rh / scale))))
+    src_x = max(0, (cw - src_w) // 2)
+    src_y = max(0, (ch - src_h) // 2)
+    painter.drawPixmap(
+        QRect(int(target.x()), int(target.y()), rw, rh),
+        pixmap,
+        QRect(src_x, src_y, src_w, src_h),
+    )
+
+
+def _qss_color(color: QColor) -> str:
+    """把 QColor 转成 QSS 颜色；带透明度时写 rgba 避免被当作不透明色。"""
+
+    if color.alpha() >= 255:
+        return color.name()
+    return (
+        f"rgba({color.red()},{color.green()},{color.blue()},"
+        f"{color.alpha() / 255.0:.3f})"
+    )
+
+
 def _style_key(value: str) -> str:
     """从 `{StaticResource H3}` 里取出 H3。"""
     m = re.match(r"\{StaticResource\s+([^}]+)\}", (value or "").strip())
@@ -584,6 +616,36 @@ def _add_to_layout(layout: QLayout, widget: QWidget, node: XNode) -> None:
     layout.addWidget(widget, 0, halign)
 
 
+def _text_plain(node: XNode, ctx: RenderContext) -> str:
+    """提取 TextBlock 的纯文本内容（保留换行，不做 HTML 转义）。"""
+
+    if node.attr("Text"):
+        return ctx.resolve_text(node.attr("Text"))
+    parts: list[str] = []
+    if node.text:
+        parts.append(ctx.resolve_text(node.text))
+    for child in node.content_children():
+        if child.name == "LineBreak":
+            parts.append("\n")
+        elif child.name in {"Run", "Bold", "Underline"}:
+            parts.append(_text_plain(child, ctx))
+        elif child.text:
+            parts.append(ctx.resolve_text(child.text))
+    return "".join(parts)
+
+
+def _needs_rich_text(node: XNode) -> bool:
+    decoration = node.attr("TextDecorations").lower()
+    if "underline" in decoration or "strikethrough" in decoration:
+        return True
+    for child in node.content_children():
+        if child.name in {"Run", "Bold", "Underline", "LineBreak", "Line"}:
+            return True
+        if child.content_children():
+            return True
+    return False
+
+
 def _text_html(node: XNode, ctx: RenderContext) -> str:
     """把 TextBlock/Run/Bold 转成 QLabel 能吃的简单 HTML。"""
     def render(n: XNode) -> str:
@@ -630,6 +692,31 @@ class PclLabel(QLabel):
             return QSize(0, hint.height())
         return hint
 
+    def sizeHint(self) -> QSize:
+        if self.wordWrap():
+            # QLabel 对自动换行文本的 sizeHint 会把宽度限制在约 20 个
+            # 平均字符宽，再按这个窄宽度计算高度：短句（例如回声洞）
+            # 实际能单行显示，却得到两行高度的 sizeHint，布局就会在文字
+            # 下方留出一整行空白。这里按当前完整文本的自然宽度计算，
+            # 实际换行高度仍交给 heightForWidth(当前宽度)。
+            text = self.text() or ''
+            if self.textFormat() == Qt.RichText:
+                text = html.unescape(re.sub(r'<[^>]+>', '', text))
+            if not text:
+                return super().sizeHint()
+            metrics = self.fontMetrics()
+            lines = text.splitlines() or ['']
+            natural_width = max(
+                (metrics.horizontalAdvance(line) for line in lines),
+                default=0,
+            )
+            natural_width = max(1, min(4096, natural_width + self.margin() * 2))
+            height = self.heightForWidth(natural_width)
+            if height <= 0:
+                height = max(metrics.height(), len(lines) * metrics.lineSpacing())
+            return QSize(natural_width, height)
+        return super().sizeHint()
+
     def set_elide_text(self, text: str) -> None:
         # 保留完整文本作为 sizeHint，避免“先省略 → sizeHint 变小 →
         # 父布局不再给空间 → 一直省略”的反馈循环。
@@ -659,6 +746,38 @@ class PclLabel(QLabel):
         except RuntimeError:
             pass
 
+    def _notify_layout_changed(self) -> None:
+        """折叠/展开换行文本后通知父卡片和根容器回收高度。"""
+
+        parent = self.parentWidget()
+        root = None
+        while parent is not None:
+            # QLabel 的换行 heightForWidth 不读取 fixedHeight，嵌套布局会
+            # 缓存展开时的高度；逐级失效并立即重算，卡片才能立刻收缩。
+            layout = parent.layout()
+            if layout is not None:
+                try:
+                    layout.invalidate()
+                    layout.activate()
+                except RuntimeError:
+                    pass
+            schedule = getattr(parent, "_schedule_sync_min_height", None)
+            if callable(schedule):
+                schedule()
+            if callable(getattr(parent, "_sync_content_height", None)):
+                root = parent
+            parent = parent.parentWidget()
+        if root is None:
+            return
+
+        def sync_root() -> None:
+            try:
+                root._sync_content_height()
+            except RuntimeError:
+                pass
+
+        QTimer.singleShot(0, sync_root)
+
     def _update_clamp(self) -> None:
         if not self._clamp_source:
             return
@@ -683,6 +802,7 @@ class PclLabel(QLabel):
         if self.height() != target:
             self.setFixedHeight(target)
             self.updateGeometry()
+            self._notify_layout_changed()
         self.update()
 
     def resizeEvent(self, event) -> None:
@@ -753,6 +873,10 @@ class AsyncImageLabel(QWidget):
         self.node = node
         self._pixmap = QPixmap()
         self._failed = False
+        self._scaled_pixmap = QPixmap()
+        self._scaled_key = None
+        self._clip_path = None
+        self._clip_key = None
         self._external_fixed_size = False
         self._explicit_height = _num(node.attr("Height"), None)
         self._explicit_width = _num(node.attr("Width"), None)
@@ -860,6 +984,10 @@ class AsyncImageLabel(QWidget):
 
         parent = self.parentWidget()
         while parent is not None:
+            schedule = getattr(parent, "_schedule_sync_min_height", None)
+            if callable(schedule):
+                schedule()
+                return
             callback = getattr(parent, "_sync_min_height", None)
             if callable(callback):
                 QTimer.singleShot(0, callback)
@@ -925,28 +1053,76 @@ class AsyncImageLabel(QWidget):
             return
 
         stretch = (self.node.attr("Stretch") or "Uniform").lower()
-        pm = self._pixmap
-        if stretch in {"fill", "none"} and stretch == "fill":
-            pm = pm.scaled(rect.size(), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-        elif stretch in {"uniformtofill", "uniform_to_fill"}:
-            pm = pm.scaled(rect.size(), Qt.KeepAspectRatioByExpanding,
-                           Qt.SmoothTransformation)
+        # 滚动/重绘期间图片尺寸不变，按尺寸缓存缩放结果，避免每帧对
+        # 大图做一次 SmoothTransformation 卡住主线程。
+        scale_key = (
+            self._pixmap.cacheKey(), rect.width(), rect.height(), stretch
+        )
+        cached_key = self._scaled_key
+        cache_matches_source = (
+            cached_key is not None
+            and cached_key[0] == self._pixmap.cacheKey()
+            and cached_key[3] == stretch
+        )
+        fast_resize = (
+            cached_key != scale_key
+            and cache_matches_source
+            and not self._scaled_pixmap.isNull()
+            and window_interacting(self)
+        )
+        if not fast_resize and (
+            cached_key != scale_key or self._scaled_pixmap.isNull()
+        ):
+            if stretch == "fill":
+                scaled = self._pixmap.scaled(
+                    rect.size(), Qt.IgnoreAspectRatio,
+                    Qt.SmoothTransformation,
+                )
+            elif stretch in {"uniformtofill", "uniform_to_fill"}:
+                scaled = self._pixmap.scaled(
+                    rect.size(), Qt.KeepAspectRatioByExpanding,
+                    Qt.SmoothTransformation,
+                )
+            else:
+                scaled = self._pixmap.scaled(
+                    rect.size(), Qt.KeepAspectRatio,
+                    Qt.SmoothTransformation,
+                )
+            self._scaled_pixmap = scaled
+            self._scaled_key = scale_key
+        pm = self._scaled_pixmap
+        if fast_resize:
+            if stretch == "fill":
+                tw, th = rect.width(), rect.height()
+            elif stretch in {"uniformtofill", "uniform_to_fill"}:
+                scale = max(
+                    rect.width() / float(max(1, pm.width())),
+                    rect.height() / float(max(1, pm.height())),
+                )
+                tw = max(1, int(round(pm.width() * scale)))
+                th = max(1, int(round(pm.height() * scale)))
+            else:
+                scale = min(
+                    rect.width() / float(max(1, pm.width())),
+                    rect.height() / float(max(1, pm.height())),
+                )
+                tw = max(1, int(round(pm.width() * scale)))
+                th = max(1, int(round(pm.height() * scale)))
         else:
-            pm = pm.scaled(rect.size(), Qt.KeepAspectRatio,
-                           Qt.SmoothTransformation)
+            tw, th = pm.width(), pm.height()
 
         halign = _alignment(self.node.attr("HorizontalAlignment"))
         if halign & Qt.AlignRight:
-            x = rect.right() - pm.width() + 1
+            x = rect.right() - tw + 1
         elif halign & Qt.AlignHCenter:
-            x = rect.x() + (rect.width() - pm.width()) // 2
+            x = rect.x() + (rect.width() - tw) // 2
         else:
             x = rect.x()
         valign = _v_alignment(self.node.attr("VerticalAlignment"))
         if valign & Qt.AlignBottom:
-            y = rect.bottom() - pm.height() + 1
+            y = rect.bottom() - th + 1
         elif valign & Qt.AlignVCenter:
-            y = rect.y() + (rect.height() - pm.height()) // 2
+            y = rect.y() + (rect.height() - th) // 2
         else:
             y = rect.y()
         # 统一裁到圆角矩形：PCL 热点榜单的序号图自带白底方角，
@@ -956,10 +1132,20 @@ class AsyncImageLabel(QWidget):
             min(rect.width(), rect.height()) // 2,
         ))
         if radius > 0:
-            clip = QPainterPath()
-            clip.addRoundedRect(QRectF(rect.adjusted(0, 0, 1, 1)), radius, radius)
-            p.setClipPath(clip)
-        p.drawPixmap(x, y, pm)
+            clip_key = (rect.width(), rect.height(), radius)
+            if self._clip_key != clip_key or self._clip_path is None:
+                clip = QPainterPath()
+                clip.addRoundedRect(
+                    QRectF(rect.adjusted(0, 0, 1, 1)), radius, radius
+                )
+                self._clip_path = clip
+                self._clip_key = clip_key
+            p.setClipPath(self._clip_path)
+        if fast_resize:
+            p.setRenderHint(QPainter.SmoothPixmapTransform, False)
+            p.drawPixmap(QRect(x, y, tw, th), pm, pm.rect())
+        else:
+            p.drawPixmap(x, y, pm)
         if stretch in {"uniformtofill", "uniform_to_fill"}:
             p.setClipping(False)
         p.end()
@@ -1547,6 +1733,12 @@ class PclCard(QFrame):
         self._arrow = None
         self._height_anim = None
         self._bg_pixmap = QPixmap()
+        self._bg_scaled = QPixmap()
+        self._bg_scaled_key = None
+        self._card_path = None
+        self._card_path_key = None
+        self._sync_scheduled = False
+        self._root_sync_scheduled = False
         self.setObjectName("PclHomeCard")
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setAutoFillBackground(False)
@@ -1637,10 +1829,9 @@ class PclCard(QFrame):
         title = ctx.resolve_text(node.attr("Title"))
         header_h = int(ctx.theme.card_header_height)
         self._header_height = header_h
-        if title and children:
-            tops = [_margin_parts(child)[1] for child in children]
-            if tops and all(top >= 0 for top in tops) and min(tops) < header_h:
-                content_layout.setContentsMargins(0, header_h, 0, 0)
+        # 与 PCL 的 MyCard 一致：标题作为浮层叠在卡片顶部，内容自身用
+        # Margin 留出标题空间；不再额外叠加一整段 header 高度，否则带
+        # 右上角按钮/ContentStack 样式的卡片会出现巨大空白。
         header = QWidget()
         header.setAttribute(Qt.WA_TranslucentBackground, True)
         header.setFixedHeight(header_h)
@@ -1677,6 +1868,10 @@ class PclCard(QFrame):
         self._grid.addWidget(header, 0, 0, Qt.AlignTop)
         if not title and not self._can_swap:
             header.hide()
+        if not self._can_swap:
+            # 标题只是视觉浮层；卡片内容里的右上角按钮/整卡事件需要能
+            # 直接接收鼠标点击，不能被透明 header 拦截。
+            header.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         if node.attr("EventType"):
             self.setCursor(Qt.PointingHandCursor)
             self.mousePressEvent = lambda event: ctx.emit(
@@ -1685,15 +1880,58 @@ class PclCard(QFrame):
 
         # QVBoxLayout 会把卡片压扁到视口高度；显式给最小高度，滚动区才会
         # 拥有正确的内容高度，也不会出现子控件互相覆盖。
-        QTimer.singleShot(0, self._sync_min_height)
+        self._schedule_sync_min_height()
         QTimer.singleShot(120, self._sync_min_height)
         if self._collapsed:
             self._apply_collapsed()
+
+    def _schedule_sync_min_height(self) -> None:
+        """合并多张图片同时加载后的高度重算，避免重复布局卡顿。"""
+
+        if self._sync_scheduled:
+            return
+        self._sync_scheduled = True
+
+        def run() -> None:
+            self._sync_scheduled = False
+            try:
+                self._sync_min_height()
+            except RuntimeError:
+                pass
+
+        QTimer.singleShot(0, run)
+
+    def _schedule_root_sync(self) -> None:
+        """卡片高度变化（含折叠动画）后同步回收根容器高度，避免底部留白。"""
+
+        if self._root_sync_scheduled:
+            return
+        parent = self.parentWidget()
+        root = None
+        while parent is not None:
+            if callable(getattr(parent, "_sync_content_height", None)):
+                root = parent
+                break
+            parent = parent.parentWidget()
+        if root is None:
+            return
+        self._root_sync_scheduled = True
+
+        def run() -> None:
+            self._root_sync_scheduled = False
+            try:
+                root._sync_content_height()
+            except RuntimeError:
+                pass
+
+        QTimer.singleShot(0, run)
 
     def _on_bg_image(self, pixmap: QPixmap) -> None:
         try:
             if pixmap is not None and not pixmap.isNull():
                 self._bg_pixmap = pixmap
+                self._bg_scaled = QPixmap()
+                self._bg_scaled_key = None
                 self.update()
         except RuntimeError:
             pass
@@ -1701,26 +1939,48 @@ class PclCard(QFrame):
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
-        painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         if rect.width() <= 0 or rect.height() <= 0:
             painter.end()
             return
-        path = QPainterPath()
-        path.addRoundedRect(
-            rect, self._card_radius, self._card_radius
-        )
+        path_key = (self.width(), self.height(), self._card_radius)
+        if self._card_path_key != path_key or self._card_path is None:
+            path = QPainterPath()
+            path.addRoundedRect(
+                rect, self._card_radius, self._card_radius
+            )
+            self._card_path = path
+            self._card_path_key = path_key
+        path = self._card_path
         painter.fillPath(path, self._card_bg)
         if not self._bg_pixmap.isNull():
             painter.save()
             painter.setClipPath(path)
-            scaled = self._bg_pixmap.scaled(
-                self.size(), Qt.KeepAspectRatioByExpanding,
-                Qt.SmoothTransformation,
+            bg_key = (
+                self._bg_pixmap.cacheKey(), self.width(), self.height()
             )
-            x = (self.width() - scaled.width()) // 2
-            y = (self.height() - scaled.height()) // 2
-            painter.drawPixmap(x, y, scaled)
+            bg_cached_key = self._bg_scaled_key
+            fast_resize = (
+                bg_cached_key != bg_key
+                and bg_cached_key is not None
+                and bg_cached_key[0] == self._bg_pixmap.cacheKey()
+                and not self._bg_scaled.isNull()
+                and window_interacting(self)
+            )
+            if fast_resize:
+                painter.setRenderHint(QPainter.SmoothPixmapTransform, False)
+                _draw_cover_fast(painter, self._bg_scaled, self.rect())
+            else:
+                if bg_cached_key != bg_key or self._bg_scaled.isNull():
+                    self._bg_scaled = self._bg_pixmap.scaled(
+                        self.size(), Qt.KeepAspectRatioByExpanding,
+                        Qt.SmoothTransformation,
+                    )
+                    self._bg_scaled_key = bg_key
+                scaled = self._bg_scaled
+                x = (self.width() - scaled.width()) // 2
+                y = (self.height() - scaled.height()) // 2
+                painter.drawPixmap(x, y, scaled)
             painter.restore()
         if self._card_border_width > 0:
             painter.setBrush(Qt.NoBrush)
@@ -1783,6 +2043,7 @@ class PclCard(QFrame):
                 self.setMaximumHeight(16777215)
                 self._sync_min_height()
             self.updateGeometry()
+            self._schedule_root_sync()
             return
         if self._collapsed:
             start = max(self.COLLAPSED_HEIGHT, self.height())
@@ -1793,6 +2054,9 @@ class PclCard(QFrame):
             animation.setStartValue(start)
             animation.setEndValue(self.COLLAPSED_HEIGHT)
             animation.setEasingCurve(QEasingCurve.OutCubic)
+            animation.valueChanged.connect(
+                lambda _value: self._schedule_root_sync()
+            )
 
             def finish_collapse():
                 if self._height_anim is not animation:
@@ -1802,6 +2066,7 @@ class PclCard(QFrame):
                     self._content.hide()
                 self.setMinimumHeight(self.COLLAPSED_HEIGHT)
                 self.setMaximumHeight(self.COLLAPSED_HEIGHT)
+                self._schedule_root_sync()
 
             animation.finished.connect(finish_collapse)
             self._height_anim = animation
@@ -1817,6 +2082,9 @@ class PclCard(QFrame):
         animation.setStartValue(self.COLLAPSED_HEIGHT)
         animation.setEndValue(max(self.COLLAPSED_HEIGHT, target))
         animation.setEasingCurve(QEasingCurve.OutCubic)
+        animation.valueChanged.connect(
+            lambda _value: self._schedule_root_sync()
+        )
 
         def finish_expand():
             if self._height_anim is not animation:
@@ -1824,6 +2092,7 @@ class PclCard(QFrame):
             self._height_anim = None
             self.setMaximumHeight(16777215)
             self._sync_min_height()
+            self._schedule_root_sync()
 
         animation.finished.connect(finish_expand)
         self._height_anim = animation
@@ -1834,6 +2103,11 @@ class PclCard(QFrame):
             return
         try:
             lay = self._content.layout()
+            if lay is not None:
+                # 折叠文本/收起卡片后布局缓存可能仍保留展开时的高度，
+                # 先失效并立即重算，否则最小高度只会增大不会回收。
+                lay.invalidate()
+                lay.activate()
             width = max(1, self.width())
             need = self._content.sizeHint().height()
             if lay is not None:
@@ -1844,6 +2118,7 @@ class PclCard(QFrame):
                 need = max(need, _layout_height_for_width(lay, width))
             self.setMinimumHeight(max(self._min_card_height(), int(need)))
             self.updateGeometry()
+            self._schedule_root_sync()
         except RuntimeError:
             pass
 
@@ -1855,6 +2130,7 @@ class PclCard(QFrame):
             self._content.hide()
         self.setMaximumHeight(self.COLLAPSED_HEIGHT)
         self.setMinimumHeight(self.COLLAPSED_HEIGHT)
+        self._schedule_root_sync()
 
     def _apply_expanded(self) -> None:
         if self._content:
@@ -1886,6 +2162,7 @@ class HintWidget(QFrame):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(12, 7, 8, 7)
         text = QLabel(ctx.resolve_text(node.attr("Text") or xaml_text(node)))
+        text.setTextFormat(Qt.PlainText)
         text.setWordWrap(True)
         text.setFont(_font(node, ctx, 12))
         text.setStyleSheet(
@@ -1909,11 +2186,16 @@ class ListItemWidget(QFrame):
         super().__init__()
         self.ctx = ctx
         self.node = node
-        clickable = node.attr("Type").lower() == "clickable" or node.attr("EventType")
-        self.setStyleSheet(
-            f"QFrame {{ background: transparent; border-radius: {ctx.theme.list_radius}px; }}"
-            "QFrame:hover { background: " + ctx.theme.list_hover + "; }"
+        self._hover = False
+        self._hover_color = _to_qcolor(
+            ctx.theme.list_hover, QColor(255, 255, 255, 24)
         )
+        self._list_radius = float(max(0, int(ctx.theme.list_radius)))
+        # 自绘悬停底色，避免上百个列表项各自携带一份 QSS 造成样式/重绘开销。
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setAutoFillBackground(False)
+        self.setFrameShape(QFrame.NoFrame)
+        clickable = node.attr("Type").lower() == "clickable" or node.attr("EventType")
         lay = QHBoxLayout(self)
         lay.setContentsMargins(6, 6, 8, 6)
         lay.setSpacing(10)
@@ -1938,10 +2220,12 @@ class ListItemWidget(QFrame):
                 lay.addWidget(img, 0, Qt.AlignVCenter)
         textbox = QWidget()
         textbox.setAttribute(Qt.WA_TranslucentBackground, True)
+        textbox.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         tl = QVBoxLayout(textbox)
         tl.setContentsMargins(0, 0, 0, 0)
         tl.setSpacing(1)
         title = QLabel(ctx.resolve_text(node.attr("Title") or xaml_text(node)))
+        title.setTextFormat(Qt.PlainText)
         title.setFont(_font(node, ctx, 13))
         title.setStyleSheet(f"color: {ctx.theme.text}; background: transparent;")
         title.setWordWrap(True)
@@ -1950,6 +2234,7 @@ class ListItemWidget(QFrame):
         info = node.attr("Info")
         if info:
             sub = QLabel(ctx.resolve_text(info))
+            sub.setTextFormat(Qt.PlainText)
             sub.setFont(_font(node, ctx, 11))
             sub.setStyleSheet(f"color: {ctx.theme.muted}; background: transparent;")
             sub.setWordWrap(True)
@@ -1959,6 +2244,27 @@ class ListItemWidget(QFrame):
         if clickable:
             self.setCursor(Qt.PointingHandCursor)
             self.mousePressEvent = self._on_click
+
+    def enterEvent(self, event) -> None:
+        self._hover = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self._hover = False
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, event) -> None:
+        if not self._hover or self._hover_color.alpha() <= 0:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(self._hover_color)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.drawRoundedRect(rect, self._list_radius, self._list_radius)
+        painter.end()
 
     def _on_click(self, _event) -> None:
         for ev_type, ev_data in _all_events(self.node):
@@ -1984,6 +2290,14 @@ class ButtonWidget(QPushButton):
             pad_css = f"{p[1]}px {p[2] if len(p) > 2 else p[0]}px"
         except Exception:
             pad_css = "0 10px" if icon_button else "0 12px"
+        width_hint = _num(node.attr("Width"), None)
+        height_hint = _num(node.attr("Height"), None)
+        compact_icon = (
+            icon_button
+            and not text.strip()
+            and (width_hint is None or width_hint <= 36)
+            and (height_hint is None or height_hint <= 36)
+        )
         if flat:
             # MyTextButton 保持轻量文字链接（正文里的内联按钮）。
             icon_color = ctx.theme.accent
@@ -1992,6 +2306,17 @@ class ButtonWidget(QPushButton):
                 f"QPushButton {{ background: transparent; color: {ctx.theme.accent};"
                 f" border: none; padding: {pad_css}; text-align:left; }}"
                 f"QPushButton:hover {{ color: {ctx.theme.text}; }}"
+            )
+        elif compact_icon:
+            # PCL 的 MyIconButton（如卡片右上角刷新按钮）：默认完全透明、
+            # 无边框，只有鼠标悬停/按下时出现很淡的圆形反馈，融入卡片。
+            icon_color = ctx.theme.accent
+            radius = max(6, int(round((height_hint or width_hint or 22) / 2.0)))
+            self.setStyleSheet(
+                f"QPushButton {{ background: transparent; color: {icon_color};"
+                f" border: none; border-radius: {radius}px; padding: 0; }}"
+                f"QPushButton:hover {{ background: {ctx.theme.button_hover}; }}"
+                f"QPushButton:pressed {{ background: {ctx.theme.highlight_hover}; }}"
             )
         elif not text.strip() and not icon_button:
             # PCL 皮肤页用空文本按钮覆盖在卡片上作为整块点击区域。
@@ -2334,23 +2659,31 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         w = AsyncImageLabel(ctx, styled)
     elif name in {"TextBlock", "Run", "Bold", "Underline"}:
         label = PclLabel()
-        label.setTextFormat(Qt.RichText)
-        html_text = _text_html(styled, ctx)
-        # XAML 里换行/缩进保留到文本开头时，QLabel 会多出莫名其妙的首行
-        # 空格；去掉开头的空白和 <br/>。
-        html_text = re.sub(
-            r"^(?:\s|<br\s*/?>)+", "", html_text, flags=re.I
-        )
-        decoration = styled.attr("TextDecorations").lower()
-        if "strikethrough" in decoration:
-            html_text = f"<s>{html_text}</s>"
-        elif "underline" in decoration and not html_text.startswith("<u>"):
-            html_text = f"<u>{html_text}</u>"
-        label.setText(html_text)
+        rich_text = _needs_rich_text(styled)
+        if rich_text:
+            label.setTextFormat(Qt.RichText)
+            html_text = _text_html(styled, ctx)
+            # XAML 里换行/缩进保留到文本开头时，QLabel 会多出莫名其妙的首行
+            # 空格；去掉开头的空白和 <br/>。
+            html_text = re.sub(
+                r"^(?:\s|<br\s*/?>)+", "", html_text, flags=re.I
+            )
+            decoration = styled.attr("TextDecorations").lower()
+            if "strikethrough" in decoration:
+                html_text = f"<s>{html_text}</s>"
+            elif "underline" in decoration and not html_text.startswith("<u>"):
+                html_text = f"<u>{html_text}</u>"
+            label.setText(html_text)
+            plain = html.unescape(
+                re.sub(r"<[^>]+>", "", label.text() or "")
+            ).lstrip()
+        else:
+            # 普通 TextBlock 使用 PlainText：QLabel 不必创建富文本文档，
+            # 大量文本卡片（推荐页/新闻摘要等）布局和滚动都更快。
+            plain = _text_plain(styled, ctx).lstrip()
+            label.setTextFormat(Qt.PlainText)
+            label.setText(plain)
         label.setFont(_font(styled, ctx, 13))
-        plain = html.unescape(
-            re.sub(r"<[^>]+>", "", label.text() or "")
-        ).lstrip()
         # WPF TextBlock 默认 NoWrap；只有显式 Wrap 才换行。默认换行会
         # 让水平 StackPanel 里的短标签被压成多行并与相邻按钮重叠。
         wrap = (
@@ -2377,7 +2710,7 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         else:
             label.setWordWrap(wrap)
         if not wrap:
-            if '<' not in (label.text() or ''):
+            if not rich_text:
                 label.set_elide_text(plain)
                 full_width = label.fontMetrics().horizontalAdvance(plain)
                 if full_width <= 220:
@@ -2406,12 +2739,6 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         label.setStyleSheet(
             f"color: {fg}; background: transparent; border: none;"
         )
-        if label.font().pointSizeF() >= 18:
-            shadow = QGraphicsDropShadowEffect(label)
-            shadow.setBlurRadius(8)
-            shadow.setOffset(0, 1)
-            shadow.setColor(QColor(0, 0, 0, 150))
-            label.setGraphicsEffect(shadow)
         w = label
     elif name in {"FlowDocument", "FlowDocumentScrollViewer", "Paragraph", "List"}:
         w = RichDocumentView(ctx, styled)
@@ -2427,7 +2754,9 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         fl = FlowLayout(
             w, spacing=6, preferred_row=ctx.wrap_depth > 0
         )
-        fl.setContentsMargins(*_margin_parts(styled))
+        # Margin 由 build_widget 外层 wrapper 统一应用一次，避免容器内外
+        # 同时设置边距导致间距翻倍。
+        fl.setContentsMargins(0, 0, 0, 0)
         ctx.wrap_depth += 1
         try:
             for child in styled.content_children():
@@ -2605,7 +2934,14 @@ def build_widget(node: XNode, ctx: RenderContext) -> QWidget:
         elif w.minimumHeight() < need_h:
             w.setMinimumHeight(need_h)
     opacity = _num(styled.attr("Opacity"), 1.0)
-    if opacity is not None and 0 <= opacity < 1:
+    hidden_visibility = styled.attr("Visibility").lower() in {
+        "collapsed", "hidden",
+    }
+    if (
+        opacity is not None and 0 <= opacity < 1
+        and not w.property('_opacity_baked')
+        and not hidden_visibility
+    ):
         # 子控件的 Opacity 在 WPF 里作用于整个元素；Opacity=0 的
         # “查看大图”按钮不能只靠 setWindowOpacity（对子控件无效）。
         effect = QGraphicsOpacityEffect(w)
@@ -2668,7 +3004,8 @@ def _build_stack(node: XNode, ctx: RenderContext) -> QWidget:
         lay = QHBoxLayout(w)
     else:
         lay = QVBoxLayout(w)
-    lay.setContentsMargins(*_margin_parts(node))
+    # Margin 只由外层 _wrap_margin 应用一次，防止边距翻倍。
+    lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(0)
     for child in node.content_children():
         widget = build_widget(child, ctx)
@@ -2713,7 +3050,7 @@ def _build_uniform_grid(node: XNode, ctx: RenderContext) -> QWidget:
     w.setAttribute(Qt.WA_TranslucentBackground, True)
     w.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
     grid = QGridLayout(w)
-    grid.setContentsMargins(*_margin_parts(node))
+    grid.setContentsMargins(0, 0, 0, 0)
     grid.setSpacing(6)
     for index, child in enumerate(children):
         widget = build_widget(child, ctx)
@@ -2731,7 +3068,7 @@ def _build_grid(node: XNode, ctx: RenderContext) -> QWidget:
     w = QWidget()
     w.setAttribute(Qt.WA_TranslucentBackground, True)
     grid = QGridLayout(w)
-    grid.setContentsMargins(*_margin_parts(node))
+    grid.setContentsMargins(0, 0, 0, 0)
     grid.setSpacing(4)
     cols: list[str] = []
     rows: list[str] = []
@@ -2822,6 +3159,8 @@ class ImageBackgroundFrame(QFrame):
         self.bg = bg
         self.blur_radius = max(0.0, float(blur_radius or 0.0))
         self._pixmap = QPixmap()
+        self._scaled_pixmap = QPixmap()
+        self._scaled_key = None
         self._load_started = False
         self.setAttribute(Qt.WA_TranslucentBackground, True)
 
@@ -2855,6 +3194,8 @@ class ImageBackgroundFrame(QFrame):
         try:
             if not pm.isNull():
                 self._pixmap = self._blur(pm)
+                self._scaled_pixmap = QPixmap()
+                self._scaled_key = None
                 self.update()
         except RuntimeError:
             pass
@@ -2871,11 +3212,31 @@ class ImageBackgroundFrame(QFrame):
         else:
             p.fillRect(self.rect(), Qt.transparent)
         if not self._pixmap.isNull():
-            pm = self._pixmap.scaled(self.size(), Qt.KeepAspectRatioByExpanding,
-                                     Qt.SmoothTransformation)
-            x = (self.width() - pm.width()) // 2
-            y = (self.height() - pm.height()) // 2
-            p.drawPixmap(x, y, pm)
+            scale_key = (
+                self._pixmap.cacheKey(), self.width(), self.height()
+            )
+            cached_key = self._scaled_key
+            fast_resize = (
+                cached_key != scale_key
+                and cached_key is not None
+                and cached_key[0] == self._pixmap.cacheKey()
+                and not self._scaled_pixmap.isNull()
+                and window_interacting(self)
+            )
+            if fast_resize:
+                p.setRenderHint(QPainter.SmoothPixmapTransform, False)
+                _draw_cover_fast(p, self._scaled_pixmap, self.rect())
+            else:
+                if cached_key != scale_key or self._scaled_pixmap.isNull():
+                    self._scaled_pixmap = self._pixmap.scaled(
+                        self.size(), Qt.KeepAspectRatioByExpanding,
+                        Qt.SmoothTransformation,
+                    )
+                    self._scaled_key = scale_key
+                pm = self._scaled_pixmap
+                x = (self.width() - pm.width()) // 2
+                y = (self.height() - pm.height()) // 2
+                p.drawPixmap(x, y, pm)
         p.setClipping(False)
         if self.thickness:
             pen = QColor(_to_qcolor(self.border, QColor(255, 255, 255, 40)))
@@ -2944,6 +3305,24 @@ def _build_border(node: XNode, ctx: RenderContext) -> QWidget:
         bt = max(0, int(float(thick.split(",")[0])))
     except ValueError:
         bt = 1
+    children = node.content_children()
+    opacity = _num(node.attr("Opacity"), 1.0)
+    # 纯背景 Border 的透明度直接烘焙进颜色，避免 QGraphicsOpacityEffect
+    # 把每个横幅/遮罩都变成离屏纹理，滚动时反复合成导致掉帧。
+    bake_opacity = (
+        not children
+        and opacity is not None
+        and 0 <= opacity < 1
+        and not _brush_image(node)
+    )
+    if bake_opacity:
+        bg_color = _to_qcolor(bg, QColor(0, 0, 0, 0))
+        if bg_color.alpha() > 0 or bg.lower() != 'transparent':
+            bg_color.setAlpha(int(round(bg_color.alpha() * opacity)))
+            bg = 'transparent' if bg_color.alpha() <= 0 else _qss_color(bg_color)
+        border_color = _to_qcolor(border, QColor(0, 0, 0, 0))
+        border_color.setAlpha(int(round(border_color.alpha() * opacity)))
+        border = _qss_color(border_color)
     image = _brush_image(node)
     if image:
         blur_radius = 0.0
@@ -2962,14 +3341,8 @@ def _build_border(node: XNode, ctx: RenderContext) -> QWidget:
             f"QFrame {{ background: {bg}; border: {bt}px solid {border};"
             f" border-radius: {int(radius)}px; }}"
         )
-    children = node.content_children()
-    opacity = _num(node.attr("Opacity"), 1.0)
-    if not children and opacity is not None and 0 <= opacity < 1:
-        # 壁纸页用半透明 Border 给按钮垫底；setWindowOpacity 对子控件
-        # 无效，这里只对无内容的纯背景 Border 使用图形透明度。
-        effect = QGraphicsOpacityEffect(w)
-        effect.setOpacity(float(opacity))
-        w.setGraphicsEffect(effect)
+    if bake_opacity:
+        w.setProperty('_opacity_baked', True)
     lay = QVBoxLayout(w)
     # Border.Padding 在 WPF 里是内边距；不少主页用它给横幅/提示留呼吸空间。
     lay.setContentsMargins(*_padding_parts(node))
@@ -3050,25 +3423,39 @@ class PclRenderRoot(QWidget):
     """
 
     def _sync_content_height(self) -> None:
+        if getattr(self, '_height_syncing', False):
+            return
         layout = self.layout()
         if layout is None:
             return
-        height = -1
+        self._height_syncing = True
         try:
-            height = layout.heightForWidth(self.width())
-        except (RuntimeError, TypeError):
             height = -1
-        if height <= 0:
             try:
-                height = self.sizeHint().height()
+                layout.invalidate()
+                layout.activate()
+                height = layout.heightForWidth(self.width())
+            except (RuntimeError, TypeError):
+                height = -1
+            if height <= 0:
+                try:
+                    height = self.sizeHint().height()
+                except RuntimeError:
+                    return
+            target = max(120, int(height))
+            try:
+                if self.minimumHeight() != target:
+                    self.setMinimumHeight(target)
+                    self.updateGeometry()
+                    parent = self.parentWidget()
+                    parent_layout = parent.layout() if parent is not None else None
+                    if parent_layout is not None:
+                        parent_layout.invalidate()
+                        parent_layout.activate()
             except RuntimeError:
-                return
-        target = max(120, int(height))
-        try:
-            if self.minimumHeight() != target:
-                self.setMinimumHeight(target)
-        except RuntimeError:
-            pass
+                pass
+        finally:
+            self._height_syncing = False
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -3128,6 +3515,10 @@ def default_event_handler(
     elif event_type in {"刷新主页", "刷新页面"}:
         if ctx.reload_callback:
             ctx.reload_callback()
+    elif event_type in {"刷新文本", "刷新正文"}:
+        # 只换正文文字，不重新加载页面/触发加载遮罩。
+        if ctx.text_refresh_callback:
+            ctx.text_refresh_callback(raw, source)
     elif event_type == "打开帮助":
         # PCL 的“打开帮助”既可能打开网页，也可能打开本地帮助文件。
         if raw.startswith(("http://", "https://")):

@@ -10,17 +10,24 @@ from ui.pcl_home.presets import (
 
 
 class PresetTableTests(unittest.TestCase):
-    def test_all_25_indexes_and_21_visible(self):
-        self.assertEqual(len(PRESETS), 25)
+    def test_remaining_24_indexes_and_18_visible(self):
+        # 「你知道吗？」预设已删除，保留其余 PCL 编号。
+        self.assertEqual(len(PRESETS), 24)
         self.assertEqual(
             {preset.pcl_index for preset in PRESETS},
-            set(range(25)),
+            set(range(1, 25)),
         )
-        self.assertEqual(len(visible_presets()), 21)
+        self.assertEqual(len(visible_presets()), 18)
         disabled = {
             preset.pcl_index for preset in PRESETS if not preset.enabled
         }
-        self.assertEqual(disabled, {3, 7, 8, 10})
+        self.assertEqual(disabled, {3, 7, 8, 9, 10, 12})
+        self.assertIsNone(by_key('hint'))
+        self.assertIsNone(by_pcl_index(0))
+        # 带明显 PCL 专属标题的预设不出现在设置列表中。
+        self.assertNotIn(
+            'pcl', ' '.join(p.title for p in visible_presets()).lower()
+        )
 
     def test_keys_are_unique_and_stable(self):
         keys = [preset.key for preset in PRESETS]

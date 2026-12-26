@@ -1,8 +1,9 @@
-from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QStackedWidget, QListWidgetItem, QLabel, QMessageBox, QApplication, QPushButton, QGraphicsOpacityEffect, QFrame, QDialog)
-from PySide6.QtCore import (Qt, QPoint, QPropertyAnimation, QVariantAnimation, QEasingCurve, QTimer, QSize, QEvent, QRect, QRectF, Slot)
+from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QStackedWidget, QListWidgetItem, QLabel, QMessageBox, QApplication, QPushButton, QGraphicsOpacityEffect, QFrame, QDialog, QMenu)
+from PySide6.QtCore import (Qt, QPoint, Property, QPropertyAnimation, QVariantAnimation, QEasingCurve, QTimer, QSize, QEvent, QRect, QRectF, Slot)
 from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPainterPath, QPixmap, QRegion
 import os
 import time
+from datetime import datetime, time as datetime_time, timedelta
 from pathlib import Path
 from core.app_font import ui_font
 from core.background import get_settings
@@ -13,7 +14,7 @@ from ui.widgets.media_button import MediaButton
 from ui.widgets.title_bar import WindowTitleBar
 from ui.widgets.no_wheel import WheelGuard
 from ui.widgets.background_widget import BackgroundWidget
-from ui.widgets.snow_effect import SnowOverlay
+from ui.widgets.snow_effect import FestivalDecorOverlay, SnowOverlay
 from ui.widgets.fireworks_effect import TitleFireworksOverlay
 from ui.widgets.window_border import WindowBorderOverlay
 from ui.widgets.window_resize import WindowResizeOverlay
@@ -25,7 +26,8 @@ from ui.theme import ThemeManager
 from core.build_info import BUILD_LABEL, RELEASE_BUILD, RESOURCE_PACK_SEQUENCE, EXECUTABLE_BUILD
 from core.release_info import CURRENT_VERSION
 from core.seasonal import (
-    fireworks_season_id, is_fireworks_period, is_snow_period,
+    fireworks_season_id, is_christmas, is_fireworks_period,
+    is_snow_period, is_spring_festival_period, next_season_boundary,
     snow_season_id,
 )
 from core.taskbar_progress import taskbar_progress
@@ -68,6 +70,18 @@ def _seasonal_effect_default_enabled(effect: str, available: bool) -> bool:
         return True
 
 
+def _ms_until_season_boundary(now: datetime | None = None) -> int:
+    """距离下一个节日特效边界（0 点、18 点、次日 6 点）的毫秒数。"""
+
+    now = now or datetime.now()
+    try:
+        boundary = next_season_boundary(now)
+    except Exception:
+        next_day = (now + timedelta(days=1)).date()
+        boundary = datetime.combine(next_day, datetime_time.min)
+    return max(1000, int((boundary - now).total_seconds() * 1000) + 1200)
+
+
 class _DepthOverlay(QWidget):
     '''轻量压暗遮罩；替代会整棵控件树离屏重绘的 QGraphicsColorizeEffect。'''
 
@@ -94,6 +108,52 @@ class _DepthOverlay(QWidget):
             return
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(0, 0, 0, self._alpha))
+        painter.end()
+
+
+class _PageFadeOverlay(QWidget):
+    '''页面切换暗色淡出遮罩：自绘透明度，替代整页离屏纹理。'''
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._opacity = 0.0
+        self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WA_NoSystemBackground, True)
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setStyleSheet('background: transparent;')
+        self.hide()
+
+    def get_opacity(self):
+        return self._opacity
+
+    def set_opacity(self, value):
+        self._opacity = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    opacity = Property(float, get_opacity, set_opacity)
+
+    def paintEvent(self, event):
+        if self._opacity <= 0.001:
+            return
+        rect = self.rect()
+        width, height = rect.width(), rect.height()
+        if width <= 0 or height <= 0:
+            return
+        radius = 14.0
+        path = QPainterPath()
+        path.moveTo(0, 0)
+        path.lineTo(max(0.0, width - radius), 0)
+        path.quadTo(width, 0, width, min(radius, height / 2.0))
+        path.lineTo(width, max(radius, height - radius))
+        path.quadTo(width, height, max(0.0, width - radius), height)
+        path.lineTo(0, height)
+        path.closeSubpath()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.fillPath(
+            path,
+            QColor(18, 23, 23, int(round(225 * self._opacity))),
+        )
         painter.end()
 
 
@@ -154,6 +214,7 @@ class MainWindow(QMainWindow):
         self._was_minimized = False
         self._restore_animation_pending = False
         self._minimize_animator = None
+        self._close_animator = None
         self._perf_timer = None
         self._perf_last = 0.0
         self._perf_started_at = 0.0
@@ -323,6 +384,17 @@ class MainWindow(QMainWindow):
         self._update_snow_button()
         self._update_fireworks_button()
         self.media_row = media_row
+        self._festival_menu = None
+        for menu_host in (self.left_panel, self.nav_list, media_row):
+            try:
+                menu_host.setContextMenuPolicy(Qt.CustomContextMenu)
+                menu_host.customContextMenuRequested.connect(
+                    lambda pos, host=menu_host: self._show_festival_menu(
+                        host.mapToGlobal(pos)
+                    )
+                )
+            except Exception:
+                pass
         left_layout.addWidget(media_row)
         self.status_label = QLabel(f'V{CURRENT_VERSION}')
         self.status_label.setStyleSheet('color:#A8C8C8; font-weight:500; background:transparent;')
@@ -381,6 +453,9 @@ class MainWindow(QMainWindow):
         # 只保留 currentItemChanged：鼠标点击、键盘导航和程序化选中都走同一
         # 入口，避免 itemClicked 再触发一次页面切换/扫描。
         self.nav_list.currentItemChanged.connect(self._on_page_changed)
+        self.festival_decor = FestivalDecorOverlay(self.central)
+        self.festival_decor.setGeometry(self.central.rect())
+        self.festival_decor.lower()
         self.snow_overlay = SnowOverlay(self.central)
         self.snow_overlay.setGeometry(self.central.rect())
         self.snow_overlay.set_active(self._snow_available and self._snow_enabled)
@@ -388,10 +463,11 @@ class MainWindow(QMainWindow):
         self.title_bar.attach_fireworks(self.fireworks_overlay)
         self._update_fireworks_button()
         self.fireworks_overlay.set_active(self._fireworks_available and self._fireworks_enabled)
+        self._refresh_festival_decor()
         self._snow_check_timer = QTimer(self)
-        self._snow_check_timer.setInterval(30 * 60 * 1000)
-        self._snow_check_timer.timeout.connect(self._refresh_snow_season)
-        self._snow_check_timer.start()
+        self._snow_check_timer.setSingleShot(True)
+        self._snow_check_timer.timeout.connect(self._on_snow_check_timer)
+        self._schedule_snow_check()
         self._schedule_startup_tasks()
         QTimer.singleShot(800, self._apply_window_mask)
 
@@ -624,11 +700,6 @@ class MainWindow(QMainWindow):
             self._sidebar_expanded_width
             if expanded else self._sidebar_collapsed_width
         )
-        # 动画期间冻结背景视频帧；否则每帧都会重绘视频，侧栏动画明显掉帧。
-        try:
-            self.central.freeze_video_updates(animate)
-        except AttributeError:
-            pass
         self._animate_sidebar_spacer(
             target_width, animate,
             190 if expanded else 160,
@@ -693,10 +764,6 @@ class MainWindow(QMainWindow):
 
     def _on_sidebar_anim_finished(self, expanded: bool):
         self._sidebar_anim = None
-        try:
-            self.central.freeze_video_updates(False)
-        except AttributeError:
-            pass
         target_width = (
             self._sidebar_expanded_width
             if expanded else self._sidebar_collapsed_width
@@ -720,33 +787,61 @@ class MainWindow(QMainWindow):
 
     def _media_button_targets(self, width):
         total = max(0, int(width))
-        buttons = [
-            button for button in (
-                self.video_toggle_btn,
-                self.music_toggle_btn,
-                getattr(self, 'snow_toggle_btn', None),
-                getattr(self, 'fireworks_toggle_btn', None),
-            )
-            if button is not None and button.isVisible()
-        ]
-        if not buttons:
+
+        def _visible(*buttons):
+            return [
+                button for button in buttons
+                if button is not None and button.isVisible()
+            ]
+
+        # 固定 2×2 田字布局：上排雪花/烟花，下排视频/音乐；
+        # 侧栏展开和收起都保持同样的两行对齐，不再横排。
+        top_buttons = _visible(
+            getattr(self, 'snow_toggle_btn', None),
+            getattr(self, 'fireworks_toggle_btn', None),
+        )[:2]
+        bottom_buttons = _visible(
+            self.video_toggle_btn, self.music_toggle_btn
+        )[:2]
+        if not top_buttons and not bottom_buttons:
             return []
         button_w = max(1, int(self.video_toggle_btn.width()))
-        gap = 2 if len(buttons) >= 3 else 6
-        group_width = button_w * len(buttons) + gap * (len(buttons) - 1)
-        start = max(0, (total - group_width) // 2)
-        return [
-            (button, start + index * (button_w + gap))
-            for index, button in enumerate(buttons)
-        ]
+        button_h = max(1, int(self.video_toggle_btn.height()))
+        total_visible = len(top_buttons) + len(bottom_buttons)
+        gap = 2 if total_visible >= 3 else 6
+        targets = []
+        y = 0
+        for row_buttons in (top_buttons, bottom_buttons):
+            if not row_buttons:
+                continue
+            row_width = (
+                button_w * len(row_buttons)
+                + gap * (len(row_buttons) - 1)
+            )
+            start = max(0, (total - row_width) // 2)
+            for col, button in enumerate(row_buttons):
+                targets.append((button, start + col * (button_w + gap), y))
+            y += button_h + gap
+        return targets
+
+    @staticmethod
+    def _media_targets_height(targets):
+        return max(
+            (int(y) + max(1, int(button.height())) for button, _x, y in targets),
+            default=0,
+        )
 
     def _position_media_buttons(self, width=None):
         if not hasattr(self, 'media_row'):
             return
         total = width if width is not None else self.left_panel.width()
-        for button, x in self._media_button_targets(total):
-            button.move(x, 0)
+        targets = self._media_button_targets(total)
+        for button, x, y in targets:
+            button.move(x, y)
+        height = self._media_targets_height(targets)
         try:
+            if height > 0:
+                self.media_row.setFixedHeight(height)
             self.media_row.update()
             self.left_panel.update()
         except RuntimeError:
@@ -762,15 +857,29 @@ class MainWindow(QMainWindow):
                 pass
         self._media_button_anims = []
         targets = self._media_button_targets(target_width)
+        target_height = self._media_targets_height(targets)
+        try:
+            if target_height > 0:
+                current_height = self.media_row.height()
+                if animate and self.isVisible():
+                    # 展开/收起过程中保留较高高度，避免第二行按钮被裁切；
+                    # 动画结束后的 _position_media_buttons 会收回最终高度。
+                    self.media_row.setFixedHeight(
+                        max(current_height, target_height)
+                    )
+                else:
+                    self.media_row.setFixedHeight(target_height)
+        except RuntimeError:
+            pass
         if not animate or not self.isVisible():
-            for button, x in targets:
-                button.move(x, 0)
+            for button, x, y in targets:
+                button.move(x, y)
             return
-        for button, x in targets:
+        for button, x, y in targets:
             animation = QPropertyAnimation(button, b'pos', self)
             animation.setDuration(int(duration))
             animation.setStartValue(button.pos())
-            animation.setEndValue(QPoint(x, 0))
+            animation.setEndValue(QPoint(x, y))
             animation.setEasingCurve(QEasingCurve.OutCubic)
             animation.valueChanged.connect(
                 lambda _value: (self.media_row.update(), self.left_panel.update())
@@ -786,10 +895,6 @@ class MainWindow(QMainWindow):
             if self._sidebar_anim is not None:
                 self._sidebar_anim.stop()
                 self._sidebar_anim = None
-                try:
-                    self.central.freeze_video_updates(False)
-                except AttributeError:
-                    pass
             width = (
                 self._sidebar_expanded_width
                 if self._sidebar_expanded
@@ -1262,24 +1367,166 @@ class MainWindow(QMainWindow):
         button = getattr(self, 'snow_toggle_btn', None)
         if button is None:
             return
-        button.setVisible(bool(getattr(self, '_snow_available', False)))
+        available = bool(getattr(self, '_snow_available', False))
+        button.setVisible(available)
         enabled = bool(getattr(self, '_snow_enabled', True))
         set_button_icon(button, 'snow' if enabled else 'snow_off', 16, '#e6edf3')
-        button.setToolTip('关闭节日雪花粒子' if enabled else '开启节日雪花粒子')
+        button.setToolTip(
+            '关闭节日雪花粒子' if enabled else '开启节日雪花粒子'
+        )
+        sync_menu = getattr(self, '_sync_festival_menu', None)
+        if callable(sync_menu):
+            sync_menu()
 
     def _update_fireworks_button(self):
         button = getattr(self, 'fireworks_toggle_btn', None)
         if button is None:
             return
-        button.setVisible(bool(getattr(self, '_fireworks_available', False)))
+        available = bool(getattr(self, '_fireworks_available', False))
+        button.setVisible(available)
         enabled = bool(getattr(self, '_fireworks_enabled', True))
         set_button_icon(button, 'firework' if enabled else 'firework_off', 16, '#e6edf3')
-        button.setToolTip('关闭节日烟花' if enabled else '开启节日烟花')
+        button.setToolTip(
+            '关闭节日烟花' if enabled else '开启节日烟花'
+        )
+        sync_menu = getattr(self, '_sync_festival_menu', None)
+        if callable(sync_menu):
+            sync_menu()
+
+    def _refresh_festival_decor(self):
+        decor = getattr(self, 'festival_decor', None)
+        if decor is None:
+            return
+        snow_on = bool(
+            getattr(self, '_snow_enabled', False)
+            and getattr(self, '_snow_available', False)
+        )
+        fireworks_on = bool(
+            getattr(self, '_fireworks_enabled', False)
+            and getattr(self, '_fireworks_available', False)
+        )
+        mode = ''
+        try:
+            if is_christmas():
+                # 雪花开关同步圣诞彩蛋装饰
+                if snow_on:
+                    mode = 'christmas'
+            elif is_spring_festival_period():
+                # 春节彩蛋覆盖整个春节假期；雪花或烟花开启时都显示。
+                if snow_on or fireworks_on:
+                    mode = 'spring'
+        except Exception:
+            mode = ''
+        try:
+            if hasattr(self, 'title_bar') and hasattr(decor, 'set_top_inset'):
+                decor.set_top_inset(self.title_bar.height())
+            decor.set_mode(mode)
+            decor.setGeometry(self.central.rect())
+            decor.lower()
+        except Exception:
+            pass
+
+    def _build_festival_menu(self, parent=None):
+        '''节日彩蛋菜单；两个复选开关与底部按钮/装饰状态保持同步。'''
+
+        menu = QMenu(parent if isinstance(parent, QWidget) else None)
+        menu.setTitle('节日彩蛋')
+        menu.setProperty('_theme_default_menu', True)
+        try:
+            menu.addSection('节日彩蛋')
+        except Exception:
+            pass
+        snow_available = bool(getattr(self, '_snow_available', False))
+        snow_action = menu.addAction('雪花（圣诞彩蛋）')
+        snow_action.setCheckable(True)
+        snow_action.setVisible(snow_available)
+        snow_action.setEnabled(snow_available)
+        snow_action.setChecked(
+            bool(getattr(self, '_snow_enabled', False)) and snow_available
+        )
+        snow_action.triggered.connect(
+            lambda checked: self._set_snow_effect_enabled(bool(checked))
+        )
+        fireworks_available = bool(
+            getattr(self, '_fireworks_available', False)
+        )
+        fireworks_action = menu.addAction('烟花（春节彩蛋）')
+        fireworks_action.setCheckable(True)
+        fireworks_action.setVisible(fireworks_available)
+        fireworks_action.setEnabled(fireworks_available)
+        fireworks_action.setChecked(
+            bool(getattr(self, '_fireworks_enabled', False))
+            and fireworks_available
+        )
+        fireworks_action.triggered.connect(
+            lambda checked: self._set_fireworks_effect_enabled(bool(checked))
+        )
+        menu._snow_action = snow_action
+        menu._fireworks_action = fireworks_action
+        return menu
+
+    def _sync_festival_menu(self):
+        menu = getattr(self, '_festival_menu', None)
+        if menu is None:
+            return
+        try:
+            snow_available = bool(getattr(self, '_snow_available', False))
+            snow_action = getattr(menu, '_snow_action', None)
+            if snow_action is not None:
+                snow_action.setVisible(snow_available)
+                snow_action.setEnabled(snow_available)
+                snow_action.setChecked(
+                    bool(getattr(self, '_snow_enabled', False))
+                    and snow_available
+                )
+            fireworks_available = bool(
+                getattr(self, '_fireworks_available', False)
+            )
+            fireworks_action = getattr(menu, '_fireworks_action', None)
+            if fireworks_action is not None:
+                fireworks_action.setVisible(fireworks_available)
+                fireworks_action.setEnabled(fireworks_available)
+                fireworks_action.setChecked(
+                    bool(getattr(self, '_fireworks_enabled', False))
+                    and fireworks_available
+                )
+        except RuntimeError:
+            self._festival_menu = None
+
+    def _show_festival_menu(self, global_pos=None):
+        try:
+            if self._festival_menu is not None:
+                try:
+                    self._festival_menu.close()
+                except RuntimeError:
+                    pass
+            menu = self._build_festival_menu(self)
+            self._festival_menu = menu
+            menu.aboutToHide.connect(
+                lambda m=menu: setattr(
+                    self, '_festival_menu',
+                    None if getattr(self, '_festival_menu', None) is m else self._festival_menu,
+                )
+            )
+            if global_pos is None:
+                global_pos = QCursor.pos()
+            menu.exec(global_pos)
+        except Exception:
+            pass
+
+    def _set_snow_effect_enabled(self, enabled):
+        if bool(enabled) != bool(getattr(self, '_snow_enabled', False)):
+            self._toggle_snow_effect()
+
+    def _set_fireworks_effect_enabled(self, enabled):
+        if bool(enabled) != bool(getattr(self, '_fireworks_enabled', False)):
+            self._toggle_fireworks_effect()
 
     def _toggle_snow_effect(self):
         if not getattr(self, '_snow_available', False):
             return
-        self._snow_enabled = not bool(getattr(self, '_snow_enabled', True))
+        enabled = not bool(getattr(self, '_snow_enabled', True))
+        self._snow_enabled = enabled
         try:
             from core.config import ConfigManager
             config = ConfigManager()
@@ -1291,6 +1538,24 @@ class MainWindow(QMainWindow):
         if hasattr(self, 'snow_overlay'):
             self.snow_overlay.set_enabled(self._snow_enabled)
         self._update_snow_button()
+        self._refresh_festival_decor()
+
+    def _schedule_snow_check(self):
+        '''在日期零点后立即复查节日特效；最多 5 分钟兜底一次。'''
+
+        try:
+            delay = _ms_until_season_boundary()
+        except Exception:
+            delay = 5 * 60 * 1000
+        delay = max(1000, min(int(delay), 5 * 60 * 1000))
+        try:
+            self._snow_check_timer.start(delay)
+        except (AttributeError, RuntimeError):
+            pass
+
+    def _on_snow_check_timer(self):
+        self._refresh_snow_season()
+        self._schedule_snow_check()
 
     def _refresh_snow_season(self):
         try:
@@ -1304,7 +1569,10 @@ class MainWindow(QMainWindow):
         fireworks_changed = fireworks_available != getattr(
             self, '_fireworks_available', False
         )
+        refresh_decor = getattr(self, '_refresh_festival_decor', None)
         if not snow_changed and not fireworks_changed:
+            if callable(refresh_decor):
+                refresh_decor()
             return
         if snow_changed:
             self._snow_available = snow_available
@@ -1312,6 +1580,8 @@ class MainWindow(QMainWindow):
                 self._snow_enabled = _seasonal_effect_default_enabled(
                     'snow', True
                 )
+            else:
+                self._snow_enabled = False
             self._update_snow_button()
             if hasattr(self, 'snow_overlay'):
                 self.snow_overlay.set_active(
@@ -1323,18 +1593,25 @@ class MainWindow(QMainWindow):
                 self._fireworks_enabled = _seasonal_effect_default_enabled(
                     'fireworks', True
                 )
+            else:
+                self._fireworks_enabled = False
             self._update_fireworks_button()
             if hasattr(self, 'fireworks_overlay'):
                 self.fireworks_overlay.set_active(
                     fireworks_available and self._fireworks_enabled
                 )
-        self._position_media_buttons()
+        if callable(refresh_decor):
+            refresh_decor()
+        refresh_buttons = getattr(self, '_position_media_buttons', None)
+        if callable(refresh_buttons):
+            refresh_buttons()
         self._update_media_buttons()
 
     def _toggle_fireworks_effect(self):
         if not getattr(self, '_fireworks_available', False):
             return
-        self._fireworks_enabled = not bool(getattr(self, '_fireworks_enabled', True))
+        enabled = not bool(getattr(self, '_fireworks_enabled', True))
+        self._fireworks_enabled = enabled
         try:
             from core.config import ConfigManager
             config = ConfigManager()
@@ -1352,6 +1629,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, 'fireworks_overlay'):
             self.fireworks_overlay.set_enabled(self._fireworks_enabled)
         self._update_fireworks_button()
+        self._refresh_festival_decor()
 
     def _toggle_background_video(self):
         self.central.toggle_video()
@@ -1612,6 +1890,11 @@ class MainWindow(QMainWindow):
         elif event_type == QEvent.ApplicationDeactivate:
             self._pause_background_media()
         elif event_type == QEvent.ApplicationActivate:
+            if not getattr(self, '_closing', False):
+                try:
+                    self._refresh_snow_season()
+                except Exception:
+                    pass
             self._resume_background_media()
         elif event_type == QEvent.Show and 0.0 < getattr(self, '_ui_scale', 0.0) < 0.999:
             try:
@@ -1626,11 +1909,11 @@ class MainWindow(QMainWindow):
                 pass
         return False
 
-    def _cancel_minimize_animation(self):
+    def _cancel_minimize_animation(self, keep_hidden=False):
         animator = getattr(self, '_minimize_animator', None)
         if animator is not None:
             try:
-                animator.cancel()
+                animator.cancel(keep_hidden=keep_hidden)
             except Exception:
                 pass
 
@@ -1640,7 +1923,8 @@ class MainWindow(QMainWindow):
         self._was_minimized = False
         if getattr(self, '_closing', False) or self.isMinimized():
             return
-        self._cancel_minimize_animation()
+        # 恢复瞬间真实窗口仍保持透明，直到覆盖层动画接管，避免 flashed。
+        self._cancel_minimize_animation(keep_hidden=True)
         self._restore_animation_pending = True
         if self.isVisible():
             self._start_restore_animation()
@@ -1677,6 +1961,20 @@ class MainWindow(QMainWindow):
             if self.isMinimized():
                 self._was_minimized = True
                 self._restore_animation_pending = False
+                animator = getattr(self, '_minimize_animator', None)
+                if animator is not None:
+                    try:
+                        if animator.is_restoring():
+                            self._cancel_minimize_animation()
+                    except Exception:
+                        pass
+                # 直接通过系统/任务栏最小化时也保持透明，恢复时由覆盖层
+                # 动画接管，不会先在桌面闪出完整窗口。
+                try:
+                    if abs(float(self.windowOpacity())) > 0.001:
+                        self.setWindowOpacity(0.0)
+                except Exception:
+                    pass
                 self._pause_background_media()
             else:
                 was_minimized = bool(getattr(self, '_was_minimized', False))
@@ -1723,22 +2021,21 @@ class MainWindow(QMainWindow):
             pass
 
     def begin_window_interaction(self):
+        '''记录窗口拖动/缩放状态；只用于临时降低重绘成本，不暂停视频和动画。'''
+
         self._window_interaction_count = max(
             0, int(getattr(self, '_window_interaction_count', 0))
         ) + 1
-        try:
-            self.central.set_interaction_paused(True)
-        except Exception:
-            pass
 
     def end_window_interaction(self):
         self._window_interaction_count = max(
             0, int(getattr(self, '_window_interaction_count', 0)) - 1
         )
         if self._window_interaction_count == 0:
+            # 交互期间的快速缩放绘制结束后，用正常质量重绘一次当前页面。
             try:
-                self.central.set_interaction_paused(False)
-            except Exception:
+                self.central.update()
+            except RuntimeError:
                 pass
 
     def pump_window_events(self):
@@ -2146,18 +2443,8 @@ class MainWindow(QMainWindow):
     def _ensure_page_fade_overlay(self):
         if self._page_fade_overlay is not None:
             return
-        overlay = QWidget(self.page_stack)
-        overlay.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-        overlay.setAttribute(Qt.WA_StyledBackground, True)
-        overlay.setStyleSheet(
-            'background: rgba(18,23,23,225);'
-            ' border-top-right-radius: 14px;'
-            ' border-bottom-right-radius: 14px;'
-        )
-        overlay.hide()
-        effect = QGraphicsOpacityEffect(overlay)
-        overlay.setGraphicsEffect(effect)
-        anim = QPropertyAnimation(effect, b'opacity', self)
+        overlay = _PageFadeOverlay(self.page_stack)
+        anim = QPropertyAnimation(overlay, b'opacity', self)
         anim.setDuration(180)
         anim.setEasingCurve(QEasingCurve.OutCubic)
         anim.finished.connect(overlay.hide)
@@ -2181,11 +2468,9 @@ class MainWindow(QMainWindow):
         if overlay is None or anim is None:
             return
         overlay.setGeometry(self.page_stack.rect())
+        overlay.set_opacity(1.0)
         overlay.show()
         overlay.raise_()
-        effect = overlay.graphicsEffect()
-        if effect is not None:
-            effect.setOpacity(1.0)
         anim.stop()
         anim.setStartValue(1.0)
         anim.setEndValue(0.0)
@@ -2264,6 +2549,10 @@ class MainWindow(QMainWindow):
         try:
             if self.snow_overlay.isVisible():
                 self.snow_overlay.raise_()
+            if hasattr(self, 'festival_decor'):
+                self.festival_decor.setGeometry(self.central.rect())
+                self.festival_decor.set_top_inset(self.title_bar.height())
+                self.festival_decor.lower()
             if hasattr(self, 'resize_overlay'):
                 self.resize_overlay.raise_()
         except Exception:
@@ -2286,6 +2575,9 @@ class MainWindow(QMainWindow):
             self.snow_overlay.setGeometry(self.central.rect())
             if self.snow_overlay.isVisible():
                 self.snow_overlay.raise_()
+            if hasattr(self, 'festival_decor'):
+                self.festival_decor.setGeometry(self.central.rect())
+                self.festival_decor.lower()
         except Exception:
             pass
         self._update_sidebar_geometry()
@@ -2403,11 +2695,6 @@ class MainWindow(QMainWindow):
 
     def showMinimized(self):
         self._restore_animation_pending = False
-        try:
-            if abs(float(self.windowOpacity()) - 1.0) > 0.001:
-                self.setWindowOpacity(1.0)
-        except Exception:
-            pass
         if (
             getattr(self, '_closing', False)
             or self.isMinimized()
@@ -2415,6 +2702,11 @@ class MainWindow(QMainWindow):
         ):
             super().showMinimized()
             return
+        try:
+            if abs(float(self.windowOpacity()) - 1.0) > 0.001:
+                self.setWindowOpacity(1.0)
+        except Exception:
+            pass
         try:
             from ui.widgets.minimize_animation import MinimizeAnimator
             animator = getattr(self, '_minimize_animator', None)
@@ -2473,6 +2765,9 @@ class MainWindow(QMainWindow):
             self.snow_overlay.setGeometry(self.central.rect())
             if self.snow_overlay.isVisible():
                 self.snow_overlay.raise_()
+            if hasattr(self, 'festival_decor'):
+                self.festival_decor.setGeometry(self.central.rect())
+                self.festival_decor.lower()
         except Exception:
             pass
         self._update_sidebar_geometry()
@@ -2856,9 +3151,34 @@ class MainWindow(QMainWindow):
         self._flush_exit_state()
         os._exit(0)
 
+    def _finalize_close(self):
+        '''关闭动画结束后真正退出：释放单实例、媒体设备并落盘。'''
+
+        try:
+            from core.single_instance import release_single_instance
+            release_single_instance()
+        except Exception:
+            pass
+        # 先停止并释放背景视频/音乐设备，再落盘退出。这里只做
+        # stop/deleteLater，不再走 app.quit/processEvents/线程 terminate，
+        # 避免 Qt/WMF 析构在部分驱动上卡住整个进程。
+        try:
+            self.shutdown_media()
+        except Exception:
+            pass
+        try:
+            taskbar_progress.shutdown()
+        except Exception:
+            pass
+        try:
+            self._flush_exit_state()
+        except Exception:
+            pass
+        os._exit(0)
+
     def closeEvent(self, event):
         if getattr(self, '_closing', False):
-            super().closeEvent(event)
+            event.ignore()
             return
         self._cancel_minimize_animation()
         try:
@@ -2879,32 +3199,39 @@ class MainWindow(QMainWindow):
                 if reply != QMessageBox.Yes:
                     event.ignore()
                     return
-            self._closing = True
-            try:
-                from core.config import ConfigManager
-                config = ConfigManager()
-                config.set('launcher_window_width', int(self.width()), auto_save=False)
-                config.set('launcher_window_height', int(self.height()), auto_save=False)
-                config.save()
-            except Exception:
-                pass
-            from core.single_instance import release_single_instance
-            release_single_instance()
-            # 先停止并释放背景视频/音乐设备，再落盘退出。这里只做
-            # stop/deleteLater，不再走 app.quit/processEvents/线程 terminate，
-            # 避免 Qt/WMF 析构在部分驱动上卡住整个进程。
-            try:
-                self.shutdown_media()
-            except Exception:
-                pass
-            try:
-                taskbar_progress.shutdown()
-            except Exception:
-                pass
-            self._flush_exit_state()
-            os._exit(0)
         except Exception:
             pass
-        super().closeEvent(event)
+        self._closing = True
+        self._restore_animation_pending = False
+        try:
+            from core.config import ConfigManager
+            config = ConfigManager()
+            config.set('launcher_window_width', int(self.width()), auto_save=False)
+            config.set('launcher_window_height', int(self.height()), auto_save=False)
+            config.save()
+        except Exception:
+            pass
+        # 关闭动画期间就释放单实例锁，用户立即重新打开启动器不会被
+        # 已进入关闭流程的旧进程拦住。
+        try:
+            from core.single_instance import release_single_instance
+            release_single_instance()
+        except Exception:
+            pass
+        started = False
+        try:
+            from ui.widgets.close_animation import CloseWindowAnimator
+            animator = getattr(self, '_close_animator', None)
+            if animator is None:
+                animator = CloseWindowAnimator(self)
+                self._close_animator = animator
+            started = animator.start(self._finalize_close)
+        except Exception:
+            started = False
+        if started:
+            event.ignore()
+            return
+        # 动画不可用（隐藏/最小化/远程桌面等）时直接完成关闭流程。
+        self._finalize_close()
 
 

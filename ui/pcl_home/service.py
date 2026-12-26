@@ -171,11 +171,12 @@ class _Worker(QThread):
     done = Signal(object)
 
     def __init__(self, settings: HomeSettings, launcher_dir: Path, cache_dir: Path,
-                 parent: QObject | None = None):
+                 parent: QObject | None = None, force: bool = False):
         super().__init__(parent)
         self.settings = settings
         self.launcher_dir = Path(launcher_dir)
         self.cache_dir = Path(cache_dir)
+        self.force = bool(force)
         self._cancelled = False
 
     def cancel(self) -> None:
@@ -222,7 +223,9 @@ class _Worker(QThread):
                 for raw_url in (preset.url, *preset.fallback_urls)
                 if raw_url
             ]
-            return self._online_many(urls, HomeMode.PRESET, preset)
+            return self._online_many(
+                urls, HomeMode.PRESET, preset, force=self.force
+            )
 
         if s.mode == HomeMode.ONLINE:
             url = replace_variables(
@@ -230,7 +233,9 @@ class _Worker(QThread):
                 {**s.variables, "variables": s.variables, "setup": s.setup},
                 url_mode=True,
             )
-            return self._online(url, HomeMode.ONLINE, None)
+            return self._online(
+                url, HomeMode.ONLINE, None, force=self.force
+            )
 
         return HomeContent("", "", s.mode, error=f"未知主页模式：{s.mode}")
 
@@ -238,14 +243,15 @@ class _Worker(QThread):
     # 网络
     # ------------------------------------------------------------------
     def _online_many(self, urls: list[str], mode: HomeMode,
-                     preset: PclHomePreset | None) -> HomeContent:
+                     preset: PclHomePreset | None,
+                     force: bool = False) -> HomeContent:
         """按顺序尝试主地址与镜像；全部失败时返回最后一个错误。"""
 
         last: HomeContent | None = None
         cached_fallback: HomeContent | None = None
         errors: list[str] = []
         for url in urls:
-            result = self._online(url, mode, preset)
+            result = self._online(url, mode, preset, force=force)
             if result.text and not result.error:
                 return result
             if result.text and result.error:
@@ -269,7 +275,8 @@ class _Worker(QThread):
         return last
 
     def _online(self, url: str, mode: HomeMode,
-                preset: PclHomePreset | None) -> HomeContent:
+                preset: PclHomePreset | None,
+                force: bool = False) -> HomeContent:
         if not url:
             return HomeContent("", url, mode, preset=preset, error="下载地址为空")
         if not url.startswith(("http://", "https://")):
@@ -285,7 +292,9 @@ class _Worker(QThread):
             "Accept": "*/*",
         })
         try:
-            return self._online_with_session(session, url, mode, preset)
+            return self._online_with_session(
+                session, url, mode, preset, force=force
+            )
         finally:
             try:
                 session.close()
@@ -293,7 +302,8 @@ class _Worker(QThread):
                 pass
 
     def _online_with_session(self, session, url: str, mode: HomeMode,
-                             preset: PclHomePreset | None) -> HomeContent:
+                             preset: PclHomePreset | None,
+                             force: bool = False) -> HomeContent:
         cache = self._cache_path(url)
         meta_path = self._meta_path(url)
         meta: dict[str, Any] = {}
@@ -304,17 +314,24 @@ class _Worker(QThread):
             meta = {}
 
         version = ""
-        try:
-            r = session.get(_version_url(url), timeout=12, verify=self.settings.verify_ssl)
-            if r.ok:
-                version = (r.text or "").strip()
-                if len(version) > 1000:
-                    version = ""
-        except Exception:
-            # PCL 在版本检查失败时仍然下载正文，这是它可用性的关键。
-            version = ""
+        if force:
+            # 手动刷新 / 预设页「刷新」直接重新下载正文，不能因为版本号
+            # 未变就命中缓存，否则页面内容更新后刷新看起来像没反应。
+            if meta.get("url") == url:
+                version = str(meta.get("version", "") or "")
+        else:
+            try:
+                r = session.get(_version_url(url), timeout=12, verify=self.settings.verify_ssl)
+                if r.ok:
+                    version = (r.text or "").strip()
+                    if len(version) > 1000:
+                        version = ""
+            except Exception:
+                # PCL 在版本检查失败时仍然下载正文，这是它可用性的关键。
+                version = ""
 
-        if (cache.is_file() and version and meta.get("url") == url
+        if (not force and cache.is_file() and version
+                and meta.get("url") == url
                 and meta.get("version") == version
                 and meta.get("cache_schema") == CACHE_SCHEMA):
             try:
@@ -400,13 +417,17 @@ class HomeContentService(QObject):
         self._generation = 0
         self._worker: _Worker | None = None
 
-    def load(self, settings: HomeSettings, request_id: str = "") -> None:
+    def load(self, settings: HomeSettings, request_id: str = "",
+             force: bool = False) -> None:
         self._generation += 1
         gen = self._generation
         if self._worker and self._worker.isRunning():
             self._worker.cancel()
         self.started.emit(request_id)
-        worker = _Worker(settings, self.launcher_dir, self.cache_dir, self)
+        worker = _Worker(
+            settings, self.launcher_dir, self.cache_dir, self,
+            force=force,
+        )
         self._worker = worker
 
         def on_done(result: HomeContent) -> None:

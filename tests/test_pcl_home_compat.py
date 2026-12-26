@@ -129,12 +129,12 @@ class ServiceTests(unittest.TestCase):
 
     def test_builtin_preset_uses_embedded_xaml(self):
         worker = _Worker(
-            HomeSettings(mode=HomeMode.PRESET, preset='hint'),
+            HomeSettings(mode=HomeMode.PRESET, preset='cave'),
             self.root, self.cache,
         )
         content = worker._run()
-        self.assertIn('你知道吗', content.text)
-        self.assertIn('hint', content.text + content.source)
+        self.assertIn('回声洞', content.text)
+        self.assertIn('cave', content.text + content.source)
 
     def test_online_download_cache_and_version(self):
         class Session:
@@ -344,6 +344,66 @@ class ServiceTests(unittest.TestCase):
         self.assertTrue(second.from_cache)
         self.assertIn('已显示缓存', second.error)
         self.assertIn('MyCard', second.text)
+
+    def test_force_refresh_bypasses_unchanged_version_cache(self):
+        calls = []
+
+        class Session:
+            headers = {}
+
+            def get(self, url, **kwargs):
+                calls.append(url)
+                if url.endswith('.xaml.ini'):
+                    return _Resp('v1')
+                return _Resp(SAMPLE)
+
+            def close(self):
+                pass
+
+        settings = HomeSettings(
+            mode=HomeMode.ONLINE,
+            online_url='https://example.invalid/force.xaml',
+        )
+        with patch('requests.Session', Session):
+            first = _Worker(settings, self.root, self.cache)._run()
+        self.assertIn('MyCard', first.text)
+
+        new_text = SAMPLE.replace('测试', '刷新后的内容')
+        calls.clear()
+
+        class RefreshedSession:
+            headers = {}
+
+            def get(self, url, **kwargs):
+                calls.append(url)
+                if url.endswith('.xaml.ini'):
+                    return _Resp('v1')
+                return _Resp(new_text)
+
+            def close(self):
+                pass
+
+        # 普通加载在版本号未变时仍命中缓存。
+        with patch('requests.Session', RefreshedSession):
+            cached = _Worker(settings, self.root, self.cache)._run()
+        self.assertTrue(cached.from_cache)
+        self.assertIn('测试', cached.text)
+        self.assertIn(
+            'https://example.invalid/force.xaml.ini', calls
+        )
+        self.assertNotIn('https://example.invalid/force.xaml', calls)
+
+        # 手动刷新忽略版本缓存，直接重新下载正文且不必再查版本文件。
+        calls.clear()
+        with patch('requests.Session', RefreshedSession):
+            refreshed = _Worker(
+                settings, self.root, self.cache, force=True
+            )._run()
+        self.assertFalse(refreshed.from_cache)
+        self.assertIn('刷新后的内容', refreshed.text)
+        self.assertEqual(
+            calls, ['https://example.invalid/force.xaml']
+        )
 
 
 if __name__ == '__main__':

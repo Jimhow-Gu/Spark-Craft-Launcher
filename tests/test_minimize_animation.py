@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 import unittest
 from unittest.mock import patch
 
@@ -24,6 +25,15 @@ class MinimizeAnimationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+
+    def _pump_until(self, condition, timeout=0.3):
+        end = time.time() + timeout
+        while time.time() < end:
+            self.app.processEvents()
+            if condition():
+                return True
+            time.sleep(0.005)
+        return bool(condition())
 
     def test_targets_taskbar_edge_for_each_dock_side(self):
         start = QRect(100, 100, 1000, 600)
@@ -68,6 +78,7 @@ class MinimizeAnimationTests(unittest.TestCase):
         class _FakeOverlay:
             def __init__(self, pixmap, start_rect):
                 self._opacity = 1.0
+                self._painted = True
 
             def set_frame(self, rect, opacity):
                 self._opacity = opacity
@@ -80,6 +91,9 @@ class MinimizeAnimationTests(unittest.TestCase):
 
             def repaint(self):
                 events.append('repaint')
+
+            def update(self):
+                pass
 
             def hide(self):
                 events.append('hide')
@@ -105,6 +119,7 @@ class MinimizeAnimationTests(unittest.TestCase):
         ), patch.object(animation_mod, 'MinimizeOverlay', _FakeOverlay):
             started = animator.start(lambda: events.append('minimize'))
             self.assertTrue(started)
+            self.assertTrue(self._pump_until(lambda: 'minimize' in events))
             self.assertLess(events.index('repaint'), events.index('minimize'))
             animator.cancel()
 
@@ -115,6 +130,145 @@ class MinimizeAnimationTests(unittest.TestCase):
             animator.cancel()
             self.assertIn(('opacity', 1.0), events)
             self.assertFalse(animator.is_active())
+        window.close()
+        window.deleteLater()
+
+    def test_minimize_stays_transparent_for_taskbar_restore(self):
+        events = []
+
+        class _FakeOverlay:
+            def __init__(self, pixmap, start_rect):
+                self._opacity = 1.0
+                self._painted = True
+
+            def set_frame(self, rect, opacity):
+                self._opacity = opacity
+
+            def show(self):
+                pass
+
+            def raise_(self):
+                pass
+
+            def repaint(self):
+                events.append('repaint')
+
+            def update(self):
+                pass
+
+            def hide(self):
+                pass
+
+            def close(self):
+                pass
+
+            def deleteLater(self):
+                pass
+
+        class _Window(QWidget):
+            def __init__(self):
+                super().__init__()
+                self.minimized = False
+
+            def isMinimized(self):
+                return self.minimized
+
+            def setWindowOpacity(self, opacity):
+                events.append(('opacity', round(float(opacity), 1)))
+                super().setWindowOpacity(opacity)
+
+        window = _Window()
+        window.resize(240, 160)
+        window.show()
+        self.app.processEvents()
+        animator = MinimizeAnimator(window)
+
+        def do_minimize():
+            events.append('minimize')
+            window.minimized = True
+
+        with patch.object(
+            MinimizeAnimator, '_disabled', staticmethod(lambda: False)
+        ), patch.object(animation_mod, 'MinimizeOverlay', _FakeOverlay):
+            started = animator.start(do_minimize)
+            self.assertTrue(started)
+            self.assertTrue(self._pump_until(lambda: 'minimize' in events))
+            # 先画覆盖层，再把真实窗口隐藏为透明，最后才真正最小化。
+            self.assertLess(events.index('repaint'), events.index(('opacity', 0.0)))
+            self.assertLess(events.index(('opacity', 0.0)), events.index('minimize'))
+            animator.cancel()
+            # 最小化期间保持透明，任务栏恢复时不会先闪出不透明窗口。
+            self.assertFalse(animator.is_active())
+            self.assertNotIn(('opacity', 1.0), events)
+
+            events.clear()
+            window.minimized = False
+            started = animator.start_restore()
+            self.assertTrue(started)
+            self.assertLess(events.index('repaint'), events.index(('opacity', 0.0)))
+            animator._finish()
+            self.assertIn(('opacity', 1.0), events)
+            self.assertFalse(animator.is_active())
+        window.close()
+        window.deleteLater()
+
+    def test_minimize_waits_for_overlay_first_paint(self):
+        events = []
+        overlays = []
+
+        class _FakeOverlay:
+            def __init__(self, pixmap, start_rect):
+                self._opacity = 1.0
+                self._painted = False
+                overlays.append(self)
+
+            def set_frame(self, rect, opacity):
+                self._opacity = opacity
+
+            def show(self):
+                pass
+
+            def raise_(self):
+                pass
+
+            def repaint(self):
+                pass
+
+            def update(self):
+                pass
+
+            def hide(self):
+                pass
+
+            def close(self):
+                pass
+
+            def deleteLater(self):
+                pass
+
+        class _Window(QWidget):
+            def setWindowOpacity(self, opacity):
+                events.append(('opacity', round(float(opacity), 1)))
+                super().setWindowOpacity(opacity)
+
+        window = _Window()
+        window.resize(240, 160)
+        window.show()
+        self.app.processEvents()
+        animator = MinimizeAnimator(window)
+        with patch.object(
+            MinimizeAnimator, '_disabled', staticmethod(lambda: False)
+        ), patch.object(animation_mod, 'MinimizeOverlay', _FakeOverlay):
+            started = animator.start(lambda: events.append('minimize'))
+            self.assertTrue(started)
+            # 覆盖层还没真正绘制时，不能提前隐藏/最小化主窗口。
+            self._pump_until(lambda: False, timeout=0.03)
+            self.assertNotIn('minimize', events)
+            self.assertNotIn(('opacity', 0.0), events)
+            overlays[0]._painted = True
+            self.assertTrue(self._pump_until(lambda: 'minimize' in events))
+            self.assertIn(('opacity', 0.0), events)
+            animator.cancel()
         window.close()
         window.deleteLater()
 

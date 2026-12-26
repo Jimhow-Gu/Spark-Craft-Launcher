@@ -54,6 +54,9 @@ class PclHomeHost(QWidget):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
+        # 主页容器自行把主题传给新闻页/PCL 渲染器；ThemeManager 不再
+        # 每次切换页面都扫描整棵主页控件树。
+        self.setProperty('_theme_ignore', True)
         self.launcher_dir = launcher_base_dir()
         self.cache_dir = scl_dir() / "cache" / "pcl_home"
         self._stack = QStackedWidget(self)
@@ -126,9 +129,22 @@ class PclHomeHost(QWidget):
     def refresh_current(self) -> None:
         current = self._stack.currentWidget()
         if current is self._news_page and self._news_page is not None:
-            self._news_page.show_news_home()
+            # 主页刷新是明确的手动操作，必须绕开 15 分钟自动刷新缓存。
+            self._news_page.show_news_home(force=True)
             return
         if current is self._pcl_view and self._pcl_view is not None:
+            self._pcl_view.refresh()
+            return
+        # 主页尚未构建（例如默认导航是启动页时在设置里直接点刷新）：
+        # 按当前配置构建主页并强制加载一次。
+        settings = settings_from_config()
+        if settings.mode == HomeMode.BLANK:
+            return
+        self.apply_homepage_settings(settings, force=True)
+        current = self._stack.currentWidget()
+        if current is self._news_page and self._news_page is not None:
+            self._news_page.show_news_home(force=True)
+        elif current is self._pcl_view and self._pcl_view is not None:
             self._pcl_view.refresh()
 
     def set_light(self, light: bool) -> None:

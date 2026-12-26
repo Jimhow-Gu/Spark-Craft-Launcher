@@ -13,6 +13,8 @@ from core.background import (
     is_background_video_failed, mark_background_video_failed, next_image,
 )
 from ui.design import WINDOW_DARK, WINDOW_LIGHT
+from ui.refresh_rate import current_max_refresh_rate, display_monitor
+from ui.scaling import window_interacting
 
 logger = logging.getLogger('Background')
 
@@ -76,6 +78,8 @@ class BackgroundWidget(QWidget):
         self._blur_radius = -1
         self._scaled = None
         self._scaled_key = None
+        self._auto_cache = None
+        self._auto_key = None
         self._video_player = None
         self._video_sink = None
         self._video_audio = None
@@ -87,11 +91,15 @@ class BackgroundWidget(QWidget):
         self._video_auto_cache = None
         self._video_auto_key = None
         self._freeze_updates = False
-        self._interaction_freeze = False
         self._throttled = False
         self._throttled_resume = False
-        self._video_frame_interval = 0.12
+        self._video_display_monitor = None
+        self._display_refresh_rate = current_max_refresh_rate()
+        self._video_frame_min_interval = 1.0 / max(
+            1.0, self._display_refresh_rate
+        )
         self._last_video_frame_time = 0.0
+        self._video_frames_seen = 0
         self._video_frame_ready = False
         self._video_failed_path = ''
         self._video_failure_logged = False
@@ -121,15 +129,39 @@ class BackgroundWidget(QWidget):
         if not freeze:
             self.update()
 
-    def set_interaction_paused(self, paused: bool):
-        '''拖动/缩放窗口期间暂停视频帧处理，避免主线程被帧转换卡住。'''
-
-        paused = bool(paused)
-        if paused == self._interaction_freeze:
+    def _bind_display_monitor(self) -> None:
+        try:
+            monitor = display_monitor()
+            monitor.rate_changed.connect(self._on_display_refresh_changed)
+            monitor.acquire()
+        except Exception:
             return
-        self._interaction_freeze = paused
-        if not paused and not self._freeze_updates:
-            self.update()
+        self._video_display_monitor = monitor
+        self._on_display_refresh_changed(monitor.refresh_rate())
+
+    def _unbind_display_monitor(self) -> None:
+        monitor = self._video_display_monitor
+        self._video_display_monitor = None
+        if monitor is None:
+            return
+        try:
+            monitor.rate_changed.disconnect(self._on_display_refresh_changed)
+        except Exception:
+            pass
+        try:
+            monitor.release()
+        except Exception:
+            pass
+
+    def _on_display_refresh_changed(self, rate) -> None:
+        try:
+            hz = float(rate)
+        except (TypeError, ValueError):
+            hz = 60.0
+        if not math.isfinite(hz) or hz <= 0:
+            hz = 60.0
+        self._display_refresh_rate = hz
+        self._video_frame_min_interval = 1.0 / max(1.0, hz)
 
     def set_load_throttled(self, throttled: bool):
         '''系统繁忙/主线程卡顿时暂停视频更新，优先保证界面操作流畅。'''
@@ -197,6 +229,8 @@ class BackgroundWidget(QWidget):
         self._blur_radius = -1
         self._scaled = None
         self._scaled_key = None
+        self._auto_cache = None
+        self._auto_key = None
         if fallback is None:
             return
         pix = QPixmap(str(fallback))
@@ -239,6 +273,8 @@ class BackgroundWidget(QWidget):
             self._blur_radius = -1
             self._scaled = None
             self._scaled_key = None
+            self._auto_cache = None
+            self._auto_key = None
             if new_path:
                 pix = QPixmap(new_path)
                 if not pix.isNull():
@@ -435,6 +471,7 @@ class BackgroundWidget(QWidget):
         self._stop_video()
         self._video_frame_ready = False
         self._video_failure_logged = False
+        self._bind_display_monitor()
         try:
             from PySide6.QtMultimedia import QMediaPlayer, QVideoSink
             player = QMediaPlayer(self)
@@ -590,6 +627,7 @@ class BackgroundWidget(QWidget):
             pass
 
     def _stop_video(self):
+        self._unbind_display_monitor()
         player = self._video_player
         sink = self._video_sink
         audio = self._video_audio
@@ -597,7 +635,7 @@ class BackgroundWidget(QWidget):
         self._video_black_timer.stop()
         self._video_frame_ready = False
         self._last_video_frame_time = 0.0
-        self._video_frame_interval = 0.12
+        self._video_frames_seen = 0
         self._throttled_resume = False
         self._video_player = None
         self._video_sink = None
@@ -645,10 +683,7 @@ class BackgroundWidget(QWidget):
         self._video_auto_key = None
 
     def _on_video_frame(self, frame):
-        if (
-            self._video_player is None or self._throttled
-            or self._interaction_freeze
-        ):
+        if self._video_player is None or self._throttled:
             return
         try:
             if frame is None or not frame.isValid():
@@ -657,22 +692,33 @@ class BackgroundWidget(QWidget):
             return
         if self._freeze_updates:
             return
-        # 背景视频默认约 8fps；如果单帧转换/缩放耗时过高会继续降低刷新，
-        # 避免在电脑繁忙时主线程被视频帧拖住导致界面严重卡顿。
+        # 视频按源帧率驱动；只用当前最高显示器刷新率作为上限，不做低帧率
+        # 节流，拖动/缩放窗口期间也继续播放。
         now = time.monotonic()
-        if now - self._last_video_frame_time < self._video_frame_interval:
+        min_interval = self._video_frame_min_interval
+        if (
+            self._last_video_frame_time
+            and min_interval > 0
+            and now - self._last_video_frame_time < min_interval * 0.75
+        ):
             return
         self._last_video_frame_time = now
-        started = now
         try:
             image = frame.toImage()
             if image.isNull():
                 return
-            if self._is_black_image(image):
-                # 全黑帧不覆盖 fallback；持续黑帧由 1.8 秒定时器判定失败。
-                if not self._video_black_timer.isActive():
-                    self._video_black_timer.start()
-                return
+            self._video_frames_seen += 1
+            # 黑帧检测只用于首帧失败判定，之后低频抽查，避免每个视频
+            # 帧在 Python 里逐像素扫描拖慢高帧率播放。
+            if (
+                not self._video_frame_ready
+                or self._video_frames_seen % 120 == 0
+            ):
+                if self._is_black_image(image):
+                    # 全黑帧不覆盖 fallback；持续黑帧由 1.8 秒定时器判定失败。
+                    if not self._video_black_timer.isActive():
+                        self._video_black_timer.start()
+                    return
             # 收到正常帧后取消黑帧判定，再恢复视频帧。
             self._video_black_timer.stop()
             self._video_frame_ready = True
@@ -689,15 +735,6 @@ class BackgroundWidget(QWidget):
             self._video_image = image
             self._invalidate_video_cache()
             self.update()
-            cost = time.monotonic() - started
-            if cost > 0.035:
-                self._video_frame_interval = min(
-                    0.6, max(0.12, cost * 4.0)
-                )
-            else:
-                self._video_frame_interval = max(
-                    0.12, self._video_frame_interval * 0.985
-                )
         except Exception:
             return
 
@@ -721,8 +758,8 @@ class BackgroundWidget(QWidget):
     def resizeEvent(self, event):
         self._scaled = None
         self._scaled_key = None
-        self._video_auto_cache = None
-        self._video_auto_key = None
+        # 保留上一尺寸的缩放缓存：拖动/缩放窗口期间先用它做快速拉伸，
+        # 交互结束后正常绘制会按新尺寸重新生成并替换缓存。
         super().resizeEvent(event)
 
     def _video_source_pixmap(self, blur: int) -> QPixmap:
@@ -746,6 +783,19 @@ class BackgroundWidget(QWidget):
         )
         self._video_auto_cache = scaled
         self._video_auto_key = key
+        return scaled
+
+    def _static_auto_pixmap(self, source: QPixmap, size) -> QPixmap:
+        '''静态背景图按窗口尺寸缓存缩放结果，窗口重绘不再每帧缩放大图。'''
+
+        key = (source.cacheKey(), int(size.width()), int(size.height()))
+        if self._auto_cache is not None and self._auto_key == key:
+            return self._auto_cache
+        scaled = source.scaled(
+            size, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation
+        )
+        self._auto_cache = scaled
+        self._auto_key = key
         return scaled
 
     def _scaled_source(self) -> QPixmap:
@@ -812,16 +862,46 @@ class BackgroundWidget(QWidget):
                 painter.fillRect(rect, gradient)
 
     def paintEvent(self, event):
+        interacting = window_interacting(self)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
-        painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
+        # 缩放期间静态背景先用已缓存纹理快速拉伸；视频背景始终绘制
+        # 最新帧（只临时关闭平滑缩放），不会因为拖动窗口而暂停。
+        painter.setRenderHint(
+            QPainter.SmoothPixmapTransform, not interacting
+        )
         rect = self.rect()
-        clip_path = QPainterPath()
-        clip_path.addRoundedRect(QRectF(rect), 14, 14)
-        painter.setClipPath(clip_path)
+        clip_key = (rect.width(), rect.height())
+        if getattr(self, '_clip_key', None) != clip_key:
+            clip_path = QPainterPath()
+            clip_path.addRoundedRect(QRectF(rect), 14, 14)
+            self._clip_path = clip_path
+            self._clip_key = clip_key
+        painter.setClipPath(self._clip_path)
         painter.fillRect(rect, QColor(WINDOW_LIGHT if self._light else WINDOW_DARK))
         settings = get_settings()
         video_source = self._video_image is not None
+        if (
+            interacting and not video_source
+            and settings['fit'] == 'auto'
+        ):
+            cached = self._auto_cache
+            if cached is not None and not cached.isNull():
+                rw, rh = max(1, rect.width()), max(1, rect.height())
+                cw, ch = max(1, cached.width()), max(1, cached.height())
+                scale = max(rw / float(cw), rh / float(ch))
+                src_w = max(1, min(cw, int(round(rw / scale))))
+                src_h = max(1, min(ch, int(round(rh / scale))))
+                src_x = max(0, (cw - src_w) // 2)
+                src_y = max(0, (ch - src_h) // 2)
+                opacity = max(0, min(100, settings['opacity'])) / 100.0
+                painter.setOpacity(opacity)
+                painter.drawPixmap(
+                    rect, cached, QRect(src_x, src_y, src_w, src_h)
+                )
+                self._paint_background_overlay(painter, rect, settings)
+                painter.end()
+                return
         if (
             video_source
             and int(settings['blur']) <= 0
@@ -874,7 +954,7 @@ class BackgroundWidget(QWidget):
             if video_source:
                 scaled = self._video_auto_pixmap(source, rect.size())
             else:
-                scaled = source.scaled(rect.size(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+                scaled = self._static_auto_pixmap(source, rect.size())
             sx = max(0, (scaled.width() - rect.width()) // 2)
             sy = max(0, (scaled.height() - rect.height()) // 2)
             painter.drawPixmap(rect.topLeft(), scaled, QRect(sx, sy, rect.width(), rect.height()))

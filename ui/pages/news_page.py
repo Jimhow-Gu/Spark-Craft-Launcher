@@ -884,6 +884,18 @@ class NewsPage(QWidget):
         request = QNetworkRequest(QUrl(NEWS_URL))
         request.setRawHeader(b'User-Agent', NEWS_UA.encode('ascii'))
         request.setRawHeader(b'Accept', b'application/xml')
+        request.setRawHeader(b'Cache-Control', b'no-cache')
+        request.setRawHeader(b'Pragma', b'no-cache')
+        try:
+            request.setAttribute(
+                QNetworkRequest.CacheLoadControlAttribute,
+                QNetworkRequest.AlwaysNetwork,
+            )
+            request.setAttribute(
+                QNetworkRequest.CacheSaveControlAttribute, False
+            )
+        except Exception:
+            pass
         try:
             request.setTransferTimeout(15000)
         except Exception:
@@ -1151,10 +1163,10 @@ class NewsPage(QWidget):
                 old_page.deleteLater()
         self.stack.setCurrentWidget(page)
 
-    def show_news_home(self):
+    def show_news_home(self, force: bool = False):
         self._release_archive_pages()
         self.stack.setCurrentWidget(self.news_view)
-        self.load()
+        self.load(force=bool(force))
         QTimer.singleShot(0, self._position_back_to_top)
         QTimer.singleShot(0, self._update_back_to_top)
 

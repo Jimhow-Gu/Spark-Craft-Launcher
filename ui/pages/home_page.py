@@ -26,7 +26,6 @@ from core.download_manager import DownloadManager
 from core.logging_setup import LOG_DIR
 from core.version import (VersionManager, VersionDeleteWorker, cleanup_deleted_version)
 from core.launch import (LaunchManager, LaunchWorker, set_process_priority)
-from ui.pages.mod_manager_dialog import ModManagerPage
 logger = logging.getLogger('HomePage')
 _DETACHED_LAUNCH_WORKERS = set()
 _VERSION_ICON_PIXMAP_CACHE = {}
@@ -855,6 +854,38 @@ class HomePage(QWidget):
     def _update_selector_list(self, versions):
         if not getattr(self, '_selector_ui_ready', False):
             return
+        favorites = self.config.get('favorited_versions', [])
+        # 每次切回启动页都会调用 refresh_versions；版本/收藏/昵称/设置
+        # 未变化时不要重建整套列表和淡入动画，避免页面切换卡顿。
+        selector_key = (
+            str(self.config.get_mc_dir()),
+            tuple(
+                tuple(sorted(v.items()))
+                for v in versions
+            ),
+            tuple(favorites or []),
+            tuple(sorted(
+                (self.config.get('version_nicknames', {}) or {}).items()
+            )),
+            tuple(sorted(
+                (
+                    key,
+                    tuple(sorted(
+                        (k, str(val)) for k, val in value.items()
+                    )) if isinstance(value, dict) else str(value),
+                )
+                for key, value in (
+                    self.config.get('version_settings', {}) or {}
+                ).items()
+            )),
+        )
+        if (
+            self.fav_list.count()
+            or self.mod_list.count()
+            or self.vanilla_list.count()
+        ) and selector_key == getattr(self, '_selector_key', None):
+            return
+        self._selector_key = selector_key
         self.fav_list.setUpdatesEnabled(False)
         self.mod_list.setUpdatesEnabled(False)
         self.vanilla_list.setUpdatesEnabled(False)
@@ -872,12 +903,12 @@ class HomePage(QWidget):
             self.fav_list.setUpdatesEnabled(True)
             self.mod_list.setUpdatesEnabled(True)
             self.vanilla_list.setUpdatesEnabled(True)
+            self._selector_key = selector_key
             return
         self.selector_empty.hide()
         self.selector_layout.setStretch(self._selector_empty_index, 0)
         self.selector_layout.setStretch(self._selector_bottom_stretch, 1)
         self.selector_layout.invalidate()
-        favorites = self.config.get('favorited_versions', [])
         mod_versions, vanilla_versions = self._categorize_versions(versions)
         fav_versions = [v for v in versions if v.get('id') in favorites]
         self.fav_group.setVisible(bool(fav_versions))
@@ -1135,6 +1166,7 @@ class HomePage(QWidget):
         if not self.selected_version_id:
             return
         self._dispose_mod_manager_page()
+        from ui.pages.mod_manager_dialog import ModManagerPage
         page = ModManagerPage(self.selected_version_id, self)
         page.back_requested.connect(self._go_back_home)
         self._mod_manager_page = page

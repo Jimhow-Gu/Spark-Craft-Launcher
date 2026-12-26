@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsOpacityEffect, QHB
 
 from core.app_font import ui_font
 from ui.design import TITLEBAR_DARK, TITLEBAR_LIGHT
+from ui.refresh_rate import RefreshRateWatcher, frame_interval_ms
 from ui.widgets.painted_icons import set_button_icon
 
 class WindowTitleBar(QFrame):
@@ -24,8 +25,13 @@ class WindowTitleBar(QFrame):
         self._light = False
         self._logo_pixmap = None
         self._drag_release_timer = QTimer(self)
-        self._drag_release_timer.setInterval(16)
+        self._drag_release_timer.setTimerType(Qt.PreciseTimer)
+        self._drag_release_timer.setInterval(frame_interval_ms(self))
         self._drag_release_timer.timeout.connect(self._apply_drag_position)
+        self._drag_rate_watcher = RefreshRateWatcher(self, parent=self)
+        self._drag_rate_watcher.interval_changed.connect(
+            self._on_drag_frame_interval
+        )
         self.setFixedHeight(self.HEIGHT)
         self.setObjectName('WindowTitleBar')
         self.setFrameShape(QFrame.NoFrame)
@@ -247,6 +253,11 @@ class WindowTitleBar(QFrame):
         self._drag_applied = QPoint(target)
         self._set_window_position(target)
 
+    def _on_drag_frame_interval(self, interval):
+        interval = max(1, int(interval))
+        if self._drag_release_timer.interval() != interval:
+            self._drag_release_timer.setInterval(interval)
+
     def _finish_drag(self):
         target = self._drag_target
         if target is not None and target != self._drag_applied:
@@ -256,6 +267,10 @@ class WindowTitleBar(QFrame):
         self._drag_applied = None
         self._dragging = False
         self._drag_release_timer.stop()
+        try:
+            self._drag_rate_watcher.stop()
+        except RuntimeError:
+            pass
         if self._interaction_started:
             self._interaction_started = False
             finish = getattr(self._window, 'end_window_interaction', None)
@@ -268,9 +283,11 @@ class WindowTitleBar(QFrame):
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
             # 不使用 startSystemMove：Windows 原生移动循环会阻塞 Qt 事件循环，
-            # 拖拽期间视频帧和界面动画都会停住。这里按 60Hz 批量设置窗口位置，
-            # 既保持事件循环响应，也避免每个鼠标事件都触发一次重绘。
+            # 拖拽期间视频帧和界面动画都会停住。这里按当前显示器最高刷新率
+            # 批量设置窗口位置，既保持事件循环响应，也避免拖拽时暂停背景视频。
             self._dragging = True
+            self._drag_release_timer.setInterval(frame_interval_ms(self))
+            self._drag_rate_watcher.start()
             if not self._interaction_started:
                 start = getattr(self._window, 'begin_window_interaction', None)
                 if callable(start):

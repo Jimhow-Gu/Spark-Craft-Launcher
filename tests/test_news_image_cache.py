@@ -168,6 +168,48 @@ class NewsImageCacheTests(unittest.TestCase):
         self.assertTrue(page.refresh_btn.isEnabled())
         self._dispose(page)
 
+    def test_show_news_home_force_bypasses_fresh_cache(self):
+        page = NewsPage()
+        page._cards = [{'kind': 'version'}]
+        page._last_request_at = time.monotonic()
+        with patch.object(page, '_request_news') as request:
+            page.show_news_home()
+            request.assert_not_called()
+            page.show_news_home(force=True)
+            request.assert_called_once()
+        self._dispose(page)
+
+    def test_news_request_disables_network_cache(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtNetwork import QNetworkRequest
+        page = NewsPage()
+        captured = []
+
+        class _Manager:
+            def get(self, request):
+                captured.append(request)
+                return type(
+                    '_Reply', (), {'finished': type(
+                        '_Sig', (), {'connect': lambda *a, **k: None}
+                    )(), 'sslErrors': type(
+                        '_Sig', (), {'connect': lambda *a, **k: None}
+                    )(), 'deleteLater': lambda self: None}
+                )()
+
+        page._image_manager = _Manager()
+        page._request_news()
+        self.assertEqual(len(captured), 1)
+        request = captured[0]
+        self.assertEqual(
+            bytes(request.rawHeader('Cache-Control')), b'no-cache'
+        )
+        self.assertEqual(
+            request.attribute(QNetworkRequest.CacheLoadControlAttribute),
+            QNetworkRequest.AlwaysNetwork,
+        )
+        page._reply = None
+        self._dispose(page)
+
     def test_force_request_bypasses_cached_image(self):
         page = NewsPage()
         url = 'https://example.invalid/a.png'

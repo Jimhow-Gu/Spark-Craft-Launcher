@@ -44,8 +44,15 @@ class _RoundedSurface:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        path = QPainterPath()
-        path.addRoundedRect(rect, self._surface_radius, self._surface_radius)
+        path_key = (self.width(), self.height(), self._surface_radius)
+        if getattr(self, '_surface_path_key', None) != path_key:
+            path = QPainterPath()
+            path.addRoundedRect(
+                rect, self._surface_radius, self._surface_radius
+            )
+            self._surface_path = path
+            self._surface_path_key = path_key
+        path = self._surface_path
         painter.fillPath(path, background)
         painter.setBrush(Qt.NoBrush)
         painter.setPen(QPen(border, 1.0))
