@@ -72,13 +72,18 @@ class CapeTranslationParsingTests(unittest.TestCase):
             'alias_names': {'Snowman': '雪傀儡披风'},
         }
 
+        created = []
+
         class _Client:
             def __init__(self, timeout=3.0, retries=1):
                 self.closed = False
                 self.calls = []
+                self.headers = []
+                created.append(self)
 
-            def get_json(self, url, timeout=None):
+            def get_json(self, url, headers=None, timeout=None):
                 self.calls.append(url)
+                self.headers.append(dict(headers or {}))
                 if 'cdn.jsdelivr' in url:
                     raise RuntimeError('offline')
                 return payload
@@ -86,20 +91,55 @@ class CapeTranslationParsingTests(unittest.TestCase):
             def close(self):
                 self.closed = True
 
-        with patch('core.cape_translations.HttpClient', _Client):
-            result = fetch_cape_translations()
-        self.assertEqual(result.lookup('e22327fef7324090'), '樱花披风')
-        self.assertEqual(result.lookup('', 'snowman'), '雪傀儡披风')
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / 'cape_translations.json'
+            with patch('core.cape_translations.HttpClient', _Client):
+                result = fetch_cape_translations(cache_path=cache)
+            self.assertEqual(result.lookup('e22327fef7324090'), '樱花披风')
+            self.assertEqual(result.lookup('', 'snowman'), '雪傀儡披风')
+            self.assertTrue(cache.is_file())
+            self.assertIn('_=', created[0].calls[0])
+            self.assertIn('no-cache', created[0].headers[0].get('Cache-Control', ''))
 
-        class _Broken(_Client):
-            def get_json(self, url, timeout=None):
-                self.calls.append(url)
-                raise RuntimeError('offline')
+            class _Broken(_Client):
+                def get_json(self, url, headers=None, timeout=None):
+                    self.calls.append(url)
+                    raise RuntimeError('offline')
 
-        with patch('core.cape_translations.HttpClient', _Broken):
-            empty = fetch_cape_translations()
-        self.assertFalse(empty)
-        self.assertEqual(empty.lookup('e22327fef7324090', 'Snowman'), '')
+            # 下载失败时使用上一次成功保存的本地翻译缓存。
+            with patch('core.cape_translations.HttpClient', _Broken):
+                cached = fetch_cape_translations(cache_path=cache)
+            self.assertTrue(cached)
+            self.assertEqual(cached.lookup('e22327fef7324090'), '樱花披风')
+            self.assertEqual(cached.lookup('', 'snowman'), '雪傀儡披风')
+
+            # 没有旧缓存且下载失败时才回退英文原名。
+            missing = Path(tmp) / 'missing' / 'cape_translations.json'
+            with patch('core.cape_translations.HttpClient', _Broken):
+                empty = fetch_cape_translations(cache_path=missing)
+            self.assertFalse(empty)
+            self.assertEqual(empty.lookup('e22327fef7324090', 'Snowman'), '')
+
+            # 每次成功刷新都会覆盖缓存为最新内容。
+            payload_latest = {
+                'uuid_names': {'e22327fef7324090': '樱花披风（新）'},
+                'alias_names': {'Pounce': '猛扑披风'},
+            }
+            with patch('core.cape_translations.HttpClient', _Client):
+                created[0].calls.clear()
+                with patch.object(
+                    _Client, 'get_json',
+                    lambda self, url, headers=None, timeout=None: payload_latest,
+                ):
+                    result2 = fetch_cape_translations(cache_path=cache)
+            self.assertEqual(result2.lookup('e22327fef7324090'), '樱花披风（新）')
+            self.assertEqual(
+                fetch_cape_translations.__globals__['load_cached_cape_translations'](
+                    cache
+                ).lookup('', 'pounce'),
+                '猛扑披风',
+            )
 
 
 class AuthCapeListTests(unittest.TestCase):
@@ -149,6 +189,52 @@ class AuthCapeListTests(unittest.TestCase):
         self.assertEqual(
             [cape['name'] for cape in capes],
             ['Moonlight Trail', 'Snowman', 'Pounce'],
+        )
+
+    def test_translation_file_is_fetched_every_refresh_even_if_mc_fails(self):
+        calls = []
+
+        def fake_fetch():
+            calls.append('fetch')
+            return CapeTranslations(alias_names={'snowman': '雪傀儡披风'})
+
+        auth = object.__new__(AuthManager)
+
+        def fail_request(method, url, payload=None, timeout=30):
+            raise RuntimeError(
+                'HTTPSConnectionPool(...): SSLError(SSLCertVerificationError(1, '
+                "'[SSL: CERTIFICATE_VERIFY_FAILED]'))"
+            )
+
+        auth._minecraft_authorized_request = fail_request
+        with patch('core.auth.fetch_cape_translations', side_effect=fake_fetch):
+            with self.assertRaises(RuntimeError):
+                auth.get_minecraft_capes()
+        self.assertEqual(calls, ['fetch'])
+
+        # 正常刷新两次也会下载两次，不使用进程级缓存。
+        auth._minecraft_authorized_request = (
+            lambda method, url, payload=None, timeout=30: self._Resp()
+        )
+        with patch('core.auth.fetch_cape_translations', side_effect=fake_fetch):
+            auth.get_minecraft_capes()
+            auth.get_minecraft_capes()
+        self.assertEqual(calls, ['fetch', 'fetch', 'fetch'])
+
+    def test_ssl_and_network_errors_are_friendly(self):
+        from core.auth import friendly_auth_error
+        raw = (
+            "连接 Minecraft 服务失败：HTTPSConnectionPool(host="
+            "'api.minecraftservices.com', port=443): Max retries exceeded "
+            "with url: /minecraft/profile (Caused by SSLError("
+            "SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED]')))"
+        )
+        friendly = friendly_auth_error(raw)
+        self.assertIn('证书校验失败', friendly)
+        self.assertNotIn('HTTPSConnectionPool', friendly)
+        self.assertNotIn('SSLError', friendly)
+        self.assertIn(
+            '网络连接不稳定', friendly_auth_error('HTTPConnectionPool timeout')
         )
 
 
@@ -312,6 +398,24 @@ class CapeRefreshFlowTests(unittest.TestCase):
         worker.finished.emit()
         self.assertIsNone(account._cape_worker)
         self.assertTrue(worker.deleted)
+
+    def test_refresh_shows_friendly_message_instead_of_raw_ssl_error(self):
+        account = self._account()
+        AccountPage._refresh_cape_list(account)
+        worker = _CapeWorker.instances[0]
+        worker.running = False
+        worker.error.emit(
+            "连接 Minecraft 服务失败：HTTPSConnectionPool(host="
+            "'api.minecraftservices.com', port=443): Max retries exceeded "
+            "with url: /minecraft/profile (Caused by SSLError("
+            "SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED]')))"
+        )
+        text = account.ms_status_label.text
+        self.assertTrue(text.startswith('刷新失败！原因：'))
+        self.assertIn('证书校验失败', text)
+        self.assertNotIn('HTTPSConnectionPool', text)
+        self.assertNotIn('SSLCertVerificationError', text)
+        worker.finished.emit()
 
     def test_choose_without_cache_fetches_then_shows_dialog(self):
         account = self._account()

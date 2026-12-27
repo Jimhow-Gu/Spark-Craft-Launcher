@@ -7,9 +7,13 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import re
+import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from core.net import HttpClient
 
@@ -19,11 +23,11 @@ REPO = 'Jimhow-Gu/Spark-Craft-Launcher'
 CAPE_TRANSLATIONS_URL = (
     f'https://raw.githubusercontent.com/{REPO}/main/data/cape_translations.json'
 )
-# 依次尝试加速镜像、jsDelivr 和 GitHub 原始地址；全部失败视为获取失败。
+# 优先 GitHub 原始地址获取最新文件，再尝试加速镜像和 jsDelivr。
 CAPE_TRANSLATION_URLS = (
+    CAPE_TRANSLATIONS_URL,
     'https://gh-proxy.com/' + CAPE_TRANSLATIONS_URL,
     f'https://cdn.jsdelivr.net/gh/{REPO}@main/data/cape_translations.json',
-    CAPE_TRANSLATIONS_URL,
 )
 
 
@@ -134,19 +138,83 @@ def parse_cape_translations(payload) -> CapeTranslations:
     return result
 
 
-def fetch_cape_translations(timeout=3.0, urls=None) -> CapeTranslations:
-    """从 GitHub 获取译名；任何网络/解析失败都返回空翻译（调用方用英文名）。"""
+def cape_translation_cache_path() -> Path | None:
+    try:
+        from core.paths import scl_dir
+        return Path(scl_dir()) / 'cache' / 'cape_translations.json'
+    except Exception:
+        return None
+
+
+def load_cached_cape_translations(cache_path=None) -> CapeTranslations:
+    target = Path(cache_path) if cache_path is not None else cape_translation_cache_path()
+    if target is None:
+        return CapeTranslations()
+    try:
+        if not target.is_file():
+            return CapeTranslations()
+        payload = json.loads(target.read_text(encoding='utf-8'))
+    except Exception as exc:
+        logger.debug('读取披风翻译缓存失败 %s: %s', target, exc)
+        return CapeTranslations()
+    return parse_cape_translations(payload)
+
+
+def save_cached_cape_translations(translations, cache_path=None) -> bool:
+    if not translations:
+        return False
+    target = Path(cache_path) if cache_path is not None else cape_translation_cache_path()
+    if target is None:
+        return False
+    payload = {
+        'schema': 1,
+        'uuid_names': dict(translations.uuid_names),
+        'alias_names': dict(translations.alias_names),
+    }
+    tmp = target.with_name(target.name + '.tmp')
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + '\n',
+            encoding='utf-8',
+        )
+        os.replace(tmp, target)
+        return True
+    except Exception as exc:
+        logger.debug('写入披风翻译缓存失败 %s: %s', target, exc)
+        try:
+            tmp.unlink(missing_ok=True)
+        except Exception:
+            pass
+        return False
+
+
+def fetch_cape_translations(timeout=3.0, urls=None, cache_path=None) -> CapeTranslations:
+    """每次从 GitHub 重新下载译名；全部失败时回退上一次成功缓存。"""
 
     candidates = tuple(urls or CAPE_TRANSLATION_URLS)
     if not candidates:
-        return CapeTranslations()
+        return load_cached_cape_translations(cache_path)
     client = HttpClient(timeout=max(1.0, float(timeout)), retries=1)
+    # 每次刷新都强制绕过 HTTP/CDN 缓存，确保拿到 GitHub 上的最新翻译文件。
+    stamp = time.time_ns()
+    headers = {
+        'Cache-Control': 'no-cache, no-store, max-age=0',
+        'Pragma': 'no-cache',
+    }
     try:
         for url in candidates:
             try:
-                payload = client.get_json(url, timeout=max(1.0, float(timeout)))
+                separator = '&' if '?' in url else '?'
+                fresh_url = f'{url}{separator}_={stamp}'
+                payload = client.get_json(
+                    fresh_url,
+                    headers=headers,
+                    timeout=max(1.0, float(timeout)),
+                )
                 parsed = parse_cape_translations(payload)
                 if parsed:
+                    save_cached_cape_translations(parsed, cache_path)
                     return parsed
                 logger.debug('披风翻译文件为空: %s', url)
             except Exception as exc:
@@ -156,11 +224,16 @@ def fetch_cape_translations(timeout=3.0, urls=None) -> CapeTranslations:
             client.close()
         except Exception:
             pass
+    cached = load_cached_cape_translations(cache_path)
+    if cached:
+        logger.info('披风翻译下载失败，使用本地缓存')
+        return cached
     return CapeTranslations()
 
 
 __all__ = [
     'CAPE_TRANSLATIONS_URL', 'CAPE_TRANSLATION_URLS', 'CapeTranslations',
-    'fetch_cape_translations', 'normalize_cape_uuid',
-    'parse_cape_translations',
+    'cape_translation_cache_path', 'fetch_cape_translations',
+    'load_cached_cape_translations', 'normalize_cape_uuid',
+    'parse_cape_translations', 'save_cached_cape_translations',
 ]

@@ -2791,15 +2791,17 @@ class AccountPage(QWidget):
         self._refresh_account_info()
 
     def _on_cape_apply_error(self, message: str):
+        reason = friendly_auth_error(message)
         self._set_cape_status(
-            f'披风切换失败！原因：{message}', 'error', toast=True
+            f'披风切换失败！原因：{reason}', 'error', toast=True
         )
 
     def _on_cape_error(self, message: str):
         mode = self._cape_fetch_mode
         pending_open = self._cape_fetch_pending_open
         self._cape_fetch_pending_open = False
-        reason = str(message or '未知错误').strip() or '未知错误'
+        reason = friendly_auth_error(message)
+        reason = str(reason or '未知错误').strip() or '未知错误'
         if mode == 'refresh' or pending_open:
             self._set_cape_status(
                 f'刷新失败！原因：{reason}', 'error', toast=True

@@ -76,9 +76,21 @@ def friendly_auth_error(message, kind: str='general') -> str:
 
     text = str(message or '').strip()
     lowered = text.lower()
-    if any((marker in lowered for marker in ('expecting value', 'expecting property name', 'jsondecodeerror', 'invalid json', 'char 0', 'unexpected end of json', 'not valid json'))):
+    if any(marker in lowered for marker in (
+        'certificate_verify_failed', 'sslcertverificationerror',
+        'certificate verify failed', 'certverify',
+    )):
+        return 'HTTPS 证书校验失败，请检查系统时间/网络代理，或在设置中关闭“验证 HTTPS 证书”后重试。'
+    if any(marker in lowered for marker in (
+        'expecting value', 'expecting property name', 'jsondecodeerror',
+        'invalid json', 'char 0', 'unexpected end of json', 'not valid json',
+    )):
         return '登录服务暂时返回了异常数据，请检查网络后稍等片刻再试。'
-    if any((marker in lowered for marker in ('timed out', 'timeout', 'connection', 'ssl', 'getaddrinfo', 'name resolution', 'proxy', 'network', 'remote end closed', 'connection reset', 'eof occurred'))) or kind == 'network':
+    if any(marker in lowered for marker in (
+        'timed out', 'timeout', 'connection', 'ssl', 'getaddrinfo',
+        'name resolution', 'proxy', 'network', 'remote end closed',
+        'connection reset', 'eof occurred',
+    )) or kind == 'network':
         return '网络连接不稳定，请检查网络或开启加速器后重试。'
     if 'invalid_grant' in lowered or kind == 'expired':
         return '登录状态已过期，请重新登录正版账号。'
@@ -377,6 +389,10 @@ class AuthManager:
         译名获取失败或某条披风没有译名时，保留 MC 返回的英文 alias。
         '''
 
+        # 每次刷新披风都重新下载一次 GitHub 翻译文件；即使 MC 接口失败也已
+        # 尝试更新翻译，下一次成功刷新时拿到的是触发时的最新文件。
+        if translations is None:
+            translations = fetch_cape_translations()
         resp = self._minecraft_authorized_request('get', MINECRAFT_PROFILE_URL)
         if resp.status_code == 401:
             raise AuthError('正版账号登录已过期，请重新登录后再试')
@@ -386,8 +402,6 @@ class AuthManager:
             data = resp.json()
         except Exception as exc:
             raise AuthError(f'披风列表解析失败：{exc}') from exc
-        if translations is None:
-            translations = fetch_cape_translations()
         capes = []
         for item in data.get('capes') or []:
             if not isinstance(item, dict):
@@ -1108,7 +1122,8 @@ class CapeListWorker(QThread):
         try:
             self.success.emit(AuthManager().get_minecraft_capes())
         except Exception as exc:
-            self.error.emit(str(exc))
+            kind = classify_auth_error(exc)
+            self.error.emit(friendly_auth_error(str(exc), kind))
             return
 
 
@@ -1125,7 +1140,8 @@ class CapeApplyWorker(QThread):
             AuthManager().set_minecraft_cape(self.cape_id)
             self.success.emit(self.cape_name or '无披风')
         except Exception as exc:
-            self.error.emit(str(exc))
+            kind = classify_auth_error(exc)
+            self.error.emit(friendly_auth_error(str(exc), kind))
             return
 
 
