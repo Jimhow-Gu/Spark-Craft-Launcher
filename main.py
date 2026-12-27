@@ -1,6 +1,7 @@
 import glob
 import os
 import sys
+import time
 from pathlib import Path
 
 os.environ["QT_OPENGL"] = "software"   # 降低 OpenGL 栈冲突风险
@@ -139,7 +140,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from core.single_instance import (acquire_single_instance, release_single_instance, send_activation_request, start_activation_server, stop_activation_server)
+from core.single_instance import (acquire_single_instance, bring_window_to_front, play_activation_sound, release_single_instance, send_activation_request, start_activation_server, stop_activation_server)
 
 
 def resource_path(relative: str) -> Path:
@@ -460,16 +461,13 @@ def main():
 
     if not acquire_single_instance():
         logging.getLogger("Startup").info("检测到已有启动器，尝试激活已有窗口")
-        if send_activation_request():
-            sys.exit(0)
-        logging.getLogger("Startup").warning("已有实例但激活请求失败，显示提示")
-        from ui.widgets.dark_dialog import DarkQuestionDialog
-        DarkQuestionDialog(
-            None, "提示",
-            "检测到启动器已经在运行，本次启动将自动退出。",
-            actions=[("确定", "ok", True)],
-        ).exec()
-        logging.getLogger("Startup").warning("已确认重复启动，当前实例退出")
+        # 不再弹出“已经启动”的提示框；重试几次 IPC 后直接退出，把已有窗口
+        # 带到前台并播放 Windows 系统提示音。
+        for _attempt in range(3):
+            if send_activation_request(timeout_ms=1200):
+                break
+            time.sleep(0.2)
+        logging.getLogger("Startup").info("已发送唤醒请求，本次重复启动退出")
         sys.exit(0)
     logging.getLogger("Startup").info("单实例锁已获取")
     activation_state = {'window': None, 'pending': False}
@@ -479,16 +477,8 @@ def main():
         if target is None:
             activation_state['pending'] = True
             return
-        try:
-            if target.isMinimized():
-                target.setWindowState(
-                    target.windowState() & ~Qt.WindowMinimized
-                )
-            target.show()
-            target.raise_()
-            target.activateWindow()
-        except Exception:
-            pass
+        bring_window_to_front(target)
+        play_activation_sound()
 
     activation_server = start_activation_server()
     if activation_server is not None:

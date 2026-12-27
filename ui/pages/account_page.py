@@ -9,7 +9,7 @@ import time
 import webbrowser
 from pathlib import Path
 from urllib.parse import urlparse
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit, QScrollArea, QMessageBox, QComboBox, QFileDialog, QApplication, QMenu, QDialog, QListWidget, QListWidgetItem, QCheckBox, QToolButton, QListView, QSizePolicy, QStylePainter, QStyleOptionComboBox, QStyle, QButtonGroup, QGraphicsOpacityEffect, QGridLayout)
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit, QScrollArea, QMessageBox, QComboBox, QFileDialog, QApplication, QMenu, QDialog, QListWidget, QListWidgetItem, QCheckBox, QToolButton, QListView, QAbstractItemView, QSizePolicy, QStylePainter, QStyleOptionComboBox, QStyle, QButtonGroup, QGraphicsOpacityEffect, QGridLayout)
 from ui.widgets.themed_checkbox import ThemedCheckBox
 from ui.widgets.login_icons import login_icon
 from ui.widgets.mc_head import render_head
@@ -820,6 +820,8 @@ class CapeDialog(FramelessDialog):
         layout.addWidget(hint)
         self.list = QListWidget()
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.list.setUniformItemSizes(True)
         self.list.setTextElideMode(Qt.ElideRight)
         self.list.setStyleSheet('\n            QListWidget { background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1);\n                          border-radius:8px; outline:none; }\n            QListWidget::item { padding:7px 12px; color:#ddd; }\n            QListWidget::item:selected { background:rgba(136,221,221,0.3); border:1px solid rgba(136,221,221,0.5); border-radius:6px; margin:2px 4px; }\n        ')
         none_item = QListWidgetItem('○  无披风')
@@ -880,6 +882,9 @@ class AccountPage(QWidget):
         self._action_workers = set()
         self._cape_worker = None
         self._cape_apply_worker = None
+        self._cape_fetch_mode = ''
+        self._cape_fetch_pending_open = False
+        self._cape_apply_target = None
         self._tp_pending_username = ''
         self._tp_pending_password = ''
         self._tp_inline_worker = None
@@ -2583,65 +2588,229 @@ class AccountPage(QWidget):
         worker.finished.connect((lambda w=worker: self._action_workers.discard(w)))
         worker.start()
 
-    def _choose_cape(self):
-        login_type = self.config.get('login_type', 'offline')
-        if login_type != 'microsoft':
-            QMessageBox.information(self, '选择披风', '披风列表需要从 Minecraft 官方账号获取。\n请先切换到正版账号后再选择披风。')
-            return
-        if self._cape_worker is not None and self._cape_worker.isRunning():
-            return
-        self.ms_status_label.setText('正在从 Minecraft 官方获取披风列表...')
-        worker = CapeListWorker()
-        self._cape_worker = worker
-        worker.success.connect(self._on_capes_loaded)
-        worker.error.connect(self._on_cape_error)
-        worker.finished.connect(worker.deleteLater)
-        worker.start()
+    # ------------------------------------------------------------------
+    # 披风列表：刷新只更新缓存和状态，修改披风时直接使用缓存列表
+    # ------------------------------------------------------------------
+    def _cape_account_key(self) -> str:
+        if str(self.config.get('login_type', 'offline')) != 'microsoft':
+            return ''
+        account = self.config.get('microsoft_account') or {}
+        if not isinstance(account, dict):
+            return ''
+        return str(account.get('uuid') or account.get('name') or '').strip()
 
-    def _on_capes_loaded(self, capes):
-        self._cape_worker = None
-        self.ms_status_label.setText('披风列表已刷新')
+    def _load_cached_capes(self):
+        key = self._cape_account_key()
+        if not key:
+            return None
+        try:
+            cached = self.config.get('microsoft_capes_cache', None)
+        except Exception:
+            cached = None
+        if not isinstance(cached, dict):
+            return None
+        if str(cached.get('account') or '') != key:
+            return None
+        raw = cached.get('capes')
+        if not isinstance(raw, list):
+            return None
+        result = []
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            row = dict(item)
+            if not row.get('name'):
+                row['name'] = str(
+                    row.get('english_name') or row.get('alias') or '披风'
+                )
+            result.append(row)
+        return result
+
+    def _store_cached_capes(self, capes) -> None:
+        key = self._cape_account_key()
+        if not key:
+            return
+        clean = [dict(item) for item in (capes or []) if isinstance(item, dict)]
+        try:
+            self.config.set(
+                'microsoft_capes_cache',
+                {
+                    'account': key,
+                    'updated_at': int(time.time()),
+                    'capes': clean,
+                },
+                auto_save=False,
+            )
+            self.config.save()
+        except Exception:
+            pass
+
+    def _set_cape_status(self, text: str, kind: str = 'info',
+                         toast: bool = False) -> None:
+        colors = {
+            'info': 'rgba(255,255,255,0.6)',
+            'success': '#4ade80',
+            'error': '#ff7777',
+        }
+        try:
+            self.ms_status_label.setText(text)
+            self.ms_status_label.setStyleSheet(
+                f'color: {colors.get(kind, colors["info"])}; font-size:13px;'
+            )
+        except RuntimeError:
+            pass
+        if toast:
+            try:
+                show_toast(
+                    text,
+                    kind if kind in ('info', 'success', 'error') else 'info',
+                    self,
+                )
+            except Exception:
+                pass
+
+    def _show_cape_list_dialog(self, capes) -> None:
         if not capes:
-            QMessageBox.information(self, '选择披风', '当前账号没有可用的披风。')
+            self._set_cape_status('当前账号没有可用的披风。', 'info', toast=True)
             return
         current_id = ''
         for cape in capes:
             if cape.get('state') == 'ACTIVE':
-                current_id = cape.get('id', '')
+                current_id = str(cape.get('id', '') or '')
                 break
         dialog = CapeDialog(capes, current_id, self)
         if dialog.exec() != QDialog.Accepted:
             return
         chosen = dialog.selected_cape()
-        if chosen.get('id', '') == current_id:
-            self.ms_status_label.setText(f'当前披风：{chosen.get("name", "无披风")}')
+        if str(chosen.get('id', '') or '') == current_id:
+            self._set_cape_status(
+                f'当前披风：{chosen.get("name", "无披风")}', 'info'
+            )
             return
         self._apply_cape(chosen)
+
+    def _start_cape_fetch(self, *, open_dialog: bool = False,
+                          refresh_mode: bool = False) -> None:
+        if str(self.config.get('login_type', 'offline')) != 'microsoft':
+            if refresh_mode:
+                self._set_cape_status(
+                    '刷新失败！原因：请先登录正版账号', 'error', toast=True
+                )
+            else:
+                QMessageBox.information(
+                    self, '选择披风',
+                    '披风列表需要从 Minecraft 官方账号获取。\n请先切换到正版账号后再选择披风。',
+                )
+            return
+        if self._cape_worker is not None and self._cape_worker.isRunning():
+            if open_dialog:
+                self._cape_fetch_pending_open = True
+            return
+        self._cape_fetch_mode = 'refresh' if refresh_mode else 'choose'
+        self._cape_fetch_pending_open = bool(open_dialog)
+        if refresh_mode:
+            self._set_cape_status('正在刷新披风列表...', 'info', toast=True)
+        else:
+            self._set_cape_status('正在从 Minecraft 官方获取披风列表...', 'info')
+        worker = CapeListWorker()
+        self._cape_worker = worker
+        worker.success.connect(self._on_capes_loaded)
+        worker.error.connect(self._on_cape_error)
+        worker.finished.connect(
+            lambda w=worker: self._on_cape_worker_finished(w)
+        )
+        worker.start()
+
+    def _on_cape_worker_finished(self, worker) -> None:
+        if self._cape_worker is worker:
+            self._cape_worker = None
+        try:
+            worker.deleteLater()
+        except RuntimeError:
+            pass
+
+    def _choose_cape(self):
+        login_type = self.config.get('login_type', 'offline')
+        if login_type != 'microsoft':
+            QMessageBox.information(self, '选择披风', '披风列表需要从 Minecraft 官方账号获取。\n请先切换到正版账号后再选择披风。')
+            return
+        # 修改披风直接展示缓存列表；是否最新取决于用户是否点过“刷新披风列表”。
+        cached = self._load_cached_capes()
+        if cached is not None:
+            self._show_cape_list_dialog(cached)
+            return
+        self._start_cape_fetch(open_dialog=True, refresh_mode=False)
+
+    def _on_capes_loaded(self, capes):
+        mode = self._cape_fetch_mode
+        pending_open = self._cape_fetch_pending_open
+        self._cape_fetch_pending_open = False
+        capes = [item for item in (capes or []) if isinstance(item, dict)]
+        self._store_cached_capes(capes)
+        if mode == 'refresh' and not pending_open:
+            self._set_cape_status('刷新成功！', 'success', toast=True)
+            return
+        if mode == 'refresh':
+            self._set_cape_status('刷新成功！', 'success', toast=True)
+        self._show_cape_list_dialog(capes)
 
     def _apply_cape(self, cape: dict):
         if self._cape_apply_worker is not None and self._cape_apply_worker.isRunning():
             return
-        self.ms_status_label.setText('正在切换披风...')
+        self._cape_apply_target = dict(cape)
+        self._set_cape_status('正在切换披风...', 'info')
         worker = CapeApplyWorker(cape.get('id', ''), cape.get('name', '无披风'))
         self._cape_apply_worker = worker
         worker.success.connect(self._on_cape_applied)
-        worker.error.connect(self._on_cape_error)
-        worker.finished.connect(worker.deleteLater)
+        worker.error.connect(self._on_cape_apply_error)
+        worker.finished.connect(
+            lambda w=worker: self._on_cape_apply_worker_finished(w)
+        )
         worker.start()
 
+    def _on_cape_apply_worker_finished(self, worker) -> None:
+        if self._cape_apply_worker is worker:
+            self._cape_apply_worker = None
+        try:
+            worker.deleteLater()
+        except RuntimeError:
+            pass
+
     def _on_cape_applied(self, name: str):
-        self._cape_apply_worker = None
-        self.ms_status_label.setText(f'披风已切换：{name}')
+        chosen_id = str((self._cape_apply_target or {}).get('id', '') or '')
+        cached = self._load_cached_capes()
+        if cached is not None:
+            for cape in cached:
+                cape['state'] = (
+                    'ACTIVE'
+                    if chosen_id and str(cape.get('id', '') or '') == chosen_id
+                    else 'INACTIVE'
+                )
+            self._store_cached_capes(cached)
+        self._set_cape_status(f'披风已切换：{name}', 'success', toast=True)
         self._refresh_account_info()
 
+    def _on_cape_apply_error(self, message: str):
+        self._set_cape_status(
+            f'披风切换失败！原因：{message}', 'error', toast=True
+        )
+
     def _on_cape_error(self, message: str):
-        self._cape_worker = None
-        self._cape_apply_worker = None
-        self.ms_status_label.setText('披风操作失败')
-        QMessageBox.critical(self, '披风操作失败', message)
+        mode = self._cape_fetch_mode
+        pending_open = self._cape_fetch_pending_open
+        self._cape_fetch_pending_open = False
+        reason = str(message or '未知错误').strip() or '未知错误'
+        if mode == 'refresh' or pending_open:
+            self._set_cape_status(
+                f'刷新失败！原因：{reason}', 'error', toast=True
+            )
+        else:
+            self._set_cape_status(
+                f'获取披风列表失败！原因：{reason}', 'error', toast=True
+            )
 
     def _refresh_cape_list(self):
-        self._choose_cape()
+        self._start_cape_fetch(open_dialog=False, refresh_mode=True)
 
     def _open_profile_page(self):
         login_type = self.config.get('login_type', 'offline')

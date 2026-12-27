@@ -164,7 +164,7 @@ class HomeSettingsWidget(QWidget):
         local_layout.setContentsMargins(0, 0, 0, 0)
         local_layout.setSpacing(7)
         self._info_local = QLabel(
-            "从 PCL 文件夹下的 Custom.xaml 读取主页内容。\n"
+            "从 SCL 文件夹下的 Custom.xaml 读取主页内容。\n"
             "你可以手动编辑该文件，向主页添加文本、图片、常用网站、快捷启动等功能。"
         )
         self._info_local.setWordWrap(True)
@@ -352,7 +352,7 @@ class HomeSettingsWidget(QWidget):
     def show_tutorial(self) -> None:
         QMessageBox.information(
             self, "主页自定义教程",
-            "1. 点击「生成教学文件」，这会在 PCL 文件夹下生成 Custom.xaml 布局文件。\n"
+            "1. 点击「生成教学文件」，这会在 SCL 文件夹下生成 Custom.xaml 布局文件。\n"
             "2. 使用记事本等工具打开并修改，保存。\n"
             "3. 点击「刷新主页」，查看主页现在长什么样。\n\n"
             "卡片默认半透明；可在 MyCard、StackPanel、Grid 或 Border 上写\n"

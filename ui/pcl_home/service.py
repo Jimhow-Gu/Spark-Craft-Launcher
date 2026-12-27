@@ -45,7 +45,7 @@ class HomeSettings:
     mode: HomeMode = HomeMode.PRESET
     preset: str = "mcnews"          # key 或 PCL 数字编号
     online_url: str = "https://news.bugjump.net"
-    custom_path: str = ""           # 留空则用 launcher/PCL/Custom.xaml
+    custom_path: str = ""           # 留空则用 launcher/SCL/Custom.xaml
     verify_ssl: bool = True
     allow_unsafe_events: bool = False
     variables: dict[str, str] = field(default_factory=dict)
@@ -64,14 +64,27 @@ class HomeContent:
 
 
 def home_dir(launcher_dir: Path) -> Path:
-    """PCL 兼容目录：优先 PCL/Custom.xaml，其次 launcher/Custom.xaml。"""
-    return Path(launcher_dir) / "PCL"
+    """主页文件目录：统一放在 SCL 下，不再创建 PCL 文件夹。"""
+    return Path(launcher_dir) / "SCL"
 
 
 def custom_xaml_path(launcher_dir: Path, configured: str = "") -> Path:
-    if configured:
-        return Path(configured).expanduser()
-    return home_dir(launcher_dir) / "Custom.xaml"
+    default = home_dir(launcher_dir) / "Custom.xaml"
+    if not configured:
+        return default
+    path = Path(configured).expanduser()
+    try:
+        # 更新后直接识别新路径；旧版指向 launcher/PCL/Custom.xaml 的配置
+        # 不再读取旧文件，统一重定向到 SCL/Custom.xaml。
+        if (
+            path.name.lower() == "custom.xaml"
+            and path.parent.name.lower() == "pcl"
+            and path.parent.parent.resolve() == Path(launcher_dir).resolve()
+        ):
+            return default
+    except OSError:
+        pass
+    return path
 
 
 def _hash(text: str) -> str:

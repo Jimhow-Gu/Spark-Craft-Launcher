@@ -123,7 +123,7 @@ class ImageLoader(QObject):
             return None
         roots = [self.cache_dir]
         if base_dir:
-            roots.append(Path(base_dir) / "PCL")
+            roots.append(Path(base_dir) / "SCL")
         try:
             roots = [root.resolve() for root in roots]
         except OSError:
@@ -146,7 +146,7 @@ class ImageLoader(QObject):
                 return p
             return None
         if base_dir:
-            for root in (Path(base_dir) / "PCL", self.cache_dir):
+            for root in (Path(base_dir) / "SCL", self.cache_dir):
                 candidate = (root / source.replace("\\", "/")).resolve()
                 if candidate.is_file() and allowed(candidate):
                     return candidate

@@ -114,7 +114,7 @@ class ServiceTests(unittest.TestCase):
         )
 
     def test_local_mode_reads_custom_file(self):
-        path = self.root / 'PCL' / 'Custom.xaml'
+        path = self.root / 'SCL' / 'Custom.xaml'
         path.parent.mkdir(parents=True)
         path.write_text(SAMPLE, encoding='utf-8')
         worker = _Worker(
@@ -126,6 +126,44 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(
             custom_xaml_path(self.root), path
         )
+
+    def test_legacy_pcl_path_is_ignored_and_redirected_to_scl(self):
+        legacy = self.root / 'PCL' / 'Custom.xaml'
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text(SAMPLE, encoding='utf-8')
+        new_path = self.root / 'SCL' / 'Custom.xaml'
+        # 默认路径和旧配置里的 PCL/Custom.xaml 都指向新的 SCL/Custom.xaml。
+        self.assertEqual(custom_xaml_path(self.root), new_path)
+        self.assertEqual(
+            custom_xaml_path(self.root, str(legacy)), new_path
+        )
+        worker = _Worker(
+            HomeSettings(mode=HomeMode.LOCAL, custom_path=str(legacy)),
+            self.root, self.cache,
+        )
+        content = worker._run()
+        # 不再读取旧的 PCL/Custom.xaml；新路径不存在时按缺失报错。
+        self.assertIn('不存在', content.error)
+        self.assertIn('SCL', content.source)
+        new_path.parent.mkdir(parents=True, exist_ok=True)
+        new_path.write_text(SAMPLE, encoding='utf-8')
+        content = worker._run()
+        self.assertIn('MyCard', content.text)
+        self.assertEqual(content.source, str(new_path))
+
+    def test_local_relative_images_use_scl_not_pcl(self):
+        from PySide6.QtGui import QPixmap
+        from ui.pcl_home.images import ImageLoader
+        scl = self.root / 'SCL'
+        scl.mkdir(parents=True)
+        pix = QPixmap(32, 32)
+        pix.fill()
+        pix.save(str(scl / 'bg.png'))
+        loader = ImageLoader(self.root / 'cache' / 'images')
+        results = []
+        loader.load('bg.png', results.append, base_dir=self.root)
+        self.assertTrue(results and not results[-1].isNull())
+        loader.nam.deleteLater()
 
     def test_builtin_preset_uses_embedded_xaml(self):
         worker = _Worker(

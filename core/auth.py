@@ -27,6 +27,7 @@ except ImportError:
 import minecraft_launcher_lib
 from core.config import ConfigManager
 from core.net import (HttpClient, is_network_error, network_available)
+from core.cape_translations import fetch_cape_translations, normalize_cape_uuid
 from core.paths import scl_dir
 from core.secret import protect_secret, unprotect_secret
 logger = logging.getLogger('Auth')
@@ -43,20 +44,6 @@ MINECRAFT_PROFILE_URL = 'https://api.minecraftservices.com/minecraft/profile'
 MOJANG_SESSION_PROFILE_URL = 'https://sessionserver.mojang.com/session/minecraft/profile'
 MOJANG_PROFILE_BY_NAME_URL = 'https://api.mojang.com/users/profiles/minecraft'
 MINECRAFT_ACTIVE_CAPE_URL = 'https://api.minecraftservices.com/minecraft/profile/capes/active'
-CAPE_ALIAS_NAMES = {'Mojang-old': 'Mojang披风（旧版）', 'Mojang (Classic)': 'Mojang披风（旧版）', 'Mojang': 'Mojang披风', 'Mojang-new': 'Mojang Studios披风', 'Mojang Studios': 'Mojang Studios披风', 'Minecon2011': 'MINECON 2011参与者披风', 'MineCon 2011': 'MINECON 2011参与者披风', 'Minecon2012': 'MINECON 2012参与者披风', 'MineCon 2012': 'MINECON 2012参与者披风', 'Minecon2013': 'MINECON 2013参与者披风', 'MineCon 2013': 'MINECON 2013参与者披风', 'Minecon2015': 'MINECON 2015参与者披风', 'MineCon 2015': 'MINECON 2015参与者披风', 'Minecon2016': 'MINECON 2016参与者披风', 'MineCon 2016': 'MINECON 2016参与者披风', 'Translator': '翻译者披风', 'Translator-Chinese': '中文翻译者披风', 'Translator (Chinese)': '中文翻译者披风', 'Translator-Japanese': '日文翻译者披风', 'Translator (Japanese)': '日文翻译者披风', 'Mojira Moderator': 'Mojira管理员披风', 'Realms Mapmaker': 'Realms地图制作者披风', 'Cobalt': 'Cobalt锦标赛披风', 'Scrolls': 'Scrolls冠军披风', 'Millionth Customer': '百万购买者披风', 'Prismarine': '海晶石披风', 'Turtle': '海龟披风', 'Snowman': '雪人披风', 'Spade': '黑桃披风', 'dannyBstyle': 'dB披风', 'dB': 'dB披风', 'Birthday': '生日披风', 'Valentine': '情人节披风', 'Oxeye': '牛眼披风', 'Test': '测试披风', 'Document': '文档披风', 'Migrator': '迁移者披风', 'Vanilla': '原版披风', 'Pan': '薄烤饼披风', "Founder's": '创始人披风', '15th Anniversary': '15周年纪念披风', 'Cherry Blossom': '樱花披风', 'Common': '普通披风', "Follower's": '追随者披风', 'Purple Heart': '紫色心形披风', 'Menace': '入侵披风', 'Home': '家园披风', 'Yearn': '渴望披风', 'Copper': '铜披风', 'Zombie Horse': '僵尸马披风', 'Builder': '建造者披风', 'Twisted': '扭曲披风', 'Hero': '英雄披风', 'Aurora': '极光披风', 'Mojang Office': 'Mojang办公室披风', 'MCC 15th Year': 'MCC 15周年披风', 'Minecraft Experience': '村民救援披风', 'Moonlight Trail': '月光小径披风', 'Crafter': '工匠披风'}
-CAPE_UUID_NAMES = {'8a6cc02cc86e43f1': '迁移者披风', '62db1a06cba0d59a': '原版披风', '86a126427a9cf1c9': '15周年纪念披风', '6851f20cfe35bd03': '薄烤饼披风', '3c1a1e7e50fce5f0': '紫色心形披风', 'e22327fef7324090': '樱花披风', '2a92e051c5df531a': '追随者披风', '6dfe9599aa000ffc': '入侵披风', 'd89779ee546fe4f0': '家园披风', '8724e22a0e7fee60': '渴望披风', '93fa88bcdcdc9a36': '铜披风', 'afc3ba389452cbb1': '极光披风', 'd40975b63f693972': '僵尸马披风', 'e99ac5f5259571a7': 'Mojang办公室披风', '71c819d9c37cb61c': '建造者披风', '764e20cd7392bc24': '创始人披风', '07973351ab910408': '村民救援披风', 'b169480d76031eb0': 'MCC 15周年披风', 'd84910543ee2842f': '扭曲披风', '0ac9c5df08969fc1': '英雄披风', '910674a2d3964724': '月光小径披风', 'ff3b90ad33a937ef': '工匠披风', '1981aad373fa9754': 'MINECON 2016参与者披风', '72ee2cfcefbfc081': 'MINECON 2015参与者披风', '0e4cc75a5f8a886d': 'MINECON 2013参与者披风', 'fd7c1a3d5fa7a9f1': 'MINECON 2012参与者披风', 'ebc798c3f7eca2a3': 'MINECON 2011参与者披风', '9349fa25c64ae935': 'Realms地图制作者披风', '11a3dcc4d826d0a1': 'Mojang披风', 'cb5dd34bee340182': 'Mojang Studios披风', 'c00df589ebea3ad6': 'Mojang披风（旧版）', '129a4675704fa3b8': '翻译者披风', '8dd71c1ee6ec0ae4': 'Mojira管理员披风', '298ae017a64261ad': '中文翻译者披风', '696b6cc29946b968': '日文翻译者披风', '116bacd62b233157': 'Cobalt锦标赛披风', 'd059f1a18b159eb6': 'Scrolls冠军披风', '8c05ef3c54870d04': '百万购买者披风', '123b1c8b4352f76d': '海晶石披风', '3d528060ab734868': '海龟披风', 'aab5a23c7495fc70': '雪人披风', '77421d9cf72e07e9': '黑桃披风', 'f249694c066c160c': 'dB披风', 'd3c7ac835b24eb29': '生日披风', 'b78918fa2b4d6189': '情人节披风', '88f1509813f4e324': '牛眼披风', '5e68fa78bd9df310': '测试披风', '7a939dc1a7ad4505': '文档披风'}
-
-def cape_uuid_fragment(cape_id: str) -> str:
-    '''返回 cape UUID 对应的已知片段；优先按前 16 位匹配。'''
-
-    normalized = str(cape_id or '').replace('-', '').lower()
-    prefix = normalized[:16]
-    if prefix in CAPE_UUID_NAMES:
-        return prefix
-    for fragment in CAPE_UUID_NAMES:
-        if fragment and fragment in normalized:
-            return fragment
-    return prefix
 
 class AuthError(Exception):
     def __init__(self, message: str='', kind: str='general'):
@@ -384,8 +371,11 @@ class AuthManager:
         metadata = skin.get('metadata') or {}
         return {'name': data.get('name') or account.get('name', ''), 'uuid': data.get('id') or uid, 'skin_url': skin.get('url', ''), 'model': 'slim' if str(metadata.get('model', '')).lower() == 'slim' else 'classic', 'cape_url': (textures.get('CAPE') or {}).get('url', '')}
 
-    def get_minecraft_capes(self) -> list:
-        '''从 Minecraft 官方账号接口获取当前账号拥有的披风列表。'''
+    def get_minecraft_capes(self, translations=None) -> list:
+        '''从 Minecraft 官方接口获取披风列表，并使用 GitHub 译名映射中文名。
+
+        译名获取失败或某条披风没有译名时，保留 MC 返回的英文 alias。
+        '''
 
         resp = self._minecraft_authorized_request('get', MINECRAFT_PROFILE_URL)
         if resp.status_code == 401:
@@ -396,21 +386,30 @@ class AuthManager:
             data = resp.json()
         except Exception as exc:
             raise AuthError(f'披风列表解析失败：{exc}') from exc
+        if translations is None:
+            translations = fetch_cape_translations()
         capes = []
-        alias_lookup = {str(key).lower(): value for key, value in CAPE_ALIAS_NAMES.items()}
         for item in data.get('capes') or []:
+            if not isinstance(item, dict):
+                continue
             cape_id = item.get('id') or ''
             if not cape_id:
                 continue
             alias = str(item.get('alias') or '').strip()
-            uuid_fragment = cape_uuid_fragment(cape_id)
-            uuid_name = CAPE_UUID_NAMES.get(uuid_fragment)
-            if not uuid_name:
-                uuid_name = alias_lookup.get(alias.lower())
-            name = uuid_name or alias or '未知披风'
-            capes.append({'id': cape_id, 'alias': alias, 'english_name': alias, 'name': name, 'state': item.get('state', 'INACTIVE'), 'url': item.get('url', '')})
-        uuid_order = {key: index for index, key in enumerate(CAPE_UUID_NAMES)}
-        capes.sort(key=(lambda cape: (uuid_order.get(cape_uuid_fragment(cape.get('id', '')), len(uuid_order)), str(cape.get('name', '')))))
+            translated = ''
+            try:
+                translated = str(translations.lookup(cape_id, alias) or '').strip()
+            except Exception:
+                translated = ''
+            name = translated or alias or normalize_cape_uuid(cape_id) or '未知披风'
+            capes.append({
+                'id': cape_id,
+                'alias': alias,
+                'english_name': alias or name,
+                'name': name,
+                'state': item.get('state', 'INACTIVE'),
+                'url': item.get('url', ''),
+            })
         return capes
 
     def set_minecraft_cape(self, cape_id: str='') -> bool:

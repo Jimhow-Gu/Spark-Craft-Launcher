@@ -1083,13 +1083,21 @@ class MainWindow(QMainWindow):
             page.open_game_settings.connect(self.open_game_settings)
             page.game_dir_changed.connect(self._on_home_game_dir_changed)
             placeholder = self.__dict__.get('_home_page_placeholder')
+            current_widget = self.page_stack.currentWidget()
+            # 后台刷新/账号信号可能顺带触发主页延迟构建；只有当前确实显示
+            # 主页占位页时才切到主页，避免把用户刚打开的账户页顶回启动页。
+            select_home = (
+                current_widget is None
+                or current_widget is placeholder
+            )
             self.page_stack.blockSignals(True)
             try:
                 self.page_stack.insertWidget(0, page)
                 if placeholder is not None:
                     self.page_stack.removeWidget(placeholder)
                     placeholder.deleteLater()
-                self.page_stack.setCurrentIndex(0)
+                if select_home:
+                    self.page_stack.setCurrentIndex(0)
             finally:
                 self.page_stack.blockSignals(False)
             self.__dict__['home_page'] = page
@@ -1810,14 +1818,13 @@ class MainWindow(QMainWindow):
 
     def _import_dropped_homepage(self, source):
         from core.config import ConfigManager
-        from core.paths import launcher_base_dir
+        from core.paths import scl_dir
         source = Path(source)
-        target = launcher_base_dir() / 'PCL' / 'Custom.xaml'
-        target.parent.mkdir(parents=True, exist_ok=True)
+        target = scl_dir() / 'Custom.xaml'
         if target.exists() and source.resolve() != target.resolve():
             answer = QMessageBox.question(
                 self, '覆盖主页文件',
-                'PCL/Custom.xaml 已存在，是否用拖入的文件覆盖？',
+                'SCL/Custom.xaml 已存在，是否用拖入的文件覆盖？',
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
             )
             if answer != QMessageBox.Yes:
@@ -2271,6 +2278,13 @@ class MainWindow(QMainWindow):
 
     def _apply_default_nav_page(self):
         if getattr(self, '_closing', False):
+            return
+        # 用户在启动后的 150ms 内已经点击账户卡片/侧栏时，不让延后的
+        # 默认导航页覆盖用户刚选择的页面。
+        if (
+            getattr(self, '_page_open_token', 0) > 0
+            or getattr(self, '_last_page_data', None) is not None
+        ):
             return
         try:
             from core.config import ConfigManager

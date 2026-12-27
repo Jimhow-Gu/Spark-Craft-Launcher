@@ -593,6 +593,6 @@ class PclHomeView(QWidget):
     def open_home_folder(self) -> None:
         from PySide6.QtGui import QDesktopServices
         from PySide6.QtCore import QUrl
-        folder = self.launcher_dir / "PCL"
+        folder = self.launcher_dir / "SCL"
         folder.mkdir(parents=True, exist_ok=True)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))

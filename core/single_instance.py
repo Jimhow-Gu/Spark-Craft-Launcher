@@ -9,7 +9,7 @@ from __future__ import annotations
 import ctypes
 import sys
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 _HANDLE = None
@@ -137,6 +137,12 @@ def send_activation_request(timeout_ms=800) -> bool:
     '''第二个实例请求首实例恢复窗口；连接失败返回 False。'''
 
     try:
+        if sys.platform == 'win32':
+            try:
+                # 允许已有实例把窗口切到前台（Windows 前台锁定限制）。
+                ctypes.windll.user32.AllowSetForegroundWindow(-1)
+            except Exception:
+                pass
         socket = QLocalSocket()
         socket.connectToServer(_IPC_NAME)
         if not socket.waitForConnected(int(timeout_ms)):
@@ -148,3 +154,64 @@ def send_activation_request(timeout_ms=800) -> bool:
         return True
     except Exception:
         return False
+
+
+def play_activation_sound() -> None:
+    '''播放 Windows 系统提示音，用于第二个实例唤醒已有窗口。'''
+
+    if sys.platform != 'win32':
+        return
+    try:
+        import winsound
+        winsound.MessageBeep(winsound.MB_ICONASTERISK)
+    except Exception:
+        pass
+
+
+def bring_window_to_front(window) -> None:
+    '''把已存在的启动器窗口恢复、置顶并尽量切到前台。'''
+
+    if window is None:
+        return
+    minimized = False
+    try:
+        minimized = bool(window.isMinimized())
+        if minimized:
+            window.setWindowState(window.windowState() & ~Qt.WindowMinimized)
+        if not window.isVisible():
+            window.show()
+        window.raise_()
+        window.activateWindow()
+    except Exception:
+        pass
+    if sys.platform != 'win32':
+        return
+    try:
+        hwnd = int(window.winId())
+        if not hwnd:
+            return
+        user32 = ctypes.windll.user32
+        SW_RESTORE = 9
+        SW_SHOW = 5
+        HWND_TOPMOST = -1
+        HWND_NOTOPMOST = -2
+        SWP_NOSIZE = 0x0001
+        SWP_NOMOVE = 0x0002
+        SWP_SHOWWINDOW = 0x0040
+        flags = SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+        user32.ShowWindow(hwnd, SW_RESTORE if minimized else SW_SHOW)
+        # 先短暂置顶再取消置顶，绕过部分 Windows 版本的前台焦点限制。
+        user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags)
+        user32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+    except Exception:
+        pass
+
+
+__all__ = [
+    'SingleInstanceServer', 'acquire_single_instance', 'bring_window_to_front',
+    'play_activation_sound', 'release_single_instance',
+    'send_activation_request', 'start_activation_server',
+    'stop_activation_server',
+]
