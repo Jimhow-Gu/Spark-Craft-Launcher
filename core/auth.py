@@ -26,7 +26,7 @@ except ImportError:
 
 import minecraft_launcher_lib
 from core.config import ConfigManager
-from core.net import (HttpClient, is_network_error, network_available)
+from core.net import (HttpClient, is_network_error, network_available, ssl_verify_value)
 from core.cape_translations import fetch_cape_translations, normalize_cape_uuid
 from core.paths import scl_dir
 from core.secret import protect_secret, unprotect_secret
@@ -199,24 +199,34 @@ class AuthManager:
 
     def _minecraft_authorized_request(self, method: str, url: str, payload: Optional[dict]=None,
                                       timeout: float=30) -> requests.Response:
-        '''请求 Minecraft 服务 API，遇到 401 自动刷新一次登录令牌。'''
+        '''请求 Minecraft 服务 API，遇到 401 自动刷新一次登录令牌。
+
+        证书/网络抖动时短暂退避重试（新连接会重新解析 DNS 并重新握手），
+        避免偶发的错误证书或 TLS 中断直接导致披风刷新失败。
+        '''
 
         account = self.config.get('microsoft_account') or {}
         token = account.get('access_token', '')
         if not token:
             raise AuthError('请先登录微软正版账号')
         headers = {'Authorization': f'Bearer {token}', 'Accept': 'application/json', 'User-Agent': 'PMGL-Launcher/1.1'}
-        verify_ssl = bool(self.config.get('verify_ssl', True))
-        last_exc = None
-        for attempt in range(2):
+        verify = ssl_verify_value(bool(self.config.get('verify_ssl', True)))
+        network_failures = 0
+        refreshed_for_401 = False
+        while True:
             try:
-                resp = requests.request(method, url, headers=headers, json=payload, timeout=timeout, verify=verify_ssl)
+                resp = requests.request(
+                    method, url, headers=headers, json=payload,
+                    timeout=timeout, verify=verify,
+                )
             except Exception as exc:
-                last_exc = exc
-                if attempt == 0:
+                network_failures += 1
+                if network_failures < 3:
+                    time.sleep(0.35 * network_failures)
                     continue
                 raise AuthError(f'连接 Minecraft 服务失败：{exc}') from exc
-            if resp.status_code == 401 and attempt == 0:
+            if resp.status_code == 401 and not refreshed_for_401:
+                refreshed_for_401 = True
                 new_token = ''
                 try:
                     refreshed = self.refresh_microsoft_login()
@@ -235,7 +245,6 @@ class AuthManager:
                     headers['Authorization'] = f'Bearer {token}'
                     continue
             return resp
-        raise AuthError(f'连接 Minecraft 服务失败：{last_exc}')
 
     @staticmethod
     def _cape_error_message(resp: requests.Response) -> str:
@@ -280,7 +289,7 @@ class AuthManager:
         uid = str(uuid or account.get('uuid') or '').replace('-', '').strip()
         player_name = str(name or account.get('name') or '').strip()
         headers = {'User-Agent': 'PMGL-Launcher/1.1', 'Accept': 'application/json'}
-        verify_ssl = bool(self.config.get('verify_ssl', True))
+        verify_ssl = ssl_verify_value(bool(self.config.get('verify_ssl', True)))
         if not uid and player_name:
             try:
                 resp = requests.get(
@@ -1123,6 +1132,7 @@ class CapeListWorker(QThread):
             self.success.emit(AuthManager().get_minecraft_capes())
         except Exception as exc:
             kind = classify_auth_error(exc)
+            logger.warning('刷新披风列表失败: %s', exc)
             self.error.emit(friendly_auth_error(str(exc), kind))
             return
 
@@ -1141,6 +1151,7 @@ class CapeApplyWorker(QThread):
             self.success.emit(self.cape_name or '无披风')
         except Exception as exc:
             kind = classify_auth_error(exc)
+            logger.warning('切换披风失败: %s', exc)
             self.error.emit(friendly_auth_error(str(exc), kind))
             return
 

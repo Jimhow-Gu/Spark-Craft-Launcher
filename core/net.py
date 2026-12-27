@@ -4,13 +4,16 @@
 '''
 
 from __future__ import annotations
+import base64
 import hashlib
 import json
 import os
 import re
 import shutil
 import socket
+import ssl
 import sys
+import tempfile
 import threading
 import time
 from contextlib import contextmanager
@@ -266,6 +269,134 @@ def _remove_part_files(part):
         pass
 
 
+_CA_BUNDLE_LOCK = threading.Lock()
+_CA_BUNDLE_PATH = None
+
+
+def _windows_root_pem_blocks():
+    """从 Windows 系统根证书存储导出受信任的 TLS 根证书（PEM）。
+
+    requests/certifi 只自带 Mozilla 根证书，遇到系统或代理额外信任的
+    根证书时会报 CERTIFICATE_VERIFY_FAILED。把 Windows ROOT 中允许
+    服务器认证的根证书与 certifi 合并，既保留完整校验，又能兼容这些
+    环境。
+    """
+
+    if sys.platform != 'win32' or not hasattr(ssl, 'enum_certificates'):
+        return []
+    server_auth = '1.3.6.1.5.5.7.3.1'
+    blocks = []
+    seen = set()
+    try:
+        entries = ssl.enum_certificates('ROOT')
+    except Exception:
+        return []
+    for entry in entries or ():
+        try:
+            cert_bytes, encoding, trust = entry
+        except Exception:
+            continue
+        if encoding != 'x509_asn' or not cert_bytes:
+            continue
+        if trust is False:
+            continue
+        if isinstance(trust, (set, frozenset)) and trust:
+            if server_auth not in trust:
+                continue
+        digest = hashlib.sha256(cert_bytes).hexdigest()
+        if digest in seen:
+            continue
+        seen.add(digest)
+        body = base64.encodebytes(cert_bytes).decode('ascii')
+        blocks.append(
+            '-----BEGIN CERTIFICATE-----\n'
+            + body
+            + '-----END CERTIFICATE-----\n'
+        )
+    return blocks
+
+
+def _combined_ca_bundle_bytes():
+    """返回 certifi + Windows 根证书合并后的 PEM 内容；无需合并时返回 None。"""
+
+    blocks = _windows_root_pem_blocks()
+    if not blocks:
+        return None
+    try:
+        base = Path(certifi.where()).read_bytes()
+    except Exception:
+        base = b''
+    if base and not base.endswith(b'\n'):
+        base += b'\n'
+    return base + ''.join(blocks).encode('ascii')
+
+
+def ca_bundle_path():
+    """返回合并了系统根证书的 CA 文件路径，供 requests 的 verify 使用。"""
+
+    global _CA_BUNDLE_PATH
+    cached = _CA_BUNDLE_PATH
+    if cached and Path(cached).is_file():
+        return cached
+    with _CA_BUNDLE_LOCK:
+        cached = _CA_BUNDLE_PATH
+        if cached and Path(cached).is_file():
+            return cached
+        payload = _combined_ca_bundle_bytes()
+        if not payload:
+            _CA_BUNDLE_PATH = certifi.where()
+            return _CA_BUNDLE_PATH
+        target = None
+        try:
+            from core.paths import scl_dir
+            target = Path(scl_dir()) / 'cache' / 'ca_bundle.pem'
+        except Exception:
+            target = Path(tempfile.gettempdir()) / 'scl_ca_bundle.pem'
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            existing = target.read_bytes() if target.is_file() else b''
+            if existing != payload:
+                tmp = target.with_name(target.name + f'.{os.getpid()}.tmp')
+                tmp.write_bytes(payload)
+                os.replace(tmp, target)
+            _CA_BUNDLE_PATH = str(target)
+        except Exception:
+            _CA_BUNDLE_PATH = certifi.where()
+        return _CA_BUNDLE_PATH
+
+
+def ssl_verify_value(enabled=True):
+    """把“验证 HTTPS 证书”开关转换为 requests 的 verify 参数。"""
+
+    if not enabled:
+        return False
+    override = (
+        os.environ.get('REQUESTS_CA_BUNDLE')
+        or os.environ.get('CURL_CA_BUNDLE')
+    )
+    if override:
+        return override
+    try:
+        return ca_bundle_path()
+    except Exception:
+        return certifi.where()
+
+
+def configure_ssl_environment():
+    """让 requests/urllib 默认使用合并后的系统 CA 包。
+
+    必须在应用发起网络请求前调用；已由用户指定 CA 环境变量时不覆盖。
+    """
+
+    path = ca_bundle_path()
+    if not path:
+        return path
+    for key in ('REQUESTS_CA_BUNDLE', 'CURL_CA_BUNDLE', 'SSL_CERT_FILE'):
+        if not os.environ.get(key):
+            os.environ[key] = path
+    return path
+
+
 class HttpClient:
     def __init__(self, timeout=20, retries=3, user_agent=USER_AGENT, verify=True):
         self.timeout = timeout
@@ -277,7 +408,7 @@ class HttpClient:
                 verify = bool(ConfigManager().get('verify_ssl', True))
             except Exception:
                 pass
-        self._verify_certs = certifi.where() if verify else False
+        self._verify_certs = ssl_verify_value(bool(verify))
         self.session = requests.Session()
         self.session.headers.update({'User-Agent': user_agent, 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.5', 'Connection': 'keep-alive'})
         # 重试统一由上层 HttpClient/候选源逻辑控制，避免 urllib3 再乘一次重试，

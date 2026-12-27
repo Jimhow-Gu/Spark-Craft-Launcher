@@ -444,5 +444,115 @@ class CapeRefreshFlowTests(unittest.TestCase):
             dialog.deleteLater()
 
 
+class NetworkTlsAndRetryTests(unittest.TestCase):
+    def test_combined_ca_bundle_contains_certifi_and_windows_roots(self):
+        from core import net
+        fake_root = (
+            '-----BEGIN CERTIFICATE-----\n'
+            'RkFLRQ==\n'
+            '-----END CERTIFICATE-----\n'
+        )
+        with patch.object(
+            net, '_windows_root_pem_blocks', return_value=[fake_root]
+        ):
+            payload = net._combined_ca_bundle_bytes()
+        self.assertIsNotNone(payload)
+        self.assertIn(b'BEGIN CERTIFICATE', payload)
+        self.assertIn(b'RkFLRQ==', payload)
+        self.assertGreater(len(payload), 100000)
+
+        with patch.object(
+            net, '_windows_root_pem_blocks', return_value=[]
+        ):
+            self.assertIsNone(net._combined_ca_bundle_bytes())
+
+    def test_ssl_verify_value_respects_setting_and_env(self):
+        from core import net
+        path = 'D:/fake/ca.pem'
+        with patch.object(net, 'ca_bundle_path', return_value=path),              patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('REQUESTS_CA_BUNDLE', None)
+            os.environ.pop('CURL_CA_BUNDLE', None)
+            self.assertEqual(net.ssl_verify_value(True), path)
+            self.assertIs(net.ssl_verify_value(False), False)
+            os.environ['REQUESTS_CA_BUNDLE'] = 'D:/custom/ca.pem'
+            self.assertEqual(
+                net.ssl_verify_value(True), 'D:/custom/ca.pem'
+            )
+
+    def test_configure_ssl_environment_fills_missing_only(self):
+        from core import net
+        path = 'D:/fake/ca.pem'
+        with patch.object(net, 'ca_bundle_path', return_value=path),              patch.dict(os.environ, {}, clear=False):
+            for key in (
+                'REQUESTS_CA_BUNDLE', 'CURL_CA_BUNDLE', 'SSL_CERT_FILE',
+            ):
+                os.environ.pop(key, None)
+            net.configure_ssl_environment()
+            self.assertEqual(os.environ['REQUESTS_CA_BUNDLE'], path)
+            self.assertEqual(os.environ['CURL_CA_BUNDLE'], path)
+            self.assertEqual(os.environ['SSL_CERT_FILE'], path)
+            os.environ['REQUESTS_CA_BUNDLE'] = 'D:/keep/ca.pem'
+            net.configure_ssl_environment()
+            self.assertEqual(
+                os.environ['REQUESTS_CA_BUNDLE'], 'D:/keep/ca.pem'
+            )
+
+    def _auth_with_config(self):
+        class _Cfg:
+            def get(self, key, default=None):
+                if key == 'microsoft_account':
+                    return {'access_token': 'token'}
+                if key == 'verify_ssl':
+                    return True
+                return default
+
+        auth = object.__new__(AuthManager)
+        auth.config = _Cfg()
+        return auth
+
+    def test_minecraft_request_retries_transient_ssl_failure(self):
+        import requests
+        auth = self._auth_with_config()
+        response = types.SimpleNamespace(status_code=200)
+        calls = []
+
+        def fake_request(method, url, **kwargs):
+            calls.append(kwargs.get('verify'))
+            if len(calls) < 3:
+                raise requests.exceptions.SSLError(
+                    'certificate verify failed'
+                )
+            return response
+
+        with patch('core.auth.requests.request', side_effect=fake_request),              patch('core.auth.ssl_verify_value', return_value='ca.pem'),              patch('core.auth.time.sleep') as sleep:
+            result = auth._minecraft_authorized_request(
+                'get', 'https://api.minecraftservices.com/minecraft/profile'
+            )
+        self.assertIs(result, response)
+        self.assertEqual(calls, ['ca.pem', 'ca.pem', 'ca.pem'])
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [0.35, 0.7])
+
+    def test_minecraft_request_reports_error_after_three_failures(self):
+        import requests
+        from core.auth import AuthError
+        auth = self._auth_with_config()
+        calls = []
+
+        def fake_request(method, url, **kwargs):
+            calls.append(kwargs.get('verify'))
+            raise requests.exceptions.SSLError(
+                "certificate verify failed"
+            )
+
+        with patch('core.auth.requests.request', side_effect=fake_request),              patch('core.auth.ssl_verify_value', return_value='ca.pem'),              patch('core.auth.time.sleep'):
+            with self.assertRaises(AuthError) as ctx:
+                auth._minecraft_authorized_request(
+                    'get',
+                    'https://api.minecraftservices.com/minecraft/profile',
+                )
+        self.assertEqual(len(calls), 3)
+        self.assertIn('连接 Minecraft 服务失败', str(ctx.exception))
+
+
 if __name__ == '__main__':
     unittest.main()

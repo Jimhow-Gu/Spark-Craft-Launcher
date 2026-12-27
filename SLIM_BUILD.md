@@ -9,6 +9,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| V1.11.5 DLL9 正式 onefile | 27,848,950 字节 | `c6a984391652e9a76eb5f3aa521c798228f01f645c2bdc0ef4f0ba98dcc107a9` |
+| V1.11.5 DLL9 正式 zip | 27,548,014 字节 | `61023c590ca6103580fa4ae525322670a5820875528580ab316bf262680248b2` |
 | V1.11.5 DLL8 正式 onefile | 27,847,347 字节 | `50cc52b8d1c0fbc175e8613619371d78e4e3d28a0208efeb6b5a69e85d018874` |
 | V1.11.5 DLL8 正式 zip | 27,546,114 字节 | `b48a306562246a48dd59067a16681e79f0b8d703d1d0539ceb72131fa1b4dee0` |
 | V1.11.5 DLL7 正式 onefile | 27,845,753 字节 | `712db9afb7b99f4a28cfa831320c1bde4d5c691644c3c843fe133bb3c6986050` |
@@ -57,7 +59,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL8`
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL9`
+- DLL9 起：启动时将 Windows 系统 ROOT 根证书与 certifi 合并为本地 `SCL/cache/ca_bundle.pem`，通过 `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE` / `SSL_CERT_FILE` 与 `HttpClient` 统一用于 requests/urllib，修复系统代理/校园网环境误报证书校验失败且不关闭证书校验；Minecraft 授权接口遇到证书/TLS/网络异常时短暂退避重试 3 次，刷新失败记录原始日志。
 - DLL8 起：每次刷新披风都绕过 HTTP/CDN 缓存重新下载 GitHub 翻译文件（带唯一时间戳与 no-cache 请求头），成功后原子覆盖本地 `SCL/cache/cape_translations.json`；下载/解析失败使用上一次成功缓存，无缓存时才回退 MC 英文原名；披风刷新与切换错误统一经 `friendly_auth_error` 转成友好中文（HTTPS 证书校验失败、网络不稳定等），不再向用户显示 HTTPSConnectionPool/SSLError 原始报错。
 - DLL7 起：披风译名改为从 GitHub `data/cape_translations.json` 动态获取，获取失败或缺少条目时回退 Minecraft 原英文 alias；刷新披风列表只更新缓存并显示“正在刷新 / 刷新成功 / 刷新失败原因”，修改披风直接使用缓存列表；修复启动后首次点击账户被延迟默认导航覆盖、披风刷新后清理 Worker 引用导致的滚动卡顿/无日志崩溃；重复启动不再弹出已在运行提示，改为恢复并置顶已有窗口并播放 Windows 系统提示音；重写全局平滑滚轮并修复动画对象累积；本地主页文件改到 `SCL/Custom.xaml`，不再创建 PCL 文件夹并忽略旧 PCL/Custom.xaml。
 - DLL6 起：修复 PCL 预设卡片与长文本间距、折叠文本与 CanSwap 收起动画结束后底部留白、换行文本高度计算和回声洞刷新后留白，回声洞右上角刷新仅更换正文；修复预设主页/远程主页强制刷新、缓存旧警告清理与预设列表精简（移除“你知道吗”）；修复点击最小化/关闭与从任务栏恢复时的闪屏，新增 Windows 风格关闭窗口动画；背景视频/雪花/烟花/加载动画按全部显示器最高刷新率实时同步，视频按源帧率播放且拖动不暂停；节日雪花在立冬、平安夜/圣诞节、跨年 12 月 31 日 18:00 至 1 月 1 日 06:00、春节假期全天开放，烟花在跨年时段与除夕/正月初一全天开放，新增圣诞树/礼盒/彩灯与春节灯笼/梅花/红包等节日装饰、节日彩蛋右键菜单，切后台暂停生成新粒子并让已存在粒子播放完。
@@ -95,6 +98,13 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 - 构建入口：`python build_plan_a.py`（当前正式发布，Plan A）；`python build_slim.py` / `python build_onedir.py` 仅保留内部/回滚构建
 - 安装包默认目录：`%LOCALAPPDATA%\Programs\SparkCraftLauncher`
 - 不使用 UPX，不删除静态图片解码插件。
+
+## DLL9 更新
+
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL9`；正式 onefile 27,848,950 字节 / zip 27,548,014 字节（SHA256 见顶部表格）。
+- HTTPS 证书兼容：启动时将 Windows 系统根证书（ROOT 存储中允许服务器认证的证书）与 certifi 根证书合并写入 `SCL/cache/ca_bundle.pem`，并设置 requests/urllib 默认 CA 环境变量；`HttpClient` 与 Minecraft 授权请求显式使用合并后的 CA 包。仍保持完整证书校验，不依赖关闭“验证 HTTPS 证书”；当用户配置了自定义 CA 环境变量时保留用户设置。
+- 网络抖动重试：Minecraft 授权接口遇到证书/SSL/连接异常时最多尝试 3 次（退避 0.35s、0.7s，新连接重新解析 DNS 并重新握手）；401 令牌刷新逻辑保持只刷新一次。
+- 诊断日志：披风列表刷新与切换披风失败时在 `launcher.log` 记录原始异常，界面仍只显示友好中文提示。
 
 ## DLL8 更新
 

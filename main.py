@@ -353,6 +353,13 @@ def main():
     for argument in sys.argv[1:]:
         if argument.startswith('--launch-b64='):
             sys.exit(_run_exported_launch(argument.split('=', 1)[1]))
+    # requests 默认只信任 certifi 自带的根证书；合并 Windows 系统根证书，
+    # 兼容系统代理/校园网等环境，避免披风刷新误报 HTTPS 证书校验失败。
+    try:
+        from core.net import configure_ssl_environment
+        configure_ssl_environment()
+    except Exception:
+        pass
     set_taskbar_identity()
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
