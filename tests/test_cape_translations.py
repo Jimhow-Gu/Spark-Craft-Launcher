@@ -38,12 +38,23 @@ class CapeTranslationParsingTests(unittest.TestCase):
             translations.lookup('aab5a23c7495fc70', 'Snowman'),
             '雪傀儡披风',
         )
-        # 未翻译的披风（示例列表中的 Moonlight Trail / Pounce）返回空，
-        # 由调用方使用 MC 返回的英文 alias。
+        # Snow Golem 是 Snowman 的新别名，Moonlight Trail / Pounce 也已补齐。
         self.assertEqual(
-            translations.lookup('910674a2d3964724', 'Moonlight Trail'), ''
+            translations.lookup('51349abf1d3e4c5e', 'Snow Golem'),
+            '雪傀儡披风',
         )
-        self.assertEqual(translations.lookup('', 'Pounce'), '')
+        self.assertEqual(
+            translations.lookup('77f67f8f9b474964', 'Moonlight Trail'),
+            '月光小径披风',
+        )
+        self.assertEqual(
+            translations.lookup('2ca5f522cde24c8b', 'Pounce'),
+            '扑跃披风',
+        )
+        # 未收录的旧示例仍会返回空，由调用方使用 MC 英文原名。
+        self.assertEqual(
+            translations.lookup('910674a2d3964724', 'Unknown Cape'), ''
+        )
         # alias 匹配不区分大小写。
         self.assertEqual(
             translations.lookup('', 'cherry blossom'), '樱花披风'
@@ -124,7 +135,7 @@ class CapeTranslationParsingTests(unittest.TestCase):
             # 每次成功刷新都会覆盖缓存为最新内容。
             payload_latest = {
                 'uuid_names': {'e22327fef7324090': '樱花披风（新）'},
-                'alias_names': {'Pounce': '猛扑披风'},
+                'alias_names': {'Pounce': '扑跃披风'},
             }
             with patch('core.cape_translations.HttpClient', _Client):
                 created[0].calls.clear()
@@ -138,7 +149,7 @@ class CapeTranslationParsingTests(unittest.TestCase):
                 fetch_cape_translations.__globals__['load_cached_cape_translations'](
                     cache
                 ).lookup('', 'pounce'),
-                '猛扑披风',
+                '扑跃披风',
             )
 
 
