@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
-from PySide6.QtCore import (Qt, QEvent, QEasingCurve, QPropertyAnimation, QSize, QTimer, QUrl)
+from PySide6.QtCore import (Qt, QEvent, QEasingCurve, QObject, QPropertyAnimation, QSize, QTimer, QUrl, Signal)
 from PySide6.QtGui import QDesktopServices, QIcon, QPalette, QPixmap
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import (
@@ -475,6 +475,11 @@ class NewsSection(QWidget):
             layout.addWidget(line, 1)
 
 
+class _NewsHttpBridge(QObject):
+    loaded = Signal(int, str)
+    failed = Signal(int, str)
+
+
 class NewsPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -492,6 +497,11 @@ class NewsPage(QWidget):
         self._cache_prune_scheduled = False
         self._last_request_at = 0.0
         self._last_manual_refresh_at = 0.0
+        self._http_generation = 0
+        self._http_fallback_started = False
+        self._http_bridge = _NewsHttpBridge(self)
+        self._http_bridge.loaded.connect(self._on_http_news_loaded)
+        self._http_bridge.failed.connect(self._on_http_news_failed)
         self._refresh_cooldown_timer = QTimer(self)
         self._refresh_cooldown_timer.setSingleShot(True)
         self._refresh_cooldown_timer.timeout.connect(
@@ -764,6 +774,8 @@ class NewsPage(QWidget):
         self._release_archive_pages()
 
     def shutdown(self):
+        self._http_generation += 1
+        self._http_fallback_started = False
         self._release_archive_pages()
         self._auto_refresh_timer.stop()
         self._refresh_cooldown_timer.stop()
@@ -881,6 +893,8 @@ class NewsPage(QWidget):
             QTimer.singleShot(2500, self._prune_caches)
 
     def _request_news(self):
+        self._http_generation += 1
+        self._http_fallback_started = False
         request = QNetworkRequest(QUrl(NEWS_URL))
         request.setRawHeader(b'User-Agent', NEWS_UA.encode('ascii'))
         request.setRawHeader(b'Accept', b'application/xml')
@@ -936,9 +950,91 @@ class NewsPage(QWidget):
                         error = '新闻源返回内容异常'
         reply.deleteLater()
         if error:
-            self._on_news_error(error)
+            if self._should_use_http_fallback(error):
+                self._start_news_http_fallback()
+            else:
+                self._on_news_error(error)
         else:
             self._on_news_loaded(text)
+
+    @staticmethod
+    def _should_use_http_fallback(error):
+        text = str(error or '').lower()
+        return any(
+            marker in text
+            for marker in (
+                'tls initialization failed', 'ssl handshake failed',
+                'ssl library', 'ssl error', 'tls error',
+                'certificate verify failed', 'certificate has expired',
+                'certificate is not yet valid',
+            )
+        )
+
+    def _start_news_http_fallback(self):
+        if self._http_fallback_started:
+            return
+        self._http_fallback_started = True
+        self._http_generation += 1
+        seq = self._http_generation
+        self.refresh_btn.setEnabled(False)
+        self.refresh_btn.setText('刷新中…')
+        bridge = self._http_bridge
+
+        def worker():
+            client = None
+            try:
+                from core.net import HttpClient
+                client = HttpClient(timeout=15, retries=2)
+                response = client.get(
+                    NEWS_URL,
+                    headers={
+                        'User-Agent': NEWS_UA,
+                        'Accept': 'application/xml',
+                        'Cache-Control': 'no-cache',
+                        'Pragma': 'no-cache',
+                    },
+                    timeout=15,
+                )
+                raw = response.content
+                if len(raw) > MAX_NEWS_XAML_BYTES:
+                    raise ValueError('新闻源返回内容过大')
+                text = raw.decode('utf-8', errors='replace')
+                if '<local:MyCard' not in text:
+                    raise ValueError('新闻源返回内容异常')
+                try:
+                    bridge.loaded.emit(seq, text)
+                except RuntimeError:
+                    pass
+            except Exception as exc:
+                try:
+                    bridge.failed.emit(seq, str(exc))
+                except RuntimeError:
+                    pass
+            finally:
+                if client is not None:
+                    try:
+                        client.close()
+                    except Exception:
+                        pass
+
+        import threading
+        threading.Thread(
+            target=worker, name='NewsHttpFallback', daemon=True
+        ).start()
+
+    def _on_http_news_loaded(self, seq, text):
+        if seq != self._http_generation:
+            return
+        self._http_fallback_started = False
+        self._restore_refresh_button()
+        self._on_news_loaded(text)
+
+    def _on_http_news_failed(self, seq, message):
+        if seq != self._http_generation:
+            return
+        self._http_fallback_started = False
+        self._restore_refresh_button()
+        self._on_news_error(message or '网络请求失败')
 
     def _on_news_loaded(self, text):
         manual = self._refresh_manual

@@ -1707,8 +1707,21 @@ class SettingsPage(QWidget):
         if getattr(self, '_personal_tab_loaded', False):
             return
         self._personal_tab_loaded = True
-        self._load_background_ui()
-        self._load_music_ui()
+        try:
+            self._load_background_ui()
+        except Exception:
+            import logging
+            logging.getLogger('SettingsPage').warning(
+                '加载背景设置失败', exc_info=True
+            )
+        try:
+            self._load_music_ui()
+        except Exception:
+            import logging
+            logging.getLogger('SettingsPage').warning(
+                '加载背景音乐设置失败', exc_info=True
+            )
+            self._update_music_count()
 
     def _save_chinese_opt(self):
         val = self.chinese_checkbox.isChecked()
@@ -2022,6 +2035,7 @@ class SettingsPage(QWidget):
 
     def _load_music_ui(self):
         player = BackgroundMusicPlayer.instance()
+        available = bool(getattr(player, 'is_available', lambda: True)())
         volume = player.volume()
         self.music_volume_slider.blockSignals(True)
         self.music_volume_slider.setValue(volume)
@@ -2037,6 +2051,15 @@ class SettingsPage(QWidget):
             bool(self.config.get('background_music_pause_on_background', True))
         )
         self.music_pause_check.blockSignals(False)
+        for widget in (
+            self.music_volume_slider,
+            self.music_autoplay_check,
+            self.music_pause_check,
+        ):
+            try:
+                widget.setEnabled(available)
+            except Exception:
+                pass
         if not getattr(self, '_music_state_connected', False):
             player.state_changed.connect(self._update_music_count)
             self._music_state_connected = True
@@ -2047,11 +2070,16 @@ class SettingsPage(QWidget):
             return
         files = list_music_files()
         text = f'音乐文件（{len(files)} 首）'
+        available = True
         try:
-            current = BackgroundMusicPlayer.instance().current_name()
+            player = BackgroundMusicPlayer.instance()
+            available = bool(getattr(player, 'is_available', lambda: True)())
+            current = player.current_name()
         except Exception:
             current = ''
-        if current:
+        if not available:
+            text += ' · 当前版本不支持播放背景音乐'
+        elif current:
             text += f' · 当前：{current}'
         self.music_count_label.setText(text)
 

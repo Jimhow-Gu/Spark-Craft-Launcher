@@ -84,6 +84,8 @@ mc_launcher/
 > DLL9 更新：修复系统代理/校园网等环境因 Windows 系统根证书未被 certifi 识别导致的 HTTPS 证书校验失败，
 > 启动时自动合并 Windows 系统根证书与 certifi 并保持完整证书校验；Minecraft 接口遇到证书/TLS/网络抖动时
 > 自动退避重试 3 次，并在日志中记录刷新失败原始原因。
+> DLL10 更新：修复缺少 PySide6.QtMultimedia 的精简/不完整环境打开设置“个性化”时抛未捕获异常的问题，
+> 背景音乐与相关控件安全降级并在界面提示不支持；新闻页遇到 Qt TLS 初始化或 SSL 握手失败时自动回退 Python HTTPS 获取。
 
 ### 源码运行
 

@@ -9,6 +9,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| V1.11.5 DLL10 正式 onefile | 27,851,802 字节 | `8638819e02f5240dbfde58499b4ed872c23dada1ce54030b76457c04a5eb79b3` |
+| V1.11.5 DLL10 正式 zip | 27,550,739 字节 | `29b5e94a448fb8b9bed0b9af565f97162edaf592ecdd2e89e7bcc386e5cf663f` |
 | V1.11.5 DLL9 正式 onefile | 27,848,950 字节 | `c6a984391652e9a76eb5f3aa521c798228f01f645c2bdc0ef4f0ba98dcc107a9` |
 | V1.11.5 DLL9 正式 zip | 27,548,014 字节 | `61023c590ca6103580fa4ae525322670a5820875528580ab316bf262680248b2` |
 | V1.11.5 DLL8 正式 onefile | 27,847,347 字节 | `50cc52b8d1c0fbc175e8613619371d78e4e3d28a0208efeb6b5a69e85d018874` |
@@ -59,7 +61,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL9`
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL10`
+- DLL10 起：缺少 `PySide6.QtMultimedia` 时 `BackgroundMusicPlayer` 降级为不可用状态（所有控制接口安全空操作，`has_tracks()` 返回 False 隐藏音乐按钮），设置页“个性化”标签对背景/音乐加载分别捕获异常并在音乐不可用时禁用控件、提示“当前版本不支持播放背景音乐”；新闻页在 Qt Network 报 `TLS initialization failed`/SSL/证书握手失败时自动通过后台线程调用 Python `HttpClient` 回退获取新闻正文。
 - DLL9 起：启动时将 Windows 系统 ROOT 根证书与 certifi 合并为本地 `SCL/cache/ca_bundle.pem`，通过 `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE` / `SSL_CERT_FILE` 与 `HttpClient` 统一用于 requests/urllib，修复系统代理/校园网环境误报证书校验失败且不关闭证书校验；Minecraft 授权接口遇到证书/TLS/网络异常时短暂退避重试 3 次，刷新失败记录原始日志。
 - DLL8 起：每次刷新披风都绕过 HTTP/CDN 缓存重新下载 GitHub 翻译文件（带唯一时间戳与 no-cache 请求头），成功后原子覆盖本地 `SCL/cache/cape_translations.json`；下载/解析失败使用上一次成功缓存，无缓存时才回退 MC 英文原名；披风刷新与切换错误统一经 `friendly_auth_error` 转成友好中文（HTTPS 证书校验失败、网络不稳定等），不再向用户显示 HTTPSConnectionPool/SSLError 原始报错。
 - DLL7 起：披风译名改为从 GitHub `data/cape_translations.json` 动态获取，获取失败或缺少条目时回退 Minecraft 原英文 alias；刷新披风列表只更新缓存并显示“正在刷新 / 刷新成功 / 刷新失败原因”，修改披风直接使用缓存列表；修复启动后首次点击账户被延迟默认导航覆盖、披风刷新后清理 Worker 引用导致的滚动卡顿/无日志崩溃；重复启动不再弹出已在运行提示，改为恢复并置顶已有窗口并播放 Windows 系统提示音；重写全局平滑滚轮并修复动画对象累积；本地主页文件改到 `SCL/Custom.xaml`，不再创建 PCL 文件夹并忽略旧 PCL/Custom.xaml。
@@ -98,6 +101,13 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 - 构建入口：`python build_plan_a.py`（当前正式发布，Plan A）；`python build_slim.py` / `python build_onedir.py` 仅保留内部/回滚构建
 - 安装包默认目录：`%LOCALAPPDATA%\Programs\SparkCraftLauncher`
 - 不使用 UPX，不删除静态图片解码插件。
+
+## DLL10 更新
+
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL10`；正式 onefile 27,851,802 字节 / zip 27,550,739 字节（SHA256 见顶部表格）。
+- 设置页稳定性：修复缺少 `PySide6.QtMultimedia` 时点击设置“个性化”触发 `ModuleNotFoundError` 未捕获异常；`BackgroundMusicPlayer` 支持无 QtMultimedia 的降级运行，播放/暂停/音量/静音/切歌/清空/关闭均为安全空操作，音乐按钮自动隐藏；设置页加载背景与音乐分别容错，音乐不可用时禁用音量/自动播放/后台暂停控件并提示不支持。
+- 新闻页容错：`QNetworkReply` 遇到 Qt TLS 初始化失败、SSL 握手失败或证书错误时，自动在后台线程用 Python `HttpClient`（requests，含系统 CA 合并与重试）重新获取新闻 XAML，成功后照常解析、缓存和渲染，避免旧环境因缺少 Qt TLS 插件导致新闻页一直失败。
+- 回归测试：新增缺少 QtMultimedia 降级、设置页容错、新闻 TLS 回退分支测试。
 
 ## DLL9 更新
 
