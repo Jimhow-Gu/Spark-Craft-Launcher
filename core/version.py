@@ -1042,6 +1042,7 @@ class FullInstallWorker(QThread):
 
     status_updated = Signal(str)
     progress_updated = Signal(int)
+    stats_updated = Signal(int, int)
     phase_updated = Signal(str, float)
     finished_success = Signal(str)
     finished_error = Signal(str)
@@ -1105,6 +1106,9 @@ class FullInstallWorker(QThread):
 
     def _progress(self, value):
         self.progress_updated.emit(max(0, min(100, int(value))))
+
+    def _stats(self, done, total):
+        self.stats_updated.emit(max(0, int(done or 0)), max(0, int(total or 0)))
 
     def _phase(self, key: str, percent: float):
         '''上报单个安装步骤的进度；节流并保持单调递增。'''
@@ -1222,7 +1226,7 @@ class FullInstallWorker(QThread):
         except OSError:
             pass
         self._status('正在补全 OptiFine 依赖库...')
-        install_vanilla(self.custom_name, self.mc_dir, status_cb=self._status, progress_cb=(lambda p: self._progress(90 + int(p * 0.1))), phase_cb=self._game_phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled))
+        install_vanilla(self.custom_name, self.mc_dir, status_cb=self._status, progress_cb=(lambda p: self._progress(90 + int(p * 0.1))), phase_cb=self._game_phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled), stats_cb=self._stats)
         self._phase('game', 100)
         self._status(f'OptiFine {info.type} {info.patch} 安装完成')
 
@@ -1343,17 +1347,17 @@ class FullInstallWorker(QThread):
                             f'OptiFabric 需要旧版 Fabric Loader，已改用 {_LEGACY_LOADER}...'
                         )
             self._status(f'正在安装 Fabric {fabric_version}...')
-            install_fabric(mc_version, fabric_version, self.mc_dir, custom, status_cb=self._status, progress_cb=(lambda p: self._progress(int(p * loader_span / 100))), phase_cb=self._phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled))
+            install_fabric(mc_version, fabric_version, self.mc_dir, custom, status_cb=self._status, progress_cb=(lambda p: self._progress(int(p * loader_span / 100))), phase_cb=self._phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled), stats_cb=self._stats)
         elif main_loader == 'forge':
             self._status(f'正在安装 Forge {selections["forge"]}...')
-            install_forge(mc_version, selections['forge'], self.mc_dir, custom, status_cb=self._status, progress_cb=(lambda p: self._progress(int(p * loader_span / 100))), phase_cb=self._phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled))
+            install_forge(mc_version, selections['forge'], self.mc_dir, custom, status_cb=self._status, progress_cb=(lambda p: self._progress(int(p * loader_span / 100))), phase_cb=self._phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled), stats_cb=self._stats)
         elif main_loader == 'neoforge':
             self._status(f'正在安装 NeoForge {selections["neoforge"]}...')
-            install_neoforge(mc_version, selections['neoforge'], self.mc_dir, custom, status_cb=self._status, progress_cb=(lambda p: self._progress(int(p * loader_span / 100))), phase_cb=self._phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled))
+            install_neoforge(mc_version, selections['neoforge'], self.mc_dir, custom, status_cb=self._status, progress_cb=(lambda p: self._progress(int(p * loader_span / 100))), phase_cb=self._phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled), stats_cb=self._stats)
         else:
             self._status(f'正在安装原版 {mc_version}...')
             self._phase('game', 5)
-            install_vanilla(mc_version, self.mc_dir, status_cb=self._status, progress_cb=(lambda p: self._progress(int(p * 20 / 100))), phase_cb=self._vanilla_phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled))
+            install_vanilla(mc_version, self.mc_dir, status_cb=self._status, progress_cb=(lambda p: self._progress(int(p * 20 / 100))), phase_cb=self._vanilla_phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled), stats_cb=self._stats)
             self._phase('game_libs', 0)
             self._phase('game_libs', 100)
             self._phase('game', 100)
@@ -1398,7 +1402,7 @@ class FullInstallWorker(QThread):
                     if not forge_version:
                         raise Exception(f'OptiFine 独立安装失败，且无法确定备用 Forge 版本：{exc}')
                     self._status(f'OptiFine 安装方式 B：安装 Forge {forge_version} 并作为模组加载...')
-                    install_forge(mc_version, forge_version, self.mc_dir, custom, status_cb=self._status, progress_cb=(lambda p: self._progress(25 + int(p * 55 / 100))), phase_cb=self._phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled))
+                    install_forge(mc_version, forge_version, self.mc_dir, custom, status_cb=self._status, progress_cb=(lambda p: self._progress(25 + int(p * 55 / 100))), phase_cb=self._phase, log_cb=self._install_log_cb, cancel=(lambda: self._cancelled), stats_cb=self._stats)
                     self._install_optifine_mod(opti, custom, opti_manager, progress_base=80, progress_span=15)
                     self._status('OptiFine 已通过方式 B（Forge 模组）安装完成')
         self._check_cancel()

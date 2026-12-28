@@ -365,48 +365,17 @@ class UpdateDownloadWorker(QThread):
                     )
                     try:
                         write_downloaded_update(self.info, dest)
-                    except Exception:
-                        pass
-                    # 下载完成后直接启动外部更新器并强制退出，完全不依赖界面按钮/定时器。
-                    version = str(self.info.get('version') or self.info.get('tag') or '')
-                    try:
-                        prepare_update(dest, version)
                     except Exception as exc:
                         write_update_log(
-                            f'download: external updater failed: {exc}'
+                            f'download: write downloaded marker failed: {exc}'
                         )
-                        # 不要报 done：文件下载成功但 exe 没有被替换，界面必须
-                        # 显示失败并保留已下载文件供下次启动重试。
-                        data = _read_downloaded_update()
-                        attempts = _bump_downloaded_attempts(data) if data else 0
-                        if attempts >= 3:
-                            clear_downloaded_update()
-                            _set_manual_update_notice(
-                                '更新安装连续失败 3 次，请手动下载新版或清理 SCL/update 后重试'
-                            )
-                            detail = '，已连续失败 3 次，请手动下载新版或清理 SCL/update'
-                        else:
-                            detail = f'，已记录第 {attempts} 次失败，下次启动会重试'
-                        self.failed.emit(
-                            f'更新已下载，但启动安装失败：{exc}{detail}'
-                        )
-                        return
-                    # 退出前让 GUI 线程释放 QMediaPlayer/音频设备，避免
-                    # 更新替换 exe 时仍有 D3D/WASAPI 句柄。
-                    try:
-                        from PySide6.QtCore import QMetaObject, Qt
-                        from PySide6.QtWidgets import QApplication
-                        app = QApplication.instance()
-                        if app is not None:
-                            for widget in app.topLevelWidgets():
-                                if hasattr(widget, 'shutdown_media'):
-                                    QMetaObject.invokeMethod(
-                                        widget, 'shutdown_media', Qt.QueuedConnection
-                                    )
-                    except Exception:
-                        pass
-                    threading.Timer(2.0, lambda: os._exit(0)).start()
-                    write_update_log('download: external updater armed; exiting in 2s')
+                    # 不再下载完立刻强制退出：界面显示“新版本下载完成！点击重启。”
+                    # 用户点击后走正常重启更新流程；未点击则下次启动由
+                    # downloaded_update.json 标记自动替换。
+                    version = str(self.info.get('version') or self.info.get('tag') or '')
+                    write_update_log(
+                        f'download: update ready version={version} dest={dest}'
+                    )
                     self.done.emit(str(dest))
                     return
                 except DownloadCancelled:

@@ -46,7 +46,7 @@ class RepairCancelled(DownloadCancelled):
     '''取消修复；与下载取消同属一类，便于各安装 Worker 统一清理。'''
 
 class RepairEngine:
-    def __init__(self, version_id, mc_dir, *, status=None, progress=None, phase=None, log=None, cancel=None, fast=False, missing_only=False):
+    def __init__(self, version_id, mc_dir, *, status=None, progress=None, phase=None, log=None, cancel=None, fast=False, missing_only=False, stats=None):
         self.requested_id = version_id
         self.mc_dir = Path(mc_dir)
         self.versions_dir = self.mc_dir / 'versions'
@@ -57,6 +57,7 @@ class RepairEngine:
         self._progress_last = 0.0
         self.phase = phase or (lambda _k, _p: None)
         self.log = log or (lambda _s: None)
+        self.stats = stats or (lambda _d, _t: None)
         self.cancel = cancel or (lambda: False)
         self._file_source = str(ConfigManager().get('file_download_source', 'auto') or 'auto')
         self.downloader = DownloadClient(self.mc_dir, source=self._file_source, fast=self.fast, missing_only=self.missing_only)
@@ -480,6 +481,10 @@ class RepairEngine:
                 self.phase(category, min(100.0, category_finished * 100.0 / max(1, category_tasks)))
         if not should_status:
             return
+        try:
+            self.stats(int(done_bytes), int(total_bytes))
+        except Exception:
+            pass
         if total_bytes > 0:
             self.status(
                 f'已下载: {done_bytes / 1048576:.1f}/'

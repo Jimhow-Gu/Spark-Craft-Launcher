@@ -27,6 +27,7 @@ from core.app_font import ui_font
 from ui.widgets.frameless_dialog import FramelessInputDialog
 from core.config import ConfigManager
 from core.download_manager import DownloadManager
+from core.transfer_stats import SpeedTracker
 from core.launch import LaunchManager
 from core.modpack import (ModpackImportWorker, inspect_modpack, sanitize_version_name, is_windows_reserved_name)
 from core.version import (FullInstallWorker, VersionManager, VersionDeleteWorker, VersionResidualCleanupWorker, cleanup_deleted_version, detect_version_loader)
@@ -1943,7 +1944,7 @@ class VersionPage(QWidget):
             'last_time': time.monotonic(),
             'last_done': 0,
             'last_total': 0,
-            'speed_text': '0 B/s',
+            'speed_text': '',
             'status_text': status_text,
             'phase': 'json',
             'terminal': False,
@@ -2024,7 +2025,7 @@ class VersionPage(QWidget):
         elapsed = now - float(context.get('last_time') or now)
         if elapsed >= 0.35:
             moved = done - int(context.get('last_done') or 0)
-            if moved >= 0:
+            if moved > 0:
                 speed = moved / elapsed
                 context['speed_text'] = self._format_download_speed(speed)
             context['last_time'] = now
@@ -2034,7 +2035,7 @@ class VersionPage(QWidget):
         manager.update_task(
             context['task_id'],
             percent=overall,
-            speed=context.get('speed_text') or '0 B/s',
+            speed=context.get('speed_text') or '—',
             status=context.get('status_text') or (
                 f'正在下载 {context["version_id"]}.jar...'
             ),
@@ -2155,7 +2156,7 @@ class VersionPage(QWidget):
             'last_time': time.monotonic(),
             'last_done': 0,
             'last_total': 0,
-            'speed_text': '0 B/s',
+            'speed_text': '',
             'status_text': f'正在获取 Minecraft {version_id} 服务端信息...',
             'terminal': False,
         }
@@ -2212,7 +2213,7 @@ class VersionPage(QWidget):
         elapsed = now - float(context.get('last_time') or now)
         if elapsed >= 0.35:
             moved = done - int(context.get('last_done') or 0)
-            if moved >= 0:
+            if moved > 0:
                 speed = moved / elapsed
                 context['speed_text'] = self._format_download_speed(speed)
             context['last_time'] = now
@@ -2221,7 +2222,7 @@ class VersionPage(QWidget):
         manager.update_task(
             context['task_id'],
             percent=percent,
-            speed=context.get('speed_text') or '0 B/s',
+            speed=context.get('speed_text') or '—',
             status=context.get('status_text') or (
                 f'正在下载 Minecraft {context["version_id"]} 服务端...'
             ),
@@ -2487,6 +2488,7 @@ class VersionPage(QWidget):
         self._download_task_id = task_id
         self._download_phase_steps = dict(job['phase_steps'])
         self._download_step_percent = {}
+        job['speed_tracker'] = SpeedTracker()
         self.download_status_label.setText(f'正在准备安装 {job["version_name"]} ...')
         self.download_progress_bar.show()
         self.download_progress_bar.reset_value()
@@ -2501,6 +2503,7 @@ class VersionPage(QWidget):
         DownloadManager.instance().set_cancel_callback(task_id, worker.cancel)
         worker.status_updated.connect((lambda text, j=job: self._job_status(j, text)))
         worker.progress_updated.connect((lambda value, j=job: self._job_progress(j, value)))
+        worker.stats_updated.connect((lambda done, total, j=job: self._job_stats(j, done, total)))
         worker.phase_updated.connect((lambda key, value, j=job: self._job_phase(j, key, value)))
         worker.finished_success.connect((lambda name, j=job: self._job_success(j, name)))
         worker.finished_error.connect((lambda message, j=job: self._job_error(j, message)))
@@ -2545,6 +2548,21 @@ class VersionPage(QWidget):
             DownloadManager.instance().update_task(job['task_id'], percent=float(progress))
         if self._job_is_latest(job):
             self.download_progress_bar.set_animated_value(progress)
+
+    def _job_stats(self, job, done, total):
+        task_id = job.get('task_id')
+        if not task_id:
+            return
+        tracker = job.get('speed_tracker')
+        if tracker is None:
+            tracker = SpeedTracker()
+            job['speed_tracker'] = tracker
+        speed_text = tracker.update(done)
+        updates = {'speed': speed_text or '计算中...'}
+        remaining = tracker.remaining_text(done, total)
+        if remaining:
+            updates['remaining'] = remaining
+        DownloadManager.instance().update_task(task_id, **updates)
 
     def _job_success(self, job, version_name):
         if job.get('task_id'):

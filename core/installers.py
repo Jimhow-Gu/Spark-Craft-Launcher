@@ -327,8 +327,8 @@ def _remove_precreated_target(target_dir):
     safe_rmtree(target_dir, ignore_errors=True)
     return True
 
-def install_vanilla(mc_version, mc_dir, *, status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False), fast=True):
-    engine = RepairEngine(mc_version, mc_dir, status=status_cb, progress=progress_cb or (lambda _p: None), phase=phase_cb, log=log_cb, cancel=cancel, fast=fast)
+def install_vanilla(mc_version, mc_dir, *, status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False), fast=True, stats_cb=None):
+    engine = RepairEngine(mc_version, mc_dir, status=status_cb, progress=progress_cb or (lambda _p: None), phase=phase_cb, log=log_cb, cancel=cancel, fast=fast, stats=stats_cb)
     result = engine.repair()
     if result.failed:
         raise DownloadError('原版文件下载不完整：' + '、'.join(result.failed_items[:5]))
@@ -635,7 +635,7 @@ def _fabric_installer_version(http):
                     return str(row['version'])
     return ''
 
-def _install_fabric_with_installer(mc_version, loader_version, mc_dir, custom_name, *, status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False)):
+def _install_fabric_with_installer(mc_version, loader_version, mc_dir, custom_name, *, status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False), stats_cb=None):
     '''安装方式 B：运行 Fabric 官方安装器，A 方案不可用时使用。'''
 
     emit = phase_cb or (lambda _k, _p: None)
@@ -692,7 +692,7 @@ def _install_fabric_with_installer(mc_version, loader_version, mc_dir, custom_na
         if key:
             emit(key, percent)
 
-    engine = RepairEngine(custom_name, mc_dir, status=status_cb, progress=ProgressMapper(55, 45, progress_cb), phase=final_phase, log=log_cb, cancel=cancel, fast=True)
+    engine = RepairEngine(custom_name, mc_dir, status=status_cb, progress=ProgressMapper(55, 45, progress_cb), phase=final_phase, log=log_cb, cancel=cancel, fast=True, stats=stats_cb)
     result = engine.repair()
     if result.failed:
         raise DownloadError('Fabric 依赖下载不完整：' + '、'.join(result.failed_items[:5]))
@@ -703,7 +703,7 @@ def _install_fabric_with_installer(mc_version, loader_version, mc_dir, custom_na
     except OSError:
         return custom_name
 
-def install_fabric(mc_version, loader_version, mc_dir, custom_name, *, method='auto', status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False)):
+def install_fabric(mc_version, loader_version, mc_dir, custom_name, *, method='auto', status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False), stats_cb=None):
     '''安装 Fabric：方式 A 直接合并 meta profile，失败时自动切换方式 B。
 
     原版文件与 Fabric 配置/依赖同时准备，各下载步骤独立上报进度。
@@ -718,7 +718,7 @@ def install_fabric(mc_version, loader_version, mc_dir, custom_name, *, method='a
 
     def prepare_vanilla():
         status_cb(f'正在准备原版 {mc_version}...')
-        install_vanilla(mc_version, mc_dir, status_cb=status_cb, progress_cb=ProgressMapper(0, 25, progress_cb), phase_cb=vanilla_phase, log_cb=log_cb, cancel=cancel)
+        install_vanilla(mc_version, mc_dir, status_cb=status_cb, progress_cb=ProgressMapper(0, 25, progress_cb), phase_cb=vanilla_phase, log_cb=log_cb, cancel=cancel, stats_cb=stats_cb)
 
     first_error = None
     profile_ready = False
@@ -790,7 +790,7 @@ def install_fabric(mc_version, loader_version, mc_dir, custom_name, *, method='a
                 if key:
                     emit(key, percent)
 
-            engine = RepairEngine(custom_name, mc_dir, status=status_cb, progress=ProgressMapper(25, 75, progress_cb), phase=final_phase, log=log_cb, cancel=cancel, fast=True)
+            engine = RepairEngine(custom_name, mc_dir, status=status_cb, progress=ProgressMapper(25, 75, progress_cb), phase=final_phase, log=log_cb, cancel=cancel, fast=True, stats=stats_cb)
             result = engine.repair()
             if result.failed:
                 raise DownloadError('Fabric 依赖下载不完整：' + '、'.join(result.failed_items[:5]))
@@ -807,7 +807,7 @@ def install_fabric(mc_version, loader_version, mc_dir, custom_name, *, method='a
     if mode == 'B':
         prepare_vanilla()
     try:
-        return _install_fabric_with_installer(mc_version, loader_version, mc_dir, custom_name, status_cb=status_cb, progress_cb=progress_cb, phase_cb=emit, log_cb=log_cb, cancel=cancel)
+        return _install_fabric_with_installer(mc_version, loader_version, mc_dir, custom_name, status_cb=status_cb, progress_cb=progress_cb, phase_cb=emit, log_cb=log_cb, cancel=cancel, stats_cb=stats_cb)
     except (InstallCancelled, DownloadCancelled):
         raise
     except Exception as exc:
@@ -815,7 +815,7 @@ def install_fabric(mc_version, loader_version, mc_dir, custom_name, *, method='a
             raise DownloadError(f'Fabric 安装失败。\n方式 A：{first_error}\n方式 B：{exc}') from exc
         raise
 
-def install_quilt(mc_version, loader_version, mc_dir, custom_name, *, method='auto', status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False)):
+def install_quilt(mc_version, loader_version, mc_dir, custom_name, *, method='auto', status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False), stats_cb=None):
     '''安装 Quilt：读取官方/镜像 profile JSON 后生成版本并补全依赖。'''
 
     emit = phase_cb or (lambda _k, _p: None)
@@ -824,7 +824,7 @@ def install_quilt(mc_version, loader_version, mc_dir, custom_name, *, method='au
         key = {'libraries': 'libs', 'assets': 'assets', 'json': 'json'}.get(category)
         if key:
             emit(key, percent)
-    install_vanilla(mc_version, mc_dir, status_cb=status_cb, progress_cb=ProgressMapper(0, 25, progress_cb), phase_cb=vanilla_phase, log_cb=log_cb, cancel=cancel)
+    install_vanilla(mc_version, mc_dir, status_cb=status_cb, progress_cb=ProgressMapper(0, 25, progress_cb), phase_cb=vanilla_phase, log_cb=log_cb, cancel=cancel, stats_cb=stats_cb)
     if cancel():
         raise InstallCancelled()
     status_cb('正在获取 Quilt 配置...')
@@ -853,7 +853,7 @@ def install_quilt(mc_version, loader_version, mc_dir, custom_name, *, method='au
     emit('loader_file', 100)
     emit('loader_install', 100)
     status_cb('正在补全 Quilt 依赖库...')
-    engine = RepairEngine(custom_name, mc_dir, status=status_cb, progress=ProgressMapper(25, 75, progress_cb), phase=emit, log=log_cb, cancel=cancel, fast=True)
+    engine = RepairEngine(custom_name, mc_dir, status=status_cb, progress=ProgressMapper(25, 75, progress_cb), phase=emit, log=log_cb, cancel=cancel, fast=True, stats=stats_cb)
     result = engine.repair()
     if result.failed:
         raise DownloadError('Quilt 依赖下载不完整：' + '、'.join(result.failed_items[:5]))
@@ -931,7 +931,7 @@ def _read_forge_profile(installer):
         pass
     return {}
 
-def install_forge(mc_version, forge_version, mc_dir, custom_name, *, method='auto', status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False)):
+def install_forge(mc_version, forge_version, mc_dir, custom_name, *, method='auto', status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False), stats_cb=None):
     '''安装 Forge。
 
     方式 A：预下载依赖后离线安装（现代安装器）/ 兼容流程（旧版安装器）。
@@ -963,7 +963,7 @@ def install_forge(mc_version, forge_version, mc_dir, custom_name, *, method='aut
             progress_cb(min(50, combined))
 
     def install_runtime():
-        install_vanilla(mc_version, mc_dir, status_cb=status_cb, progress_cb=(lambda p: update_progress('vanilla', p)), phase_cb=vanilla_phase, log_cb=log_cb, cancel=cancel)
+        install_vanilla(mc_version, mc_dir, status_cb=status_cb, progress_cb=(lambda p: update_progress('vanilla', p)), phase_cb=vanilla_phase, log_cb=log_cb, cancel=cancel, stats_cb=stats_cb)
 
     prepare_result = {}
     def prepare_installer():
@@ -1087,7 +1087,7 @@ def install_forge(mc_version, forge_version, mc_dir, custom_name, *, method='aut
         if key:
             emit(key, percent)
 
-    engine = RepairEngine(custom_name, mc_dir, status=status_cb, progress=ProgressMapper(60, 40, progress_cb), phase=final_phase, log=log_cb, cancel=cancel, fast=True)
+    engine = RepairEngine(custom_name, mc_dir, status=status_cb, progress=ProgressMapper(60, 40, progress_cb), phase=final_phase, log=log_cb, cancel=cancel, fast=True, stats=stats_cb)
     result = engine.repair()
     if result.failed:
         raise DownloadError('Forge 依赖下载不完整：' + '、'.join(result.failed_items[:5]))
@@ -1155,7 +1155,7 @@ def _neoforge_installer_urls(mc_version, neoforge_version, official_first=False)
             result.append(url)
     return result
 
-def install_neoforge(mc_version, neoforge_version, mc_dir, custom_name, *, method='auto', status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False)):
+def install_neoforge(mc_version, neoforge_version, mc_dir, custom_name, *, method='auto', status_cb=(lambda _s: None), progress_cb=None, phase_cb=None, log_cb=(lambda _s: None), cancel=(lambda: False), stats_cb=None):
     mode = (method or 'auto').strip().upper()
     emit = phase_cb or (lambda _k, _p: None)
     mc_dir_path = Path(mc_dir)
@@ -1181,7 +1181,7 @@ def install_neoforge(mc_version, neoforge_version, mc_dir, custom_name, *, metho
     http = HttpClient(timeout=60)
     prepare_result = {'profile': {}, 'version': neoforge_version, 'installer': installer}
     def install_runtime():
-        install_vanilla(mc_version, mc_dir, status_cb=status_cb, progress_cb=(lambda p: update_progress('vanilla', p)), phase_cb=vanilla_phase, log_cb=log_cb, cancel=cancel)
+        install_vanilla(mc_version, mc_dir, status_cb=status_cb, progress_cb=(lambda p: update_progress('vanilla', p)), phase_cb=vanilla_phase, log_cb=log_cb, cancel=cancel, stats_cb=stats_cb)
 
     def prepare_installer():
         nonlocal neoforge_version, installer
@@ -1309,7 +1309,7 @@ def install_neoforge(mc_version, neoforge_version, mc_dir, custom_name, *, metho
         if key:
             emit(key, percent)
 
-    engine = RepairEngine(custom_name, mc_dir, status=status_cb, progress=ProgressMapper(60, 40, progress_cb), phase=final_phase, log=log_cb, cancel=cancel, fast=True)
+    engine = RepairEngine(custom_name, mc_dir, status=status_cb, progress=ProgressMapper(60, 40, progress_cb), phase=final_phase, log=log_cb, cancel=cancel, fast=True, stats=stats_cb)
     result = engine.repair()
     if result.failed:
         raise DownloadError('NeoForge 依赖下载不完整：' + '、'.join(result.failed_items[:5]))

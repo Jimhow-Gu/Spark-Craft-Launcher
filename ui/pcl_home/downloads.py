@@ -128,7 +128,10 @@ class HomepageDownloadWorker(QThread):
             dest=self.dest,
             urls=[self.url],
         )
-        state = {'last_bytes': 0, 'last_time': time.monotonic(), 'last_emit': 0.0}
+        state = {
+            'last_bytes': 0, 'last_time': time.monotonic(),
+            'last_emit': 0.0, 'speed': 0.0,
+        }
 
         def progress(current, total):
             if self._cancel.is_set():
@@ -138,9 +141,16 @@ class HomepageDownloadWorker(QThread):
                 return
             state['last_emit'] = now
             elapsed = max(0.001, now - state['last_time'])
-            speed = max(0.0, (current - state['last_bytes']) / elapsed)
-            state['last_bytes'] = current
-            state['last_time'] = now
+            current = max(0, int(current or 0))
+            moved = current - int(state.get('last_bytes') or 0)
+            if moved > 0:
+                state['speed'] = moved / elapsed
+                state['last_bytes'] = current
+                state['last_time'] = now
+            elif now - state['last_time'] >= 1.0:
+                state['last_time'] = now
+                state['last_bytes'] = current
+            speed = float(state.get('speed') or 0.0)
             remaining = (
                 (total - current) / speed if total > current and speed > 0
                 else 0

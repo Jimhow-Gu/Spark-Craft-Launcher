@@ -195,6 +195,7 @@ class _ThanksLineLabel(QLabel):
 class AboutPage(QWidget):
     open_settings = Signal()
     check_update = Signal()
+    show_changelog = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -255,14 +256,22 @@ class AboutPage(QWidget):
         layout.addWidget(self._row(deepseek, 'DeepSeek', 'Spark Craft Launcher 的协助开发者'))
         layout.addWidget(self._row(zhipu, '智谱AI', 'Spark Craft Launcher 的协助开发者'))
         scl_row = self._row(scl, 'Spark Craft Launcher', f'当前版本: {_VERSION_TEXT}')
-        self.check_update_btn = QPushButton('检查更新')
-        self.check_update_btn.setCursor(Qt.PointingHandCursor)
-        self.check_update_btn.setFixedSize(128, 34)
-        self.check_update_btn.setStyleSheet(
+        button_style = (
             'QPushButton { background:rgba(255,255,255,0.08); color:#f0f0f0;'
             ' border:1px solid rgba(255,255,255,0.18); border-radius:7px; padding:6px 14px; }'
             'QPushButton:hover { background:rgba(136,221,221,0.72); }'
+            'QPushButton:disabled { background:rgba(255,255,255,0.04); color:rgba(255,255,255,0.45); }'
         )
+        self.changelog_btn = QPushButton('更新日志')
+        self.changelog_btn.setCursor(Qt.PointingHandCursor)
+        self.changelog_btn.setFixedSize(104, 34)
+        self.changelog_btn.setStyleSheet(button_style)
+        self.changelog_btn.clicked.connect(self.show_changelog.emit)
+        scl_row.layout().addWidget(self.changelog_btn)
+        self.check_update_btn = QPushButton('检查更新')
+        self.check_update_btn.setCursor(Qt.PointingHandCursor)
+        self.check_update_btn.setFixedSize(128, 34)
+        self.check_update_btn.setStyleSheet(button_style)
         self.check_update_btn.clicked.connect(self.check_update.emit)
         scl_row.layout().addWidget(self.check_update_btn)
         layout.addWidget(scl_row)
@@ -314,6 +323,14 @@ class AboutPage(QWidget):
         self._load_zhipu(zhipu)
         self._load_gubwon(gubwon)
         self._refresh_runtime_logos()
+
+    def set_update_button_state(self, text, enabled=True, tooltip=''):
+        try:
+            self.check_update_btn.setText(str(text or '检查更新'))
+            self.check_update_btn.setEnabled(bool(enabled))
+            self.check_update_btn.setToolTip(str(tooltip or ''))
+        except RuntimeError:
+            pass
 
     def _runtime_logo_path(self):
         name = 'sparkler_light.png' if self._light else 'sparkler_dark.png'

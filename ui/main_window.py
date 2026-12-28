@@ -247,6 +247,19 @@ class MainWindow(QMainWindow):
         self._update_dialog = None
         self._pending_update_info = None
         self._pending_update_kind = 'version'
+        self._latest_update_info = None
+        self._available_update_info = None
+        self._available_update_kind = ''
+        self._update_checking = False
+        self._pending_update_log_open = False
+        self._update_log_dialog = None
+        self._update_worker = None
+        self._update_downloading = False
+        self._update_task_id = 'launcher_update'
+        self._update_download_percent = 0
+        self._update_download_path = ''
+        self._update_download_version = ''
+        self._update_speed = None
         self._update_notified_tag = ''
         self._unpublished_notified_tag = ''
         self._update_prepared = False
@@ -1136,6 +1149,8 @@ class MainWindow(QMainWindow):
                 (lambda: self.home_page.refresh_versions())
             )
             self.refresh_account_card()
+        elif name == 'about_page':
+            self._sync_update_button()
         return page
 
     def _page_widget_for_index(self, index):
@@ -1282,7 +1297,9 @@ class MainWindow(QMainWindow):
     def _create_about_page(self):
         from ui.pages.about_page import AboutPage
         page = AboutPage()
-        page.check_update.connect((lambda: self._check_updates(manual=True)))
+        page.check_update.connect(self._on_about_update_clicked)
+        page.show_changelog.connect(self._on_about_changelog_clicked)
+        self._sync_update_button()
         return page
 
     def _create_download_manager_page(self):
@@ -1966,13 +1983,31 @@ class MainWindow(QMainWindow):
     def changeEvent(self, event):
         if event.type() == QEvent.WindowStateChange:
             if self.isMinimized():
+                newly_minimized = not bool(getattr(self, '_was_minimized', False))
                 self._was_minimized = True
                 self._restore_animation_pending = False
                 animator = getattr(self, '_minimize_animator', None)
+                animating = False
                 if animator is not None:
                     try:
                         if animator.is_restoring():
                             self._cancel_minimize_animation()
+                        animating = bool(animator.is_active())
+                    except Exception:
+                        pass
+                if (
+                    newly_minimized
+                    and not animating
+                    and not getattr(self, '_closing', False)
+                ):
+                    # Win+D/系统直接最小化绕过了 showMinimized 覆盖方法：
+                    # 补播缩向任务栏的动画，并缓存截图供恢复动画使用。
+                    try:
+                        from ui.widgets.minimize_animation import MinimizeAnimator
+                        if animator is None:
+                            animator = MinimizeAnimator(self)
+                            self._minimize_animator = animator
+                        animator.start_system_minimize_animation()
                     except Exception:
                         pass
                 # 直接通过系统/任务栏最小化时也保持透明，恢复时由覆盖层
@@ -2168,7 +2203,8 @@ class MainWindow(QMainWindow):
                 config = ConfigManager()
             except Exception:
                 return
-        login_type = config.get('login_type', 'offline')
+        from core.account_state import resolve_current_account
+        login_type, resolved_account = resolve_current_account(config)
         name = ''
         mode = ''
         mode_kind = 'offline'
@@ -2176,7 +2212,7 @@ class MainWindow(QMainWindow):
         skin_path = None
         head_path = None
         if login_type == 'microsoft':
-            account = config.get('microsoft_account') or {}
+            account = resolved_account or config.get('microsoft_account') or {}
             name = account.get('name') or ''
             mode = '正版登录'
             mode_kind = 'microsoft'
@@ -2196,7 +2232,7 @@ class MainWindow(QMainWindow):
                         urls = [account.get('skin_url') or '', account.get('avatar_url') or '']
                         urls = [url for url in urls if url]
         elif login_type == 'thirdparty':
-            account = config.get('thirdparty_account') or {}
+            account = resolved_account or config.get('thirdparty_account') or {}
             name = account.get('name') or ''
             server_name = str(account.get('server_name') or '')
             account_api = str(account.get('api') or '')
@@ -2847,17 +2883,71 @@ class MainWindow(QMainWindow):
             show_toast(f'已成功更新到: {version}', 'success', self, 5000)
         QTimer.singleShot(2500, (lambda: self._check_updates(manual=False)))
 
+    def _sync_update_button(self):
+        page = self.__dict__.get('about_page')
+        if page is None or not hasattr(page, 'set_update_button_state'):
+            return
+        if getattr(self, '_closing', False):
+            return
+        if self._update_checking:
+            page.set_update_button_state('检查中...', False, '正在检查更新')
+            return
+        if self._update_downloading:
+            percent = max(0, min(100, int(self._update_download_percent or 0)))
+            page.set_update_button_state(
+                f'下载中 {percent}%', False,
+                '正在下载启动器更新，可在下载管理中查看进度',
+            )
+            return
+        path = str(self._update_download_path or '')
+        if path and Path(path).is_file():
+            page.set_update_button_state(
+                '点击重启', True, '新版本下载完成！点击重启。',
+            )
+            return
+        info = self._available_update_info
+        if info:
+            version = str(
+                info.get('version') or info.get('tag') or ''
+            ).lstrip('vV')
+            page.set_update_button_state(
+                '立即更新', True, f'点击下载并安装新版本 {version}',
+            )
+            return
+        page.set_update_button_state('检查更新', True, '检查启动器更新')
+
+    def _on_about_update_clicked(self):
+        if getattr(self, '_closing', False) or self._update_downloading:
+            return
+        path = str(self._update_download_path or '')
+        if path and Path(path).is_file():
+            self._restart_for_downloaded_update()
+            return
+        if self._available_update_info:
+            self._start_update_download(
+                dict(self._available_update_info),
+                self._available_update_kind,
+            )
+            return
+        self._check_updates(manual=True)
+
+    def _on_about_changelog_clicked(self):
+        self._show_update_log()
+
     def _check_updates(self, manual=False):
         if getattr(self, '_closing', False):
+            return
+        if self._update_downloading:
             return
         from core.update import CheckUpdateWorker
         if self._update_checker is not None and self._update_checker.isRunning():
             return
-        if self._update_dialog is not None and self._update_dialog.isVisible():
+        if self._update_checking:
             return
-        if manual and hasattr(self.about_page, 'check_update_btn'):
-            self.about_page.check_update_btn.setEnabled(False)
-            self.about_page.check_update_btn.setText('检查中...')
+        self._update_checking = True
+        page = self.__dict__.get('about_page')
+        if manual and page is not None and hasattr(page, 'set_update_button_state'):
+            page.set_update_button_state('检查中...', False, '正在检查更新')
         worker = CheckUpdateWorker(manual=manual, parent=self)
         self._update_checker = worker
         worker.done.connect(self._on_update_checked)
@@ -2867,34 +2957,72 @@ class MainWindow(QMainWindow):
     def _on_update_checker_finished(self, worker):
         if self._update_checker is worker:
             self._update_checker = None
+            self._update_checking = False
+            self._sync_update_button()
         worker.deleteLater()
 
     def _on_update_checked(self, info, error, manual):
-        if hasattr(self.about_page, 'check_update_btn'):
-            self.about_page.check_update_btn.setEnabled(True)
-            self.about_page.check_update_btn.setText('检查更新')
+        self._update_checking = False
+        pending_log = bool(self._pending_update_log_open)
+        self._pending_update_log_open = False
         if error:
-            if manual:
-                QMessageBox.warning(self, '检查更新失败', '无法获取最新版本信息：' + chr(10) + str(error))
+            self._sync_update_button()
+            if pending_log:
+                QMessageBox.warning(
+                    self, '更新日志',
+                    '无法获取更新日志：' + chr(10) + str(error),
+                )
+            elif manual:
+                QMessageBox.warning(
+                    self, '检查更新失败',
+                    '无法获取最新版本信息：' + chr(10) + str(error),
+                )
             return
         from core.update import CURRENT_VERSION, is_unpublished_build, update_kind
         if not info:
-            if manual:
+            self._sync_update_button()
+            if pending_log:
+                QMessageBox.information(self, '更新日志', '暂无可用 Release。')
+            elif manual:
                 QMessageBox.information(self, '检查更新', '暂无可用 Release。')
             return
+        info = dict(info)
+        self._latest_update_info = info
         if is_unpublished_build(info):
+            self._sync_update_button()
             self._schedule_unpublished_notice(info, 600 if manual else 1500)
+            if pending_log:
+                self._open_update_log_dialog(info)
             return
         kind = update_kind(info)
         if kind == 'none':
-            if manual:
-                QMessageBox.information(self, '检查更新', f'当前已经是最新版本：V{CURRENT_VERSION}（正式版）')
+            self._available_update_info = None
+            self._available_update_kind = ''
+            self._sync_update_button()
+            if pending_log:
+                self._open_update_log_dialog(info)
+            elif manual:
+                QMessageBox.information(
+                    self, '检查更新',
+                    f'当前已经是最新版本：V{CURRENT_VERSION}（正式版）',
+                )
             return
-        if manual:
-            self._show_update_dialog(info, kind)
-            return
+        self._available_update_info = dict(info)
+        self._available_update_kind = kind
         self._pending_update_info = dict(info)
         self._pending_update_kind = kind
+        self._sync_update_button()
+        if pending_log:
+            self._open_update_log_dialog(info)
+            return
+        version = str(info.get('version') or info.get('tag') or '').strip().lstrip('vV')
+        if manual:
+            from ui.widgets.toast import show_toast
+            show_toast(
+                f'发现新版本 V{version}，已切换为“立即更新”',
+                'update', self, 4500,
+            )
+            return
         QTimer.singleShot(1200, (lambda i=dict(info), k=kind: self._show_update_toast(i, k)))
 
     def _schedule_unpublished_notice(self, info, delay=1500):
@@ -2936,11 +3064,11 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl(url))
 
     def _show_update_toast(self, info, kind='version'):
-        '''自动检查到新版本时先显示可点击通知，不直接弹出下载窗口。'''
+        """自动检查到新版本时显示可点击通知；点击后直接开始下载更新。"""
 
         if not info or not info.get('asset_url'):
             return
-        if self._update_dialog is not None and self._update_dialog.isVisible():
+        if self._update_downloading or self._update_download_path:
             return
         tag = str(info.get('tag') or info.get('version') or '')
         if tag and tag == self._update_notified_tag:
@@ -2965,75 +3093,265 @@ class MainWindow(QMainWindow):
         )
 
     def _open_pending_update(self):
-        info = self._pending_update_info
-        if not info:
+        info = self._available_update_info or self._pending_update_info
+        if not info or self._update_downloading:
             return
-        self._show_update_dialog(dict(info), self._pending_update_kind)
+        kind = self._available_update_kind or self._pending_update_kind
+        self._start_update_download(dict(info), kind)
 
-    def _show_update_dialog(self, info, kind='version'):
-        from ui.widgets.update_dialog import UpdateDialog
-        if self._update_dialog is not None and self._update_dialog.isVisible():
-            self._update_dialog.raise_()
-            self._update_dialog.activateWindow()
+    def _show_update_log(self):
+        info = self._latest_update_info or self._available_update_info
+        if info:
+            self._open_update_log_dialog(dict(info))
             return
-        tag = str(info.get('tag') or info.get('version') or '')
-        if tag:
-            self._update_notified_tag = tag
-        self._pending_update_info = None
-        dialog = UpdateDialog(self, info, kind)
-        dialog.download_completed.connect(self._on_update_downloaded)
-        self._update_dialog = dialog
-        try:
-            accepted = dialog.exec() == QDialog.Accepted
-        finally:
-            self._update_dialog = None
-        if not dialog.asset_path:
-            if accepted:
-                from ui.widgets.toast import show_toast
-                show_toast('更新安装包不可用，请重新下载更新。', 'error', self, 6000)
+        if self._update_checking or (
+            self._update_checker is not None and self._update_checker.isRunning()
+        ):
+            self._pending_update_log_open = True
             return
-        if not accepted:
-            # 关闭弹窗只代表稍后更新；保留已下载的安装包，不启动替换。
-            self._update_prepared = False
-            self._update_prepared_tag = ''
+        if self._update_downloading:
             return
-        version = info.get('version') or info.get('tag') or ''
-        try:
-            from core.update import write_update_log
-            write_update_log(
-                f'ui: restart requested asset={dialog.asset_path} version={version}'
-            )
-        except Exception:
-            pass
-        self._quit_for_update(dialog.asset_path, version)
+        self._pending_update_log_open = True
+        self._check_updates(manual=False)
 
-    def _on_update_downloaded(self, asset_path, version):
-        '''下载线程已经拉起更新器；这里只更新界面，不能再次启动更新。'''
-
-        asset_path = str(asset_path or '')
-        if not asset_path:
-            return
-        try:
-            from core.update import write_update_log
-            write_update_log(
-                f'ui: download complete, external updater armed '
-                f'asset={asset_path} version={version}'
-            )
-        except Exception:
-            pass
-        self._update_prepared = True
-        self._update_prepared_tag = str(version or '')
-        dialog = self._update_dialog
+    def _open_update_log_dialog(self, info):
+        dialog = self._update_log_dialog
         if dialog is not None:
             try:
-                dialog.begin_restart()
+                if dialog.isVisible():
+                    dialog.raise_()
+                    dialog.activateWindow()
+                    return
+            except RuntimeError:
+                pass
+        from ui.widgets.update_log_dialog import UpdateLogDialog
+        dialog = UpdateLogDialog(self, info)
+        self._update_log_dialog = dialog
+        try:
+            dialog.exec()
+        finally:
+            if self._update_log_dialog is dialog:
+                self._update_log_dialog = None
+            try:
+                dialog.deleteLater()
+            except RuntimeError:
+                pass
+
+    def _cached_update_asset(self, info):
+        import re
+        name = str((info or {}).get('asset_name') or '').strip()
+        if not name:
+            return ''
+        filename = re.sub(r'[^A-Za-z0-9._-]', '_', name)
+        try:
+            from core.paths import scl_dir
+            path = scl_dir() / 'update' / 'downloads' / filename
+        except Exception:
+            return ''
+        if not path.is_file():
+            return ''
+        expected = int((info or {}).get('asset_size') or 0)
+        if expected and path.stat().st_size != expected:
+            return ''
+        return str(path)
+
+    def _start_update_download(self, info, kind='version'):
+        if getattr(self, '_closing', False) or self._update_downloading:
+            return
+        previous = self._update_worker
+        if previous is not None:
+            try:
+                if previous.isRunning():
+                    return
+            except AttributeError:
+                return
+        info = dict(info or {})
+        if not info.get('asset_url'):
+            QMessageBox.warning(self, '更新失败', '该 Release 没有可下载的更新文件。')
+            return
+        cached = self._cached_update_asset(info)
+        if cached:
+            try:
+                from core.update import write_downloaded_update
+                write_downloaded_update(info, cached)
             except Exception:
                 pass
+            self._mark_update_downloaded(cached, info)
+            return
+        self._available_update_info = info
+        self._available_update_kind = str(kind or self._available_update_kind or 'version')
+        self._update_downloading = True
+        self._update_download_percent = 0
+        self._update_download_path = ''
+        from core.transfer_stats import SpeedTracker
+        self._update_speed = SpeedTracker()
+        from core.update import UpdateDownloadWorker
+        from core.download_manager import DownloadManager
+        worker = UpdateDownloadWorker(info, self)
+        self._update_worker = worker
+        task_id = self._update_task_id
+        manager = DownloadManager.instance()
+        if manager.task(task_id):
+            manager.remove_task(task_id)
+        version = str(info.get('version') or info.get('tag') or '').strip().lstrip('vV')
+        asset_name = str(info.get('asset_name') or '更新文件')
+        manager.start_task(
+            task_id,
+            f'启动器更新 V{version}' if version else '启动器更新',
+            steps=[{
+                'text': f'下载 {asset_name}',
+                'state': 'active', 'percent': 0.0,
+            }],
+            cancel_callback=worker.cancel,
+        )
+        manager.update_task(
+            task_id, percent=0.0, status='正在连接更新源...',
+            speed='计算中...',
+        )
+        worker.status.connect(self._on_update_download_status)
+        worker.progress.connect(self._on_update_download_progress)
+        worker.done.connect(self._on_update_download_done)
+        worker.failed.connect(self._on_update_download_failed)
+        worker.finished.connect(
+            (lambda w=worker: self._on_update_download_finished(w))
+        )
+        self._sync_update_button()
+        worker.start()
+
+    def _on_update_download_status(self, text):
+        from core.download_manager import DownloadManager
+        manager = DownloadManager.instance()
+        if manager.task(self._update_task_id):
+            manager.update_task(self._update_task_id, status=str(text or ''))
+
+    def _on_update_download_progress(self, done, total):
         try:
-            from ui.widgets.toast import show_toast
-            show_toast('更新已下载，正在自动重启安装...', 'update', self, 4000)
+            done = max(0, int(done or 0))
+            total = max(0, int(total or 0))
+        except (TypeError, ValueError):
+            return
+        if total <= 0:
+            total = int((self._available_update_info or {}).get('asset_size') or 0)
+        percent = min(100.0, done * 100.0 / total) if total > 0 else 0.0
+        tracker = self._update_speed
+        if tracker is None:
+            from core.transfer_stats import SpeedTracker
+            tracker = SpeedTracker()
+            self._update_speed = tracker
+        speed_text = tracker.update(done)
+        updates = {
+            'percent': percent,
+            'speed': speed_text or '计算中...',
+        }
+        remaining = tracker.remaining_text(done, total)
+        if remaining:
+            updates['remaining'] = remaining
+        from core.download_manager import DownloadManager
+        manager = DownloadManager.instance()
+        if manager.task(self._update_task_id):
+            manager.update_task(self._update_task_id, **updates)
+            manager.update_step(
+                self._update_task_id, 0,
+                state='active', percent=percent,
+            )
+        percent_int = int(percent)
+        if percent_int != self._update_download_percent:
+            self._update_download_percent = percent_int
+            self._sync_update_button()
+
+    def _mark_update_downloaded(self, path, info):
+        path = str(path or '')
+        info = dict(info or self._available_update_info or {})
+        version = str(info.get('version') or info.get('tag') or '').strip().lstrip('vV')
+        self._update_downloading = False
+        self._update_download_percent = 100
+        self._update_download_path = path
+        self._update_download_version = version
+        if info:
+            self._available_update_info = info
+            self._latest_update_info = info
+        self._sync_update_button()
+        try:
+            from core.update import write_update_log
+            write_update_log(
+                f'ui: update downloaded, waiting for restart '
+                f'asset={path} version={version}'
+            )
         except Exception:
             pass
+        try:
+            from ui.widgets.toast import show_toast
+            show_toast(
+                '新版本下载完成！点击重启。',
+                'success', self, 15000,
+                self._restart_for_downloaded_update,
+            )
+        except Exception:
+            pass
+
+    def _on_update_download_done(self, path):
+        from core.download_manager import DownloadManager
+        manager = DownloadManager.instance()
+        if manager.task(self._update_task_id):
+            manager.finish_task(
+                self._update_task_id, True, '启动器更新下载完成'
+            )
+        if not path or not Path(str(path)).is_file():
+            self._on_update_download_failed('更新下载完成但文件不存在')
+            return
+        self._mark_update_downloaded(
+            path, self._available_update_info or self._pending_update_info or {}
+        )
+
+    def _on_update_download_failed(self, message):
+        message = str(message or '更新下载失败')
+        from core.download_manager import DownloadManager
+        manager = DownloadManager.instance()
+        if manager.task(self._update_task_id):
+            manager.finish_task(self._update_task_id, False, message)
+        self._update_downloading = False
+        self._update_download_percent = 0
+        self._update_speed = None
+        self._sync_update_button()
+        if '取消' not in message:
+            try:
+                from ui.widgets.toast import show_toast
+                show_toast(message, 'error', self, 8000)
+            except Exception:
+                pass
+
+    def _on_update_download_finished(self, worker):
+        current = self._update_worker is worker
+        if current:
+            self._update_worker = None
+        try:
+            worker.deleteLater()
+        except RuntimeError:
+            pass
+        if current:
+            self._update_downloading = False
+            self._sync_update_button()
+
+    def _restart_for_downloaded_update(self):
+        if getattr(self, '_closing', False):
+            return
+        path = str(self._update_download_path or '')
+        if not path or not Path(path).is_file():
+            self._update_download_path = ''
+            self._update_download_version = ''
+            self._sync_update_button()
+            QMessageBox.warning(self, '更新失败', '更新安装包不存在，请重新下载更新。')
+            return
+        self._quit_for_update(path, self._update_download_version)
+
+    def _on_update_downloaded(self, asset_path, version):
+        """兼容旧回调：仅标记已下载，不再自动退出。"""
+
+        if asset_path:
+            self._mark_update_downloaded(
+                asset_path,
+                self._available_update_info or {'version': version},
+            )
 
     def _auto_install_update(self, asset_path, version):
         '''兼容旧入口；下载线程已经启动更新器时直接退出，避免重复替换。'''
@@ -3189,6 +3507,73 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         os._exit(0)
+
+    def hideEvent(self, event):
+        # Win+D/Show Desktop 有时直接隐藏窗口而不进入最小化状态；
+        # 同样补播缩向任务栏的隐藏动画，并在恢复显示时使用展开动画。
+        if (
+            not getattr(self, '_closing', False)
+            and not getattr(self, '_restore_animation_pending', False)
+            and getattr(self, '_first_show_done', False)
+        ):
+            try:
+                minimized = bool(self.isMinimized())
+            except Exception:
+                minimized = False
+            animator = getattr(self, '_minimize_animator', None)
+            animating = False
+            if animator is not None:
+                try:
+                    animating = bool(animator.is_active())
+                except Exception:
+                    pass
+            if not minimized and not animating:
+                try:
+                    from ui.widgets.minimize_animation import MinimizeAnimator
+                    if animator is None:
+                        animator = MinimizeAnimator(self)
+                        self._minimize_animator = animator
+                    if animator.start_system_minimize_animation():
+                        self._was_minimized = True
+                        try:
+                            self.setWindowOpacity(0.0)
+                        except Exception:
+                            pass
+                except Exception:
+                    pass
+        super().hideEvent(event)
+
+    def nativeEvent(self, eventType, message):
+        # 拦截系统最小化/关闭消息，确保 Win+D 与任务管理器结束任务也走动画。
+        if os.name == 'nt':
+            try:
+                event_name = bytes(eventType)
+            except Exception:
+                event_name = b''
+            if event_name in (b'windows_generic_MSG', b'windows_dispatcher_MSG'):
+                try:
+                    from ctypes import wintypes
+                    msg = wintypes.MSG.from_address(int(message))
+                    if msg.message == 0x0010:  # WM_CLOSE
+                        if not getattr(self, '_closing', False):
+                            self.close()
+                        return True, 0
+                    if msg.message == 0x0112:  # WM_SYSCOMMAND
+                        command = int(msg.wParam) & 0xFFF0
+                        if command == 0xF020:  # SC_MINIMIZE
+                            if not getattr(self, '_closing', False):
+                                self.showMinimized()
+                            return True, 0
+                        if command == 0xF060:  # SC_CLOSE
+                            if not getattr(self, '_closing', False):
+                                self.close()
+                            return True, 0
+                except Exception:
+                    pass
+        try:
+            return super().nativeEvent(eventType, message)
+        except Exception:
+            return False, 0
 
     def closeEvent(self, event):
         if getattr(self, '_closing', False):

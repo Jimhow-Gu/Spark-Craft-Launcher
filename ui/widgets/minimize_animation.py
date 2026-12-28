@@ -155,6 +155,7 @@ class MinimizeAnimator(QObject):
         self._present_timer = None
         self._paint_token = 0
         self._pending_minimize = None
+        self._system_hidden = False
 
     def is_active(self):
         return self._active
@@ -292,6 +293,101 @@ class MinimizeAnimator(QObject):
             animation.start()
         except Exception:
             self._cleanup()
+
+    def start_system_minimize_animation(self):
+        """系统/Win+D 已把窗口最小化后，补播缩向任务栏动画。"""
+
+        if self._active:
+            return False
+        if self._disabled():
+            return False
+        try:
+            window = self._window
+            if window is None:
+                return False
+            geometry = QRect(window.geometry())
+            if geometry.width() <= 1 or geometry.height() <= 1:
+                return False
+            pixmap = (
+                self._last_pixmap
+                if (
+                    self._last_pixmap is not None
+                    and not self._last_pixmap.isNull()
+                    and self._last_geometry == geometry
+                )
+                else None
+            )
+            if pixmap is None or pixmap.isNull():
+                pixmap = window.grab()
+            if pixmap.isNull():
+                return False
+            screen = window.screen() or QApplication.primaryScreen()
+            if screen is None:
+                return False
+            start_rect, end_rect, _target = minimize_animation_rects(
+                geometry,
+                screen.geometry(),
+                screen.availableGeometry(),
+            )
+        except Exception:
+            return False
+        try:
+            overlay = MinimizeOverlay(pixmap, start_rect)
+            animation = QVariantAnimation(self)
+            animation.setDuration(DURATION_MS)
+            animation.setStartValue(0.0)
+            animation.setEndValue(1.0)
+            animation.setEasingCurve(QEasingCurve.InCubic)
+
+            def apply_frame(value):
+                try:
+                    t = max(0.0, min(1.0, float(value)))
+                    center = QPointF(
+                        start_rect.center().x()
+                        + (end_rect.center().x() - start_rect.center().x()) * t,
+                        start_rect.center().y()
+                        + (end_rect.center().y() - start_rect.center().y()) * t,
+                    )
+                    width = start_rect.width() + (
+                        end_rect.width() - start_rect.width()
+                    ) * t
+                    height = start_rect.height() + (
+                        end_rect.height() - start_rect.height()
+                    ) * t
+                    frame = QRectF(
+                        center.x() - width / 2.0,
+                        center.y() - height / 2.0,
+                        width,
+                        height,
+                    )
+                    fade_start = 0.58
+                    if t > fade_start:
+                        opacity = 1.0 - (t - fade_start) / (1.0 - fade_start)
+                    else:
+                        opacity = 1.0
+                    overlay.set_frame(frame, opacity)
+                except RuntimeError:
+                    pass
+
+            animation.valueChanged.connect(apply_frame)
+            animation.finished.connect(self._finish)
+            self._last_pixmap = pixmap
+            self._last_geometry = geometry
+            self._overlay = overlay
+            self._anim = animation
+            self._mode = 'minimize'
+            self._active = True
+            self._pending_minimize = None
+            self._system_hidden = True
+            self._paint_token += 1
+            overlay.show()
+            overlay.raise_()
+            overlay.update()
+            animation.start()
+            return True
+        except Exception:
+            self._cleanup()
+            return False
 
     def start_restore(self):
         '''从任务栏恢复时，将截图从任务栏位置展开到窗口实际大小。'''
@@ -431,12 +527,17 @@ class MinimizeAnimator(QObject):
             self._last_geometry = None
         elif mode == 'minimize' and window is not None:
             try:
-                # 真实窗口保持最小化时透明度维持 0，等恢复动画接管；
+                # 真实窗口保持最小化/隐藏时透明度维持 0，等恢复动画接管；
                 # 动画被取消但窗口仍在桌面时恢复不透明，避免窗口消失。
-                if not keep_hidden and not window.isMinimized():
+                if (
+                    not keep_hidden
+                    and not self._system_hidden
+                    and not window.isMinimized()
+                ):
                     window.setWindowOpacity(1.0)
             except Exception:
                 pass
+        self._system_hidden = False
         if overlay is not None:
             try:
                 overlay.hide()

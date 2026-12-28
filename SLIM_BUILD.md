@@ -9,6 +9,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| V1.11.5 DLL11 正式 onefile | 27,862,252 字节 | `c62211b4dda5676cc5d23eb54045df79f10e895d7aea7a5278c785ec796cb318` |
+| V1.11.5 DLL11 正式 zip | 27,560,849 字节 | `076e608e80d561900455d8ddb7928524d419b4b112025a1fe9c884643c128065` |
 | V1.11.5 DLL10 正式 onefile | 27,851,802 字节 | `8638819e02f5240dbfde58499b4ed872c23dada1ce54030b76457c04a5eb79b3` |
 | V1.11.5 DLL10 正式 zip | 27,550,739 字节 | `29b5e94a448fb8b9bed0b9af565f97162edaf592ecdd2e89e7bcc386e5cf663f` |
 | V1.11.5 DLL9 正式 onefile | 27,848,950 字节 | `c6a984391652e9a76eb5f3aa521c798228f01f645c2bdc0ef4f0ba98dcc107a9` |
@@ -61,7 +63,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL10`
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL11`
+- DLL11 起：关于页“检查更新”在有新版本时切换为“立即更新”，点击后启动器更新下载纳入 `DownloadManager` 任务（下载管理与任务栏绿色进度条同步、按钮显示“下载中 X%”）；下载完成后不强制退出，提示“新版本下载完成！点击重启。”，点击按钮或提示重启更新，未点击则保留 `downloaded_update.json` 由下次启动自动替换。关于页新增“更新日志”按钮，用独立 `UpdateLogDialog` 显示 Release 更新说明。侧边栏通过 `core/account_state.py` 统一解析当前账号，修复空账号配置时偶发显示未登录/第三方登录。标题栏拖动在帧间隔到期时立即移动降低一帧延迟；Win+D/系统隐藏及任务管理器 WM_CLOSE/SC_MINIMIZE 走最小化/关闭动画。新增 `core/transfer_stats.py` 平滑速度跟踪器，修复 `moved >= 0` 重复回调把速度覆盖成 0 B/s 的问题，下载管理未知速度显示“—”，版本安装通过 RepairEngine 回传字节统计显示真实速度。
 - DLL10 起：缺少 `PySide6.QtMultimedia` 时 `BackgroundMusicPlayer` 降级为不可用状态（所有控制接口安全空操作，`has_tracks()` 返回 False 隐藏音乐按钮），设置页“个性化”标签对背景/音乐加载分别捕获异常并在音乐不可用时禁用控件、提示“当前版本不支持播放背景音乐”；新闻页在 Qt Network 报 `TLS initialization failed`/SSL/证书握手失败时自动通过后台线程调用 Python `HttpClient` 回退获取新闻正文。
 - DLL9 起：启动时将 Windows 系统 ROOT 根证书与 certifi 合并为本地 `SCL/cache/ca_bundle.pem`，通过 `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE` / `SSL_CERT_FILE` 与 `HttpClient` 统一用于 requests/urllib，修复系统代理/校园网环境误报证书校验失败且不关闭证书校验；Minecraft 授权接口遇到证书/TLS/网络异常时短暂退避重试 3 次，刷新失败记录原始日志。
 - DLL8 起：每次刷新披风都绕过 HTTP/CDN 缓存重新下载 GitHub 翻译文件（带唯一时间戳与 no-cache 请求头），成功后原子覆盖本地 `SCL/cache/cape_translations.json`；下载/解析失败使用上一次成功缓存，无缓存时才回退 MC 英文原名；披风刷新与切换错误统一经 `friendly_auth_error` 转成友好中文（HTTPS 证书校验失败、网络不稳定等），不再向用户显示 HTTPSConnectionPool/SSLError 原始报错。
@@ -101,6 +104,15 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 - 构建入口：`python build_plan_a.py`（当前正式发布，Plan A）；`python build_slim.py` / `python build_onedir.py` 仅保留内部/回滚构建
 - 安装包默认目录：`%LOCALAPPDATA%\Programs\SparkCraftLauncher`
 - 不使用 UPX，不删除静态图片解码插件。
+
+## DLL11 更新
+
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL11`；正式 onefile 27,862,252 字节 / zip 27,560,849 字节（SHA256 见顶部表格）。
+- 更新体验：检查更新发现新版本后，“检查更新”按钮变为“立即更新”；点击后启动器更新作为下载任务出现在下载管理并同步任务栏绿色进度条，按钮显示“下载中 X%”；下载完成提示“新版本下载完成！点击重启。”，点击按钮或提示可重启安装，未点击时下次启动由已下载标记自动替换；更新下载结束后不再自动强制退出。
+- 更新日志：关于页“检查更新”左侧新增“更新日志”按钮，点击后独立 `UpdateLogDialog` 展示最新 Release 更新说明（原更新弹窗中的日志展示迁移至此）。
+- 侧边栏账号：新增 `core/account_state.py` 统一解析当前登录状态；当 `login_type` 指向空的微软/第三方账号时自动恢复已保存账号或回退离线，修复侧边栏偶发显示“未登录/第三方登录”、点击账户页返回后才正常的竞态问题。
+- 窗口交互：标题栏拖动按显示器帧间隔即时提交位置，减少一帧延迟；Win+D/系统隐藏与任务管理器结束任务（WM_CLOSE/SC_MINIMIZE）触发最小化或关闭动画，并保留恢复动画所需截图。
+- 下载速度：新增 `core/transfer_stats.py` 平滑速度跟踪器；修复进度回调在字节数未增长时把速度覆盖为 0 B/s 的问题；下载管理活跃任务无速度采样时显示“—”；版本安装/修复通过 RepairEngine 回传字节统计显示真实速度。
 
 ## DLL10 更新
 

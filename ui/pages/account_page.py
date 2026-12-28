@@ -3071,34 +3071,10 @@ class AccountPage(QWidget):
             btn.setVisible(visible)
 
     def _ensure_valid_login_mode(self):
-        '''没有可用账号时默认回到离线模式，避免启动时停在空的正版/第三方页。'''
+        '''没有可用账号时恢复已保存账号或回到离线模式，避免空账号页。'''
 
-        login_type = str(self.config.get('login_type', 'offline') or 'offline')
-        if login_type == 'microsoft':
-            account = self.config.get('microsoft_account') or {}
-            if not account.get('name'):
-                saved = self.auth.get_last_microsoft_account_entry()
-                if saved:
-                    self.config.set('microsoft_account', saved)
-                else:
-                    self.config.set('login_type', 'offline')
-                    self.config.save()
-        elif login_type == 'thirdparty':
-            account = self.config.get('thirdparty_account') or {}
-            if not account.get('name'):
-                saved = next(
-                    (
-                        entry for entry in self.auth.get_saved_accounts()
-                        if isinstance(entry, dict)
-                        and entry.get('type') == 'thirdparty'
-                    ),
-                    None,
-                )
-                if saved:
-                    self.config.set('thirdparty_account', saved)
-                else:
-                    self.config.set('login_type', 'offline')
-                    self.config.save()
+        from core.account_state import resolve_current_account
+        resolve_current_account(self.config)
 
     def _show_empty_profile(self, label):
         self.player_name_label.setText('未登录')

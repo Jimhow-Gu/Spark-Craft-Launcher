@@ -3480,7 +3480,7 @@ class ModBrowserPage(QWidget):
         elapsed = now - float(context.get('last_time') or now)
         if elapsed >= 0.35:
             moved = done - int(context.get('last_done') or 0)
-            if moved >= 0:
+            if moved > 0:
                 speed = moved / elapsed
                 context['speed_text'] = f'{speed / 1024 / 1024:.2f} MB/s'
             context['last_time'] = now
@@ -3490,7 +3490,7 @@ class ModBrowserPage(QWidget):
         manager.update_task(
             context['task_id'],
             percent=percent,
-            speed=context.get('speed_text') or '0 B/s',
+            speed=context.get('speed_text') or '—',
         )
         manager.update_step(
             context['task_id'], 0,

@@ -1016,6 +1016,7 @@ class ModpackImportWorker(QThread):
         state = {'done': 0, 'bytes': 0}
         state_lock = threading.Lock()
         last = [0.0, 0.0, time.time()]
+        last_speed = ['']
         last_status = [0.0]
 
         def report(force=False):
@@ -1026,12 +1027,16 @@ class ModpackImportWorker(QThread):
                 last[0] = now
                 percent = 58 + int(30 * min(1.0, state['done'] / total))
                 if now - last[2] >= 0.5:
-                    speed = (state['bytes'] - last[1]) / max(0.001, now - last[2])
-                    last[1] = state['bytes']
-                    last[2] = now
-                    speed_text = _format_speed(speed)
-                else:
-                    speed_text = ''
+                    moved = state['bytes'] - last[1]
+                    if moved > 0:
+                        speed = moved / max(0.001, now - last[2])
+                        last_speed[0] = _format_speed(speed)
+                        last[1] = state['bytes']
+                        last[2] = now
+                    elif now - last[2] >= 2.0:
+                        last[2] = now
+                        last[1] = state['bytes']
+                speed_text = last_speed[0]
             self.progress_updated.emit(percent)
             if speed_text:
                 self.stats_updated.emit(speed_text, str(max(0, total - state['done'])))

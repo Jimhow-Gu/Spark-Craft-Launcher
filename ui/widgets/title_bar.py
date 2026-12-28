@@ -1,6 +1,7 @@
 '''无边框主窗口的自定义标题栏。'''
 
 from pathlib import Path
+import time
 
 from PySide6.QtCore import Qt, QPoint, QTimer, QEasingCurve, QPropertyAnimation
 from PySide6.QtGui import (QColor, QFont, QImage, QPainter, QPainterPath, QPixmap)
@@ -21,11 +22,13 @@ class WindowTitleBar(QFrame):
         self._drag_applied = None
         self._dragging = False
         self._interaction_started = False
+        self._last_drag_apply = 0.0
         self._title_text = ''
         self._light = False
         self._logo_pixmap = None
         self._drag_release_timer = QTimer(self)
         self._drag_release_timer.setTimerType(Qt.PreciseTimer)
+        self._drag_release_timer.setSingleShot(True)
         self._drag_release_timer.setInterval(frame_interval_ms(self))
         self._drag_release_timer.timeout.connect(self._apply_drag_position)
         self._drag_rate_watcher = RefreshRateWatcher(self, parent=self)
@@ -251,7 +254,25 @@ class WindowTitleBar(QFrame):
         if target is None or target == self._drag_applied:
             return
         self._drag_applied = QPoint(target)
+        self._last_drag_apply = time.monotonic()
         self._set_window_position(target)
+
+    def _schedule_drag_apply(self):
+        if not self._dragging:
+            return
+        if self._drag_target is None:
+            return
+        interval = max(0.004, frame_interval_ms(self) / 1000.0)
+        now = time.monotonic()
+        elapsed = now - float(self._last_drag_apply or 0.0)
+        if elapsed >= interval:
+            # 鼠标事件已到达新目标且帧间隔已过：立即移动，避免等待下一
+            # 个定时器相位造成最多一帧的拖拽延迟。
+            self._drag_release_timer.stop()
+            self._apply_drag_position()
+            return
+        due_ms = max(1, int(round((interval - elapsed) * 1000.0)))
+        self._drag_release_timer.start(due_ms)
 
     def _on_drag_frame_interval(self, interval):
         interval = max(1, int(interval))
@@ -262,6 +283,7 @@ class WindowTitleBar(QFrame):
         target = self._drag_target
         if target is not None and target != self._drag_applied:
             self._drag_applied = QPoint(target)
+            self._last_drag_apply = time.monotonic()
             self._set_window_position(target)
         self._drag_target = None
         self._drag_applied = None
@@ -301,7 +323,8 @@ class WindowTitleBar(QFrame):
             )
             self._drag_target = QPoint(self._window.pos())
             self._drag_applied = QPoint(self._drag_target)
-            self._drag_release_timer.start()
+            self._last_drag_apply = 0.0
+            self._drag_release_timer.stop()
             event.accept()
             return
         super().mousePressEvent(event)
@@ -311,8 +334,7 @@ class WindowTitleBar(QFrame):
             self._drag_target = (
                 event.globalPosition().toPoint() - self._drag_offset
             )
-            if not self._drag_release_timer.isActive():
-                self._drag_release_timer.start()
+            self._schedule_drag_apply()
             event.accept()
             return
         super().mouseMoveEvent(event)
