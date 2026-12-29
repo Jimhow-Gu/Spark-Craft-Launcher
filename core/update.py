@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import queue
@@ -276,7 +277,182 @@ def fetch_latest_release(timeout=12, prefer_onedir=None):
         'asset_id': int((chosen or {}).get('id') or 0),
         'asset_size': int((chosen or {}).get('size') or 0),
         'asset_digest': str((chosen or {}).get('digest') or ''),
+        'update_manifest': _fetch_update_manifest(data),
     }
+
+
+_LAST_UPDATE_MANIFEST = None
+
+
+def _fetch_update_manifest(release_payload, timeout=4.0):
+    """读取 Release 附件的 update.json，失败返回 None（不报错）。"""
+
+    global _LAST_UPDATE_MANIFEST
+    data = dict(release_payload or {})
+    assets = data.get('assets') or []
+    manifest_asset = None
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        if str(asset.get('name') or '').strip().lower() == 'update.json':
+            manifest_asset = asset
+            break
+    urls = []
+    if manifest_asset is not None:
+        candidates = asset_candidates(
+            str(manifest_asset.get('browser_download_url') or ''),
+            str(manifest_asset.get('url') or ''),
+        )
+        if candidates:
+            # 镜像优先 + 官方直连兜底，控制候选数量避免离线检查等待过久。
+            urls.append(candidates[0][0])
+            urls.append(candidates[-1][0])
+    raw_url = (
+        'https://raw.githubusercontent.com/Jimhow-Gu/Spark-Craft-Launcher/'
+        'main/update.json'
+    )
+    urls.extend([
+        raw_url,
+        'https://gh-proxy.com/' + raw_url,
+    ])
+    seen = set()
+    client = None
+    try:
+        for url in urls:
+            if not url or url in seen:
+                continue
+            seen.add(url)
+            try:
+                if client is None:
+                    client = HttpClient(timeout=max(2.0, float(timeout)), retries=1)
+                payload = client.get_json(
+                    url,
+                    headers={
+                        'Accept': 'application/json',
+                        'Cache-Control': 'no-cache',
+                        'Pragma': 'no-cache',
+                    },
+                    timeout=max(2.0, float(timeout)),
+                )
+                if not isinstance(payload, dict):
+                    continue
+                if not isinstance(payload.get('patches'), list):
+                    continue
+                _LAST_UPDATE_MANIFEST = payload
+                return payload
+            except Exception as exc:
+                write_update_log(
+                    f'update.json fetch failed: {url} '
+                    f'{type(exc).__name__}: {exc}'
+                )
+                continue
+    finally:
+        if client is not None:
+            try:
+                client.close()
+            except Exception:
+                pass
+    write_update_log('update.json unavailable; fallback full update')
+    _LAST_UPDATE_MANIFEST = None
+    return None
+
+
+def _patch_sha256(patch):
+    raw = str(patch.get('sha256') or patch.get('asset_digest') or '').strip()
+    if raw.lower().startswith('sha256:'):
+        raw = raw.split(':', 1)[1].strip()
+    return raw.lower()
+
+
+def find_patch_for(info_or_version=None, current_version=None,
+                   current_dll=EXECUTABLE_BUILD):
+    """按精确版本串匹配 exe 增量补丁。
+
+    支持 ``find_patch_for(info)``、``find_patch_for(info, '1.11.5')``
+    以及仅传版本字符串（使用最近一次 fetch 得到的 update.json）。
+    """
+
+    info = {}
+    if isinstance(info_or_version, dict):
+        info = dict(info_or_version)
+        version = (
+            str(current_version) if current_version is not None
+            else str(CURRENT_VERSION)
+        )
+    else:
+        if current_version is not None:
+            version = str(current_version)
+        elif info_or_version is not None:
+            version = str(info_or_version)
+        else:
+            version = str(CURRENT_VERSION)
+    manifest = info.get('update_manifest')
+    if not isinstance(manifest, dict):
+        manifest = _LAST_UPDATE_MANIFEST
+    if not isinstance(manifest, dict):
+        return None
+    latest = str(manifest.get('latest') or '').strip()
+    info_version = str(
+        info.get('version') or info.get('tag') or ''
+    ).strip().lstrip('vV')
+    if latest and info_version and latest.lstrip('vV') != info_version:
+        return None
+    manifest_dll = manifest.get('latest_dll_build')
+    if manifest_dll is not None and info.get('dll_build') is not None:
+        try:
+            if int(manifest_dll) != int(info.get('dll_build') or 0):
+                return None
+        except (TypeError, ValueError):
+            return None
+    try:
+        local_dll = int(current_dll or 0)
+    except (TypeError, ValueError):
+        local_dll = 0
+    for patch in manifest.get('patches') or []:
+        if not isinstance(patch, dict):
+            continue
+        if str(patch.get('from') or '') != str(version):
+            continue
+        from_dll = patch.get('from_dll_build')
+        if from_dll is not None:
+            try:
+                if int(from_dll) != local_dll:
+                    continue
+            except (TypeError, ValueError):
+                continue
+        to_version = str(patch.get('to') or '').strip().lstrip('vV')
+        if to_version and info_version and to_version != info_version:
+            continue
+        to_dll = patch.get('to_dll_build')
+        if to_dll is not None and info.get('dll_build') is not None:
+            try:
+                if int(to_dll) != int(info.get('dll_build') or 0):
+                    continue
+            except (TypeError, ValueError):
+                continue
+        url = str(patch.get('url') or patch.get('asset_url') or '').strip()
+        sha = _patch_sha256(patch)
+        if not url or not sha:
+            continue
+        name = str(patch.get('name') or '').strip()
+        if not name:
+            name = Path(url.split('?', 1)[0]).name or 'update.exepatch'
+        try:
+            size = int(patch.get('size') or patch.get('asset_size') or 0)
+        except (TypeError, ValueError):
+            size = 0
+        result = dict(patch)
+        result.update({
+            'url': url,
+            'name': name,
+            'size': size,
+            'sha256': sha,
+            'api_url': str(
+                patch.get('api_url') or patch.get('asset_api_url') or ''
+            ).strip(),
+        })
+        return result
+    return None
 
 
 class CheckUpdateWorker(QThread):
@@ -326,15 +502,98 @@ class UpdateDownloadWorker(QThread):
     def cancel(self):
         self._cancelled = True
 
+    def _try_patch_update(self, http, update_dir):
+        """尝试 exe 增量补丁；任何失败返回 False 由调用方回落全量。"""
+
+        patch = find_patch_for(self.info)
+        if not patch:
+            return False
+        patch_name = re.sub(r'[^A-Za-z0-9._-]', '_', str(patch.get('name') or 'update.exepatch'))
+        patch_dest = update_dir / patch_name
+        patch_sha = str(patch.get('sha256') or '')
+        patch_size = int(patch.get('size') or 0) or None
+        candidates = asset_candidates(
+            str(patch.get('url') or ''),
+            str(patch.get('api_url') or ''),
+        )
+        if not candidates:
+            write_update_log('patch: no download candidates; fallback full')
+            return False
+        self.status.emit('正在下载更新补丁...')
+        for index, (candidate, headers) in enumerate(candidates):
+            if self._cancelled:
+                return False
+            try:
+                http.download(
+                    candidate, patch_dest,
+                    sha256=patch_sha or None,
+                    size=patch_size,
+                    progress=(lambda done, total: self.progress.emit(int(done), int(total))),
+                    cancel=(lambda: self._cancelled),
+                    headers=headers or None,
+                    allow_slow_fallback=True,
+                )
+            except DownloadCancelled:
+                raise
+            except Exception as exc:
+                write_update_log(
+                    f'patch source failed ({index + 1}/{len(candidates)}): '
+                    f'{candidate} {type(exc).__name__}: {exc}'
+                )
+                continue
+            try:
+                actual_sha = hash_file(patch_dest, 'sha256').lower()
+            except Exception as exc:
+                write_update_log(f'patch sha check failed: {exc}')
+                continue
+            if patch_sha and actual_sha != patch_sha:
+                write_update_log('patch sha mismatch; fallback full')
+                continue
+            self.status.emit('正在应用更新补丁…')
+            staged = scl_dir() / 'update' / 'Spark Craft Launcher.exe.new'
+            try:
+                from core.patch import apply_exe
+                apply_exe(patch_dest, Path(sys.executable).resolve(), out=staged)
+                if not _looks_like_pe(staged):
+                    raise DownloadError('补丁还原结果不是有效的 exe')
+                expected_size = int(self.info.get('asset_size') or 0)
+                if expected_size and staged.stat().st_size != expected_size:
+                    raise DownloadError('补丁还原文件大小与目标不一致')
+                digest = str(self.info.get('asset_digest') or '')
+                full_sha = (
+                    digest[7:].strip().lower()
+                    if digest.lower().startswith('sha256:') else ''
+                )
+                if full_sha and hash_file(staged, 'sha256').lower() != full_sha:
+                    raise DownloadError('补丁还原文件 sha256 与目标不一致')
+                try:
+                    write_downloaded_update(self.info, staged)
+                except Exception as exc:
+                    write_update_log(f'patch: write downloaded marker failed: {exc}')
+                version = str(self.info.get('version') or self.info.get('tag') or '')
+                write_update_log(
+                    f'patch: applied {patch_name} version={version} staged={staged}'
+                )
+                self.done.emit(str(staged))
+                return True
+            except DownloadCancelled:
+                raise
+            except Exception as exc:
+                write_update_log(
+                    f'patch apply failed: {type(exc).__name__}: {exc}; '
+                    f'fallback full download'
+                )
+                for leftover in (staged,):
+                    try:
+                        leftover.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                return False
+        return False
+
     def run(self):
         name = str(self.info.get('asset_name') or 'Spark Craft Launcher-update.exe')
         candidates = _download_candidates(self.info)
-        if not candidates:
-            self.failed.emit('该 Release 没有可下载的 exe/zip 附件')
-            return
-        if len(candidates) > 2:
-            self.status.emit('正在测试更新源速度...')
-            candidates = _probe_update_candidates(candidates)
         update_dir = scl_dir() / 'update' / 'downloads'
         update_dir.mkdir(parents=True, exist_ok=True)
         dest = update_dir / re.sub(r'[^A-Za-z0-9._-]', '_', name)
@@ -343,6 +602,27 @@ class UpdateDownloadWorker(QThread):
         last_error = None
         http = HttpClient(timeout=18, retries=1)
         try:
+            # 先尝试增量补丁；补丁不可用/下载失败/应用失败均静默回落全量。
+            try:
+                if self._try_patch_update(http, update_dir):
+                    return
+            except DownloadCancelled:
+                self.failed.emit('更新下载已取消')
+                return
+            except Exception as exc:
+                write_update_log(
+                    f'patch attempt error: {type(exc).__name__}: {exc}; '
+                    f'fallback full'
+                )
+            if not candidates:
+                self.failed.emit('该 Release 没有可下载的 exe/zip 附件')
+                return
+            if self._cancelled:
+                self.failed.emit('更新下载已取消')
+                return
+            if len(candidates) > 2:
+                self.status.emit('正在测试更新源速度...')
+                candidates = _probe_update_candidates(candidates)
             for index, (candidate, headers) in enumerate(candidates):
                 if self._cancelled:
                     self.failed.emit('更新下载已取消')
@@ -418,6 +698,13 @@ def _extract_exe(asset_path):
     path = Path(asset_path)
     target = scl_dir() / 'update' / 'Spark Craft Launcher.exe.new'
     target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if path.resolve() == target.resolve():
+            if not _looks_like_pe(path):
+                raise DownloadError('下载的更新文件不是有效的 exe')
+            return target
+    except OSError:
+        pass
     if path.suffix.lower() == '.exe':
         if not _looks_like_pe(path):
             raise DownloadError('下载的更新文件不是有效的 exe')
