@@ -17,7 +17,6 @@ hiddenimports = [
     "core.components",
     "core.seasonal",
     "ui.widgets.java_download_dialog",
-    "ui.widgets.update_dialog",
     "ui.pcl_home",
     "ui.pcl_home.downloads",
     "ui.pages.pcl_home_host",
@@ -54,6 +53,12 @@ excludes = [
     "pydoc_data",
     "win32con",
     "win32api",
+    "win32",
+    "win32evtlog",
+    "pywintypes",
+    "pythoncom",
+    "decimal",
+    "_decimal",
     # 共享 CurseForge Key 会被 exe 提取，已改为用户自填；禁止再打包。
     "core._curseforge_key",
     "core.curseforge_builtin",
@@ -105,6 +110,8 @@ _drop_names = {
     "qtuiotouchplugin.dll",
     # Plan A：媒体走系统 Media Foundation，完整移除 FFmpeg 栈。
     "ffmpegmediaplugin.dll",
+    "pywintypes310.dll",
+    "win32evtlog.pyd",
     "avcodec-61.dll", "avformat-61.dll", "avutil-59.dll",
     "swscale-8.dll", "swresample-5.dll",
 }
@@ -129,6 +136,7 @@ _drop_datas = {
     "ui/imgs/sparkler.ico",
     "ui/imgs/sparkler_neutral.ico",
     "ui/imgs/sparkler_neutral.png",
+    "ui/imgs/sparkler.ico",
 }
 a.datas = [
     entry for entry in a.datas
