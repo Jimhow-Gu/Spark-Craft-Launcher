@@ -176,8 +176,10 @@ class PclHomeHost(QWidget):
     # ------------------------------------------------------------------
     def _ensure_news_page(self):
         if self._news_page is None:
-            from ui.pages.news_page import NewsPage
-            self._news_page = NewsPage(self._stack)
+            from core import hotload
+            self._news_page = hotload.build(
+                hotload.PAGES['news'], {'parent': self._stack},
+            )
             self._news_page.set_light(self._light)
             self._stack.addWidget(self._news_page)
         return self._news_page
@@ -194,3 +196,8 @@ class PclHomeHost(QWidget):
 
 
 __all__ = ['PclHomeHost', 'settings_from_config']
+
+
+def build(ctx=None):
+    parent = ctx.get('parent') if isinstance(ctx, dict) else ctx
+    return PclHomeHost(parent)

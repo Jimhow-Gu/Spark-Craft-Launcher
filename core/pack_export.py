@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from core.mods import ModrinthSource
-from core.version import detect_version_loader
+from core import version as version_core
 
 LOADER_DEP_KEYS = {
     'fabric': 'fabric-loader',
@@ -105,7 +105,7 @@ def detect_version_info(mc_dir, version_id):
     loader = ''
     for vid, data, version_dir in chain:
         try:
-            loader = detect_version_loader(vid, data, version_dir)
+            loader = version_core.detect_version_loader(vid, data, version_dir)
         except Exception:
             loader = ''
         if loader in ('fabric', 'forge', 'neoforge', 'quilt'):

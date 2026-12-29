@@ -123,7 +123,8 @@ class AccountCard(QFrame):
             from ui.widgets.avatar_label import default_head_path
             head = default_head_path()
         except Exception:
-            head = Path(__file__).resolve().parent.parent / 'imgs' / 'steve_head.png'
+            from core.resources import asset_path
+            head = asset_path('steve_head.png')
         if head.is_file():
             self.avatar.set_head_file(str(head))
             return

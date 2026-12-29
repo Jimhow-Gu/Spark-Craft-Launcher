@@ -24,14 +24,15 @@ from ui.widgets.window_pump import pump_window_events
 from core.config import ConfigManager
 from core.download_manager import DownloadManager
 from core.logging_setup import LOG_DIR
-from core.version import (VersionManager, VersionDeleteWorker, cleanup_deleted_version)
-from core.launch import (LaunchManager, LaunchWorker, set_process_priority)
+from core import version as version_core
+from core import launch
 logger = logging.getLogger('HomePage')
 _DETACHED_LAUNCH_WORKERS = set()
 _VERSION_ICON_PIXMAP_CACHE = {}
 
 
 from ui.widgets.config_feedback import save_config_or_notify
+from core.resources import tr as _tr
 def _version_icon_pixmap(icon_path, width, height):
     '''缓存按 DPI 缩放后的版本图标，避免列表刷新时反复解码同一张图。'''
 
@@ -333,7 +334,7 @@ class LaunchPrepareWorker(QThread):
                         ctypes.windll.psapi.EmptyWorkingSet(handle)
                 except Exception:
                     pass
-            from core.version import VersionManager
+            from core import version as version_core
             from core.repair import RepairEngine, RepairCancelled
             mc_dir = self.launch_mgr.config.get_mc_dir()
             settings = self.launch_mgr.get_version_settings(self.version_id) or {}
@@ -342,7 +343,7 @@ class LaunchPrepareWorker(QThread):
                 skip_verify = self.launch_mgr.config.get('disable_file_verification', False)
             verify_files = not bool(skip_verify)
             if verify_files:
-                manager = VersionManager(mc_dir)
+                manager = version_core.VersionManager(mc_dir)
                 # 这里只做目录/JSON/依赖链快检；文件级缺失和损坏统一交给
                 # 下面的 RepairEngine，只跑一次。
                 status = manager.validate_version(self.version_id, quick=True)
@@ -413,8 +414,8 @@ class HomePage(QWidget):
         super().__init__(parent)
         self.setObjectName('HomePage')
         self.config = ConfigManager()
-        self.version_mgr = VersionManager()
-        self.launch_mgr = LaunchManager()
+        self.version_mgr = version_core.VersionManager()
+        self.launch_mgr = launch.LaunchManager()
         self._launch_worker = None
         self._instances = []
         self._instance_info = {}
@@ -491,7 +492,8 @@ class HomePage(QWidget):
         card_layout.addWidget(self.login_notice_label)
         btn_row = QHBoxLayout()
         btn_row.setSpacing(10)
-        self.select_version_btn = QPushButton('选择版本')
+        from core.resources import tr as _tr
+        self.select_version_btn = QPushButton(_tr('home.select_version', '选择版本'))
         self.select_version_btn.setMinimumHeight(56)
         self.select_version_btn.setMinimumWidth(120)
         self.select_version_btn.setMaximumWidth(200)
@@ -499,13 +501,13 @@ class HomePage(QWidget):
         self.select_version_btn.setFont(ui_font(13))
         self.select_version_btn.setStyleSheet('\n            QPushButton {\n                background: #3a3a3a;\n                color: white;\n                border: none;\n                border-radius: 8px;\n            }\n            QPushButton:hover { background: #4a4a4a; }\n            QPushButton:pressed { background: #2a2a2a; }\n            QPushButton:disabled { background: #2a2a2a; color: #666; }\n        ')
         self.select_version_btn.clicked.connect(self._show_version_selector)
-        self.action_btn = LaunchProgressButton('启动游戏')
+        self.action_btn = LaunchProgressButton(_tr('home.launch', '启动游戏'))
         self.action_btn.setMinimumHeight(56)
         self.action_btn.setFont(ui_font(15, QFont.DemiBold))
         self.action_btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.action_btn.setProperty('_theme_ignore', True)
         self.action_btn.clicked.connect(self._on_action_clicked)
-        self.settings_btn = QPushButton('游戏设置')
+        self.settings_btn = QPushButton(_tr('home.game_settings', '游戏设置'))
         self.settings_btn.setMinimumHeight(56)
         self.settings_btn.setMinimumWidth(120)
         self.settings_btn.setMaximumWidth(200)
@@ -513,7 +515,7 @@ class HomePage(QWidget):
         self.settings_btn.setFont(ui_font(13))
         self.settings_btn.setStyleSheet('\n            QPushButton {\n                background: #3a3a3a;\n                color: white;\n                border: none;\n                border-radius: 8px;\n            }\n            QPushButton:hover { background: #4a4a4a; }\n            QPushButton:pressed { background: #2a2a2a; }\n            QPushButton:disabled { background: #2a2a2a; color: #666; }\n        ')
         self.settings_btn.clicked.connect(self._on_settings_clicked_from_home)
-        self.mod_manager_btn = QPushButton('管理模组')
+        self.mod_manager_btn = QPushButton(_tr('home.manage_mods', '管理模组'))
         self.mod_manager_btn.setMinimumHeight(56)
         self.mod_manager_btn.setMinimumWidth(120)
         self.mod_manager_btn.setMaximumWidth(200)
@@ -552,7 +554,7 @@ class HomePage(QWidget):
         top_bar.setContentsMargins(40, 0, 40, 0)
         back_btn = BackButton()
         back_btn.clicked.connect(self._go_back_home)
-        title_sel = QLabel('选择版本')
+        title_sel = QLabel(_tr('home.select_version', '选择版本'))
         title_sel.setFont(ui_font(20, QFont.DemiBold))
         title_sel.setStyleSheet('color: #f0f0f0;')
         top_bar.addWidget(back_btn)
@@ -761,7 +763,7 @@ class HomePage(QWidget):
             except RuntimeError:
                 return False
 
-        worker = VersionDeleteWorker(
+        worker = version_core.VersionDeleteWorker(
             version_id, version_dir, self,
             running_check=_still_running,
         )
@@ -772,7 +774,7 @@ class HomePage(QWidget):
         worker.start()
 
     def _on_version_delete_done(self, version_id):
-        cleanup_deleted_version(self.config, version_id)
+        version_core.cleanup_deleted_version(self.config, version_id)
         if self.selected_version_id == version_id:
             self.selected_version_id = None
         self._refresh_all()
@@ -1217,9 +1219,12 @@ class HomePage(QWidget):
         if not self.selected_version_id:
             return
         self._dispose_mod_manager_page()
-        from ui.pages.mod_manager_dialog import ModManagerPage
-        page = ModManagerPage(self.selected_version_id, self)
-        page.back_requested.connect(self._go_back_home)
+        from core import hotload
+        page = hotload.build(
+            hotload.PAGE_ALIASES['mod_manager'],
+            {'version_id': self.selected_version_id, 'parent': self},
+        )
+        hotload.wire(page, 'back_requested', self._go_back_home)
         self._mod_manager_page = page
         self.stacked.addWidget(page)
         self.stacked.setCurrentWidget(page)
@@ -1520,7 +1525,7 @@ class HomePage(QWidget):
             log_handle = None
         pre_launch = self.launch_mgr.get_pre_launch_command(version_id)
         window_title = getattr(self.launch_mgr, 'last_window_title', '') or ''
-        worker = LaunchWorker(command, self.config.get_mc_dir(), pre_launch, window_title)
+        worker = launch.LaunchWorker(command, self.config.get_mc_dir(), pre_launch, window_title)
         info = {'version_id': version_id, 'nickname': nickname, 'log_path': log_path, 'log_handle': log_handle, 'lines': [], 'user_stopped': False, 'started': False, 'pid': None, 'window_seen': False, 'window_missing': False}
         self._instance_info[worker] = info
         self._instances.append(worker)
@@ -1671,7 +1676,7 @@ class HomePage(QWidget):
         self.status_label.setText(f'{info["nickname"]} 进程已启动，正在等待游戏窗口...')
         self._append_log(f'{info["nickname"]} 进程已启动，正在等待游戏窗口', worker)
         try:
-            set_process_priority(info.get('pid'), str(self.config.get('game_process_priority', 'normal') or 'normal'))
+            launch.set_process_priority(info.get('pid'), str(self.config.get('game_process_priority', 'normal') or 'normal'))
         except Exception:
             pass
         self._add_running_row(worker)
@@ -1740,8 +1745,7 @@ class HomePage(QWidget):
         found = False
         if pid:
             try:
-                from core.launch import _game_window_handle
-                found = bool(_game_window_handle(pid))
+                found = bool(launch._game_window_handle(pid))
             except Exception:
                 found = False
         if found:
@@ -1942,7 +1946,7 @@ class HomePage(QWidget):
     def reload_game_dir(self, path: str=''):
         '''切换游戏文件夹后刷新首页版本列表。'''
 
-        self.version_mgr = VersionManager(path or self.config.get_mc_dir())
+        self.version_mgr = version_core.VersionManager(path or self.config.get_mc_dir())
         self._refresh_all()
         self._refresh_selector_dir_combo(path)
 
@@ -2013,3 +2017,8 @@ class HomePage(QWidget):
         self._instance_info.clear()
 
 
+
+
+def build(ctx=None):
+    parent = ctx.get('parent') if isinstance(ctx, dict) else ctx
+    return HomePage(parent)

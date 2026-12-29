@@ -108,13 +108,15 @@ def _logo_pixmap(logo):
             'cobblestone': 'Release.png',
         }
         filename = mapping.get(stem, 'Release.png')
-        path = Path(__file__).resolve().parent.parent / 'imgs' / filename
+        from core.resources import asset_path
+        path = asset_path(filename)
         if path.is_file():
             return QPixmap(str(path))
     if name.startswith(('http://', 'https://')):
         # 图标不阻塞列表：网络图标使用统一默认图，避免破图。
         pass
-    path = Path(__file__).resolve().parent.parent / 'imgs' / 'Release.png'
+    from core.resources import asset_path
+    path = asset_path('Release.png')
     return QPixmap(str(path)) if path.is_file() else QPixmap()
 
 

@@ -19,6 +19,7 @@ from datetime import datetime
 from PySide6.QtCore import QThread, Signal
 from core.config import ConfigManager
 logger = logging.getLogger('LaunchManager')
+HOTLOAD_MARKER = 'builtin'
 _SHARED_JAVA_LIST = None
 _JAVA_LIST_LOCK = threading.Lock()
 
@@ -2012,6 +2013,12 @@ def fatal_launch_message(text) -> str:
         '4. Radeon 520 等较老显卡若驱动无法支持游戏要求的 OpenGL/Vulkan 版本，请更换显卡或使用兼容的 Minecraft 版本。',
     ]
     return chr(10).join(lines)
+
+
+
+def build_command(version_id: str, *args, **kwargs):
+    '''模块级启动命令入口，方便热补丁替换 core.launch:build_command。'''
+    return LaunchManager().build_launch_command(version_id, *args, **kwargs)
 
 
 class LaunchWorker(QThread):

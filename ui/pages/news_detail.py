@@ -846,3 +846,8 @@ class VersionDetailPage(QWidget):
                     reply.deleteLater()
                 except RuntimeError:
                     pass
+
+
+def build(ctx=None):
+    ctx = ctx if isinstance(ctx, dict) else {}
+    return VersionDetailPage(ctx.get('data') or {}, ctx.get('parent'))

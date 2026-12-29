@@ -1,22 +1,90 @@
 {
-  "schema": 1,
+  "schema": 2,
   "latest": "1.11.5",
-  "latest_dll_build": 13,
+  "latest_dll_build": 14,
+  "kernel": {
+    "version": "1.11.5.DLL14",
+    "exe": {
+      "name": "Spark.Craft.Launcher.exe",
+      "url": "https://github.com/Jimhow-Gu/Spark-Craft-Launcher/releases/download/V1.11.5/Spark.Craft.Launcher.exe",
+      "size": 27217521,
+      "sha256": "b80a75a4fbbc4299f6337fa498c361229b029b618a76e7d53b8bf22171d968ba"
+    },
+    "patch": {
+      "from": "DLL13",
+      "from_dll_build": 13,
+      "to": "DLL14",
+      "to_dll_build": 14,
+      "name": "patch-1.11.5-dll13-to-1.11.5-dll14.exepatch",
+      "url": "https://github.com/Jimhow-Gu/Spark-Craft-Launcher/releases/download/V1.11.5/patch-1.11.5-dll13-to-1.11.5-dll14.exepatch",
+      "size": 1302632,
+      "sha256": "a170be70731948752b119394e730181323dfc8874fa3a8090bb0bf57b9d109bc"
+    },
+    "patches": [
+      {
+        "from": "DLL13",
+        "from_dll_build": 13,
+        "to": "DLL14",
+        "to_dll_build": 14,
+        "name": "patch-1.11.5-dll13-to-1.11.5-dll14.exepatch",
+        "url": "https://github.com/Jimhow-Gu/Spark-Craft-Launcher/releases/download/V1.11.5/patch-1.11.5-dll13-to-1.11.5-dll14.exepatch",
+        "size": 1302632,
+        "sha256": "a170be70731948752b119394e730181323dfc8874fa3a8090bb0bf57b9d109bc"
+      },
+      {
+        "from": "DLL12",
+        "from_dll_build": 12,
+        "to": "DLL14",
+        "to_dll_build": 14,
+        "name": "patch-1.11.5-dll12-to-1.11.5-dll14.exepatch",
+        "url": "https://github.com/Jimhow-Gu/Spark-Craft-Launcher/releases/download/V1.11.5/patch-1.11.5-dll12-to-1.11.5-dll14.exepatch",
+        "size": 1353880,
+        "sha256": "b3dee968f9f5c7fca1bad72276f69196e369c624d43ddfd7f281fc73e11a8e5b"
+      }
+    ]
+  },
+  "modules": {
+    "version": "m1",
+    "min_kernel": "DLL14",
+    "max_kernel": "DLL15",
+    "url": "",
+    "sha256": "",
+    "size": 0
+  },
+  "hotfix": {
+    "version": "h1",
+    "min_kernel": "DLL14",
+    "max_kernel": "DLL15",
+    "modules": [],
+    "url": "",
+    "sha256": "",
+    "size": 0
+  },
   "full": {
     "url": "https://github.com/Jimhow-Gu/Spark-Craft-Launcher/releases/download/V1.11.5/Spark.Craft.Launcher.exe",
-    "size": 27501034,
-    "sha256": "1f911e98bdf0d7f337e3e94c9ad243fc00b7738e525fddc51c1ff76c37918258"
+    "size": 27217521,
+    "sha256": "b80a75a4fbbc4299f6337fa498c361229b029b618a76e7d53b8bf22171d968ba"
   },
   "patches": [
     {
       "from": "1.11.5",
+      "from_dll_build": 13,
+      "to": "1.11.5",
+      "to_dll_build": 14,
+      "name": "patch-1.11.5-dll13-to-1.11.5-dll14.exepatch",
+      "url": "https://github.com/Jimhow-Gu/Spark-Craft-Launcher/releases/download/V1.11.5/patch-1.11.5-dll13-to-1.11.5-dll14.exepatch",
+      "size": 1302632,
+      "sha256": "a170be70731948752b119394e730181323dfc8874fa3a8090bb0bf57b9d109bc"
+    },
+    {
+      "from": "1.11.5",
       "from_dll_build": 12,
       "to": "1.11.5",
-      "to_dll_build": 13,
-      "url": "https://github.com/Jimhow-Gu/Spark-Craft-Launcher/releases/download/V1.11.5/patch-1.11.5-dll12-to-1.11.5-dll13.exepatch",
-      "name": "patch-1.11.5-dll12-to-1.11.5-dll13.exepatch",
-      "size": 884688,
-      "sha256": "877c0218665802132932431c4f5d4c40f58ce220e8bd2138b07eaad031205584"
+      "to_dll_build": 14,
+      "name": "patch-1.11.5-dll12-to-1.11.5-dll14.exepatch",
+      "url": "https://github.com/Jimhow-Gu/Spark-Craft-Launcher/releases/download/V1.11.5/patch-1.11.5-dll12-to-1.11.5-dll14.exepatch",
+      "size": 1353880,
+      "sha256": "b3dee968f9f5c7fca1bad72276f69196e369c624d43ddfd7f281fc73e11a8e5b"
     }
   ]
 }

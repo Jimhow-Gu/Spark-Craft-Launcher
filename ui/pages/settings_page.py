@@ -21,10 +21,7 @@ from core.app_font import ui_font
 from core.config import ConfigManager
 from core.paths import launcher_base_dir
 from core.memory import safe_memory_limit_mb
-from core.launch import (
-    LaunchManager, format_java_label, normalize_java_executable,
-    pretty_java_version, unique_java_entries,
-)
+from core import launch
 from core.java_scan import JavaScanService
 from core.logging_setup import LOG_DIR, clear_logs
 from core.background import (FIT_OPTIONS, LOOP_MODES, DEFAULT_LOOP_MODE, get_settings as get_background_settings, list_background_images, next_image, pictures_dir, save_setting as save_background_setting)
@@ -62,7 +59,7 @@ class SettingsPage(QWidget):
         super().__init__(parent)
         self.setObjectName('SettingsPage')
         self.config = ConfigManager()
-        self.launch_mgr = LaunchManager()
+        self.launch_mgr = launch.LaunchManager()
         self._cached_java_list = []
         self._settings_tab_animation = None
         self._settings_tab_effect = None
@@ -1413,7 +1410,7 @@ class SettingsPage(QWidget):
             self.settings_changed.emit()
 
     def _get_java_version(self, java_path):
-        '''复用 LaunchManager 的版本解析'''
+        '''复用 launch.LaunchManager 的版本解析'''
 
         return self.launch_mgr._get_java_version(java_path)
 
@@ -1421,12 +1418,12 @@ class SettingsPage(QWidget):
         self.java_combo.blockSignals(True)
         try:
             raw_current = str(self.config.get('java_path', '') or '').strip()
-            current_path = normalize_java_executable(raw_current)
+            current_path = launch.normalize_java_executable(raw_current)
             if raw_current and current_path != raw_current and Path(current_path).is_file():
                 self.config.set('java_path', current_path, auto_save=False)
                 save_config_or_notify(self.config, self)
             self.java_combo.clear()
-            entries = unique_java_entries(java_list)
+            entries = launch.unique_java_entries(java_list)
             current_valid = (
                 bool(current_path)
                 and Path(current_path).is_file()
@@ -1455,12 +1452,12 @@ class SettingsPage(QWidget):
                 if current_valid else ''
             )
             for i, (ver, path) in enumerate(entries):
-                self.java_combo.addItem(format_java_label(ver, path), path)
+                self.java_combo.addItem(launch.format_java_label(ver, path), path)
                 if current_key and os.path.normcase(os.path.abspath(path)) == current_key:
                     found_index = i + 1
             if found_index >= 0:
                 self.java_combo.setCurrentIndex(found_index)
-                version_text = pretty_java_version(entries[found_index - 1][0])
+                version_text = launch.pretty_java_version(entries[found_index - 1][0])
                 self.java_status.setText(f'✅ 当前使用: Java {version_text}')
                 self.java_status.setStyleSheet('color: #4ade80; font-size: 12px;')
             else:
@@ -1485,7 +1482,7 @@ class SettingsPage(QWidget):
         self._refresh_java_combo(java_list)
         if self._manual_java_detect:
             self._manual_java_detect = False
-            count = len(unique_java_entries(java_list))
+            count = len(launch.unique_java_entries(java_list))
             self.java_status.setText(f'✅ 更新完成，当前有 {count} 个 Java')
             self.java_status.setStyleSheet('color: #4ade80; font-size: 12px;')
             self.settings_changed.emit()
@@ -1501,7 +1498,7 @@ class SettingsPage(QWidget):
             self._sync_advanced_java()
             self.settings_changed.emit()
             return
-        path = normalize_java_executable(self.java_combo.itemData(index))
+        path = launch.normalize_java_executable(self.java_combo.itemData(index))
         if path and Path(path).is_file():
             self.config.set('java_path', path, auto_save=False)
             save_config_or_notify(self.config, self)
@@ -1515,7 +1512,7 @@ class SettingsPage(QWidget):
             except Exception:
                 pass
             self.java_status.setText(
-                f'✅ 已选择: Java {pretty_java_version(ver)}'
+                f'✅ 已选择: Java {launch.pretty_java_version(ver)}'
             )
             self.java_status.setStyleSheet('color: #4ade80; font-size: 12px;')
             self._sync_advanced_java()
@@ -1537,7 +1534,7 @@ class SettingsPage(QWidget):
         path, _ = QFileDialog.getOpenFileName(self, '选择 java.exe', '', file_filter)
         if not path:
             return
-        path = normalize_java_executable(path)
+        path = launch.normalize_java_executable(path)
         if (Path(path).name.lower() != 'java.exe'
                 or not Path(path).is_file()):
             QMessageBox.warning(
@@ -1557,12 +1554,12 @@ class SettingsPage(QWidget):
             self.java_combo.setCurrentIndex(existing)
         else:
             ver = self._get_java_version(path) or '自定义'
-            self.java_combo.addItem(format_java_label(ver, path), path)
+            self.java_combo.addItem(launch.format_java_label(ver, path), path)
             self.java_combo.setCurrentIndex(self.java_combo.count() - 1)
             self.config.set('java_path', path, auto_save=False)
             save_config_or_notify(self.config, self)
             self.java_status.setText(
-                f'✅ 已导入 Java: {pretty_java_version(ver)}'
+                f'✅ 已导入 Java: {launch.pretty_java_version(ver)}'
             )
             self.java_status.setStyleSheet('color: #4ade80; font-size: 12px;')
         # 同步到全局扫描结果并广播，游戏设置里的 Java 列表会立即刷新。
@@ -1737,13 +1734,13 @@ class SettingsPage(QWidget):
 
     def _set_advanced_value(self, key, value):
         if key == 'java_path':
-            value = normalize_java_executable(value)
+            value = launch.normalize_java_executable(value)
         self.config.set(key, value)
         if key == 'java_path':
             idx = self.java_combo.findData(value)
             if idx < 0 and value:
                 version = self._get_java_version(value) or '自定义'
-                self.java_combo.addItem(format_java_label(version, value), value)
+                self.java_combo.addItem(launch.format_java_label(version, value), value)
                 idx = self.java_combo.count() - 1
             self.java_combo.blockSignals(True)
             self.java_combo.setCurrentIndex(idx if idx >= 0 else 0)
@@ -2140,3 +2137,8 @@ class SettingsPage(QWidget):
         self.settings_changed.emit()
 
 
+
+
+def build(ctx=None):
+    parent = ctx.get('parent') if isinstance(ctx, dict) else ctx
+    return SettingsPage(parent)

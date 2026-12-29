@@ -3242,7 +3242,8 @@ class AccountPage(QWidget):
                                 cache_path = scl_dir() / 'icon_cache' / f'thirdparty_avatar_{key}.png'
                             except Exception:
                                 cache_path = None
-                            steve = Path(__file__).resolve().parent.parent / 'imgs' / 'steve_head.png'
+                            from core.resources import asset_path as _asset_path
+                            steve = _asset_path('steve_head.png')
                             self.avatar.set_image_url(
                                 avatar_urls_for_account(account),
                                 fallback_head=steve,
@@ -3395,7 +3396,8 @@ class AccountPage(QWidget):
         if head.is_file():
             self.avatar.set_head_file(str(head))
         else:
-            steve_head = Path(__file__).resolve().parent.parent / 'imgs' / 'steve_head.png'
+            from core.resources import asset_path as _asset_path
+            steve_head = _asset_path('steve_head.png')
             self.avatar.set_image_url(
                 ['https://mc-heads.net/avatar/MHF_Steve/96',
                  'https://minotar.net/helm/MHF_Steve/96.png'],
@@ -3539,7 +3541,8 @@ class AccountPage(QWidget):
                     return self._combo_icon(pix)
         except Exception:
             pass
-        steve = Path(__file__).resolve().parent.parent / 'imgs' / 'steve_head.png'
+        from core.resources import asset_path as _asset_path
+        steve = _asset_path('steve_head.png')
         if steve.is_file():
             pix = QPixmap(str(steve))
             if not pix.isNull():
@@ -3888,7 +3891,8 @@ class AccountPage(QWidget):
             self._remember_avatar_source()
         else:
             avatar_url = account.get('avatar_url') or ''
-            steve = Path(__file__).resolve().parent.parent / 'imgs' / 'steve_head.png'
+            from core.resources import asset_path as _asset_path
+            steve = _asset_path('steve_head.png')
             self.avatar.set_image_url([avatar_url] if avatar_url else [], fallback_head=steve)
         self.player_name_label.setText(account.get('name') or '玩家')
         self.login_type_label.setText(f'第三方登录 · {account.get("server_name", "Authlib Injector")}')
@@ -3931,7 +3935,8 @@ class AccountPage(QWidget):
             cache_path = scl_dir() / 'icon_cache' / f'microsoft_avatar_{key}.png'
         except Exception:
             cache_path = None
-        steve = Path(__file__).resolve().parent.parent / 'imgs' / 'steve_head.png'
+        from core.resources import asset_path as _asset_path
+        steve = _asset_path('steve_head.png')
         self.avatar.set_image_url(
             avatar_urls_for_account(account), fallback_head=steve, cache_path=cache_path
         )
@@ -4094,3 +4099,8 @@ class AccountPage(QWidget):
 
 
 # WARNING: Decompyle incomplete
+
+
+def build(ctx=None):
+    parent = ctx.get('parent') if isinstance(ctx, dict) else ctx
+    return AccountPage(parent)

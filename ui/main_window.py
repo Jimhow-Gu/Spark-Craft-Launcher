@@ -31,6 +31,8 @@ from core.seasonal import (
     snow_season_id,
 )
 from core.taskbar_progress import taskbar_progress
+from core import hotload
+from ui.widgets.page_host import PageHost
 from ui.scaling import apply_control_scale, apply_widget_scale, control_scale
 
 _WINDOW_FILTER_EVENTS = frozenset((
@@ -171,6 +173,8 @@ class MainWindow(QMainWindow):
         self.setAutoFillBackground(False)
         self.setStyleSheet('QMainWindow { background: transparent; border: none; }')
         self.setWindowState(Qt.WindowNoState)
+        self._native_taskbar_styles_applied = False
+        self._apply_native_taskbar_styles()
         screen = QApplication.primaryScreen()
         available = screen.availableGeometry() if screen is not None else None
         min_width = WindowResizeOverlay.MIN_WIDTH
@@ -259,6 +263,7 @@ class MainWindow(QMainWindow):
         self._update_download_percent = 0
         self._update_download_path = ''
         self._update_download_version = ''
+        self._update_channel = 'kernel'
         self._update_speed = None
         self._update_notified_tag = ''
         self._unpublished_notified_tag = ''
@@ -351,19 +356,20 @@ class MainWindow(QMainWindow):
         self.account_card.avatar_failed.connect(self._on_avatar_failed)
         left_layout.addWidget(self.account_card, 0, Qt.AlignHCenter)
         self.nav_list = SideNavList()
-        self._add_nav_item('主页', 6, None, 'home')
-        self._add_nav_item('启动', 0, None, 'play')
-        self._add_nav_header('游戏版本')
-        self._add_nav_item('下载', 1, 'available', 'download')
-        self._add_nav_header('社区资源')
-        self._add_nav_item('模组', 1, 'mod', 'components')
-        self._add_nav_item('整合包', 1, 'modpack', 'package')
-        self._add_nav_item('数据包', 1, 'datapack', 'database')
-        self._add_nav_item('资源包', 1, 'resourcepack', 'palette')
-        self._add_nav_item('光影包', 1, 'shader', 'sun')
-        self._add_nav_header('通用')
-        self._add_nav_item('设置', 3, None, 'gear')
-        self._add_nav_item('关于', 4, None, 'info')
+        from core.resources import tr as _tr
+        self._add_nav_item(_tr('nav.home', '主页'), 6, None, 'home')
+        self._add_nav_item(_tr('nav.launch', '启动'), 0, None, 'play')
+        self._add_nav_header(_tr('nav.group.games', '游戏版本'))
+        self._add_nav_item(_tr('nav.download', '下载'), 1, 'available', 'download')
+        self._add_nav_header(_tr('nav.group.community', '社区资源'))
+        self._add_nav_item(_tr('nav.mods', '模组'), 1, 'mod', 'components')
+        self._add_nav_item(_tr('nav.modpacks', '整合包'), 1, 'modpack', 'package')
+        self._add_nav_item(_tr('nav.datapacks', '数据包'), 1, 'datapack', 'database')
+        self._add_nav_item(_tr('nav.resourcepacks', '资源包'), 1, 'resourcepack', 'palette')
+        self._add_nav_item(_tr('nav.shaders', '光影包'), 1, 'shader', 'sun')
+        self._add_nav_header(_tr('nav.group.general', '通用'))
+        self._add_nav_item(_tr('nav.settings', '设置'), 3, None, 'gear')
+        self._add_nav_item(_tr('nav.about', '关于'), 4, None, 'info')
         left_layout.addWidget(self.nav_list, 1)
         media_row = QWidget()
         media_row.setFixedHeight(28)
@@ -482,6 +488,11 @@ class MainWindow(QMainWindow):
         self._snow_check_timer.timeout.connect(self._on_snow_check_timer)
         self._schedule_snow_check()
         self._schedule_startup_tasks()
+        self._sync_safe_mode_banner()
+        try:
+            hotload.register_window(self)
+        except Exception:
+            pass
         QTimer.singleShot(800, self._apply_window_mask)
 
     def _refresh_account_card_startup(self):
@@ -688,9 +699,9 @@ class MainWindow(QMainWindow):
             else self._sidebar_collapsed_width
         )
         if expanded:
-            # 详细版本保持最初的完整构建标签格式。
-            self.status_label.setFont(ui_font(7.5))
-            self.status_label.setText(BUILD_LABEL)
+            # 展开侧栏显示完整三层版本：DLL<内核>.h<热更>.c<冷更>。
+            self.status_label.setFont(ui_font(8.5))
+            self.status_label.setText(hotload.version_label())
         else:
             self.status_label.setFont(ui_font(9))
             self.status_label.setText(f'V{CURRENT_VERSION}')
@@ -1064,6 +1075,106 @@ class MainWindow(QMainWindow):
             pass
         QTimer.singleShot(0, self._update_media_buttons)
 
+    def _apply_native_taskbar_styles(self):
+        """给无边框窗口补上原生最小化/最大化/系统菜单样式位，修复任务栏点不动。"""
+        if os.name != 'nt' or getattr(self, '_native_taskbar_styles_applied', False):
+            return
+        try:
+            import ctypes
+            hwnd = int(self.winId())
+            if not hwnd:
+                return
+            user32 = ctypes.windll.user32
+            user32.GetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            user32.GetWindowLongW.restype = ctypes.c_long
+            user32.SetWindowLongW.argtypes = [
+                ctypes.c_void_p, ctypes.c_int, ctypes.c_long,
+            ]
+            user32.SetWindowLongW.restype = ctypes.c_long
+            handle = ctypes.c_void_p(hwnd)
+            style = int(user32.GetWindowLongW(handle, -16))
+            user32.SetWindowLongW(
+                handle, -16,
+                style | 0x00020000 | 0x00010000 | 0x00080000,
+            )
+            self._native_taskbar_styles_applied = True
+        except Exception:
+            pass
+
+    def _sync_safe_mode_banner(self):
+        if not hotload.is_safe_mode():
+            return
+        banner = getattr(self, 'safe_mode_banner', None)
+        if banner is not None:
+            banner.show()
+            return
+        try:
+            banner = QLabel('安全模式：已禁用外部补丁')
+            banner.setProperty('_theme_ignore', True)
+            banner.setAlignment(Qt.AlignCenter)
+            banner.setFixedHeight(26)
+            banner.setStyleSheet(
+                'background:rgba(240,160,48,0.92); color:#241400;'
+                'font-weight:900; font-size:12px; border:none;'
+            )
+            self.root_layout.insertWidget(1, banner)
+            self.safe_mode_banner = banner
+            self.safe_mode_label = banner
+        except Exception:
+            pass
+
+    def _shutdown_for_rebuild(self):
+        """rebuild_ui 前停止窗口副作用而不触发正常退出确认。"""
+        try:
+            self._closing = True
+        except Exception:
+            pass
+        try:
+            self.hide()
+        except Exception:
+            pass
+        try:
+            self.shutdown_media()
+        except Exception:
+            pass
+        try:
+            self._flush_exit_state()
+        except Exception:
+            pass
+
+    def _restore_ui_state(self, state):
+        try:
+            data = state.get('last') if isinstance(state, dict) else None
+            if isinstance(data, (tuple, list)) and data:
+                index = int(data[0])
+                section = data[1] if len(data) > 1 else None
+            else:
+                index = state.get('index') if isinstance(state, dict) else None
+                section = None
+            if index is None:
+                return
+            index = int(index)
+            self._select_nav(index, section)
+            if index == 0:
+                self._ensure_home_page()
+            else:
+                self._ensure_page_index(index)
+            self._last_page_data = (index, section)
+            try:
+                hotload.set_current_page(str(self._page_attrs.get(index, index)))
+            except Exception:
+                pass
+            self.page_stack.setCurrentIndex(index)
+            self._after_page_opened(index, section)
+        except Exception:
+            pass
+
+    def _wire_page_signal(self, page, signal_name, slot):
+        try:
+            hotload.wire(page, signal_name, slot)
+        except Exception:
+            pass
+
     def __getattr__(self, name):
         if name == 'home_page' and '_home_page_placeholder' in self.__dict__:
             return self._ensure_home_page()
@@ -1089,12 +1200,11 @@ class MainWindow(QMainWindow):
             raise RuntimeError('主页正在初始化')
         self._building_home_page = True
         try:
-            from ui.pages.home_page import HomePage
-            page = HomePage(self)
-            page.request_switch_page.connect(self._switch_page)
-            page.request_offline_login.connect((lambda: self._switch_page(2)))
-            page.open_game_settings.connect(self.open_game_settings)
-            page.game_dir_changed.connect(self._on_home_game_dir_changed)
+            page = PageHost(hotload.PAGES['home'], {'parent': self}, self)
+            self._wire_page_signal(page, 'request_switch_page', self._switch_page)
+            self._wire_page_signal(page, 'request_offline_login', lambda: self._switch_page(2))
+            self._wire_page_signal(page, 'open_game_settings', self.open_game_settings)
+            self._wire_page_signal(page, 'game_dir_changed', self._on_home_game_dir_changed)
             placeholder = self.__dict__.get('_home_page_placeholder')
             current_widget = self.page_stack.currentWidget()
             # 后台刷新/账号信号可能顺带触发主页延迟构建；只有当前确实显示
@@ -1144,9 +1254,9 @@ class MainWindow(QMainWindow):
         self.page_stack.insertWidget(index, page)
         self.__dict__[name] = page
         if name == 'account_page':
-            page.account_changed.connect(self.refresh_account_card)
-            page.account_changed.connect(
-                (lambda: self.home_page.refresh_versions())
+            self._wire_page_signal(page, 'account_changed', self.refresh_account_card)
+            self._wire_page_signal(
+                page, 'account_changed', lambda *_a: self.home_page.refresh_versions()
             )
             self.refresh_account_card()
         elif name == 'about_page':
@@ -1199,6 +1309,10 @@ class MainWindow(QMainWindow):
         self._page_open_token += 1
         token = self._page_open_token
         self._last_page_data = (index, section)
+        try:
+            hotload.set_current_page(str(self._page_attrs.get(index, index)))
+        except Exception:
+            pass
         page = self._page_widget_for_index(index)
         if page is not None:
             self._page_build_index = None
@@ -1263,54 +1377,49 @@ class MainWindow(QMainWindow):
             logging.getLogger('Navigation').exception('页面初始化动作失败')
 
     def _create_version_page(self):
-        from ui.pages.version_page import VersionPage
-        page = VersionPage(self)
-        # 延后到真正有版本安装完成时再访问 home_page，避免默认主页为
-        # 新闻/PCL 主页时，首次打开下载页顺带同步构建隐藏的启动页。
-        page.version_installed.connect(
-            lambda *_args: self.home_page.refresh_versions()
+        page = PageHost(hotload.PAGES['versions'], {'parent': self}, self)
+        self._wire_page_signal(
+            page, 'version_installed',
+            lambda *_args: self.home_page.refresh_versions(),
         )
-        page.version_selected.connect(self._on_version_selected)
-        page.game_dir_changed.connect(self._on_game_dir_changed)
+        self._wire_page_signal(page, 'version_selected', self._on_version_selected)
+        self._wire_page_signal(page, 'game_dir_changed', self._on_game_dir_changed)
         return page
 
     def _create_account_page(self):
-        from ui.pages.account_page import AccountPage
-        return AccountPage(self)
+        return PageHost(hotload.PAGES['account'], {'parent': self}, self)
 
     def _create_settings_page(self):
-        from ui.pages.settings_page import SettingsPage
-        page = SettingsPage(self)
-        page.background_changed.connect(self._refresh_background)
-        page.background_refresh.connect((lambda: self._refresh_background(force=True)))
-        page.title_changed.connect(self._apply_title)
-        page.settings_changed.connect(self._on_settings_changed)
-        page.homepage_changed.connect(self._on_homepage_changed)
-        page.homepage_refresh_requested.connect(
-            self._on_homepage_refresh_requested
+        page = PageHost(hotload.PAGES['settings'], {'parent': self}, self)
+        self._wire_page_signal(page, 'background_changed', self._refresh_background)
+        self._wire_page_signal(
+            page, 'background_refresh', lambda: self._refresh_background(force=True)
         )
-        page.video_music_changed.connect(self._on_video_music_changed)
-        page.video_volume_changed.connect(self.central.set_video_volume)
-        page.theme_changed.connect(self._on_theme_changed)
+        self._wire_page_signal(page, 'title_changed', self._apply_title)
+        self._wire_page_signal(page, 'settings_changed', self._on_settings_changed)
+        self._wire_page_signal(page, 'homepage_changed', self._on_homepage_changed)
+        self._wire_page_signal(
+            page, 'homepage_refresh_requested', self._on_homepage_refresh_requested
+        )
+        self._wire_page_signal(page, 'video_music_changed', self._on_video_music_changed)
+        self._wire_page_signal(page, 'video_volume_changed', self.central.set_video_volume)
+        self._wire_page_signal(page, 'theme_changed', self._on_theme_changed)
         return page
 
     def _create_about_page(self):
-        from ui.pages.about_page import AboutPage
-        page = AboutPage()
-        page.check_update.connect(self._on_about_update_clicked)
-        page.show_changelog.connect(self._on_about_changelog_clicked)
+        page = PageHost(hotload.PAGES['about'], {'parent': self}, self)
+        self._wire_page_signal(page, 'check_update', self._on_about_update_clicked)
+        self._wire_page_signal(page, 'show_changelog', self._on_about_changelog_clicked)
         self._sync_update_button()
         return page
 
     def _create_download_manager_page(self):
-        from ui.pages.download_manager_page import DownloadManagerPage
-        page = DownloadManagerPage(self)
-        page.back_requested.connect(self.close_download_manager_page)
+        page = PageHost(hotload.PAGES['download_manager'], {'parent': self}, self)
+        self._wire_page_signal(page, 'back_requested', self.close_download_manager_page)
         return page
 
     def _create_news_page(self):
-        from ui.pages.pcl_home_host import PclHomeHost
-        return PclHomeHost(self)
+        return PageHost(hotload.PAGE_ALIASES['pcl_home_host'], {'parent': self}, self)
 
     def _on_theme_changed(self, theme):
         try:
@@ -2279,7 +2388,8 @@ class MainWindow(QMainWindow):
                 if not skin_path:
                     urls = [f'https://mc-heads.net/avatar/{name}/96', f'https://minotar.net/helm/{name}/96.png']
             else:
-                steve_head = Path(__file__).resolve().parent / 'imgs' / 'steve_head.png'
+                from core.resources import asset_path as _asset_path
+                steve_head = _asset_path('steve_head.png')
                 if steve_head.is_file():
                     head_path = str(steve_head)
                 else:
@@ -2401,14 +2511,21 @@ class MainWindow(QMainWindow):
             self.page_stack.removeWidget(self.game_settings_page)
             self.game_settings_page.deleteLater()
             self.game_settings_page = None
-        from ui.pages.game_settings_page import GameSettingsPage
-        self.game_settings_page = GameSettingsPage(version_id, self)
-        self.game_settings_page.back_requested.connect(self.close_game_settings)
-        self.game_settings_page.version_meta_changed.connect(
-            (lambda _vid: self.home_page.refresh_versions())
+        self.game_settings_page = PageHost(
+            hotload.PAGES['game_settings'],
+            {'version_id': version_id, 'parent': self},
+            self,
         )
-        self.game_settings_page.global_settings_requested.connect(
-            self._open_global_settings_from_version
+        self._wire_page_signal(
+            self.game_settings_page, 'back_requested', self.close_game_settings
+        )
+        self._wire_page_signal(
+            self.game_settings_page, 'version_meta_changed',
+            lambda _vid: self.home_page.refresh_versions(),
+        )
+        self._wire_page_signal(
+            self.game_settings_page, 'global_settings_requested',
+            self._open_global_settings_from_version,
         )
         self.page_stack.addWidget(self.game_settings_page)
         self.page_stack.setCurrentWidget(self.game_settings_page)
@@ -2795,6 +2912,12 @@ class MainWindow(QMainWindow):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self._apply_native_taskbar_styles()
+        self._sync_safe_mode_banner()
+        activate_on_show = bool(
+            not getattr(self, '_first_show_done', False)
+            or getattr(self, '_was_minimized', False)
+        )
         if getattr(self, '_was_minimized', False) and not self.isMinimized():
             self._begin_restore_transition()
         animator = getattr(self, '_minimize_animator', None)
@@ -2804,10 +2927,11 @@ class MainWindow(QMainWindow):
         if not getattr(self, '_taskbar_progress_attached', False):
             if taskbar_progress.attach(self):
                 self._taskbar_progress_attached = True
-        # 首帧就置顶/激活，避免启动布局期间被其他应用窗口压住。
+        # 仅首次显示或从最小化恢复时置前，避免遮挡其他窗口。
         try:
-            self.raise_()
-            self.activateWindow()
+            if activate_on_show:
+                self.raise_()
+                self.activateWindow()
         except Exception:
             pass
         self._apply_window_mask()
@@ -2862,8 +2986,9 @@ class MainWindow(QMainWindow):
             # 不使用整窗透明度渐显：它会让其他应用文字透出，并触发 DWM
             # 每帧整窗重组的卡顿。窗口直接以完全不透明状态显示。
             self.setWindowOpacity(1.0)
-            self.raise_()
-            self.activateWindow()
+            if activate_on_show:
+                self.raise_()
+                self.activateWindow()
         except Exception:
             pass
 
@@ -3104,6 +3229,8 @@ class MainWindow(QMainWindow):
         from ui.widgets.toast import show_toast
         if kind == 'dll':
             text = '检测到修复了一些bug，点击下载更新！'
+        elif kind in ('hotfix', 'modules'):
+            text = '检测到热更新，点击下载更新！'
         else:
             text = f'当前检测到最新版本V{version}，点击下载更新！'
         show_toast(
@@ -3188,7 +3315,16 @@ class MainWindow(QMainWindow):
             except AttributeError:
                 return
         info = dict(info or {})
-        if not info.get('asset_url'):
+        channel = 'kernel'
+        try:
+            from core.update import select_update_channel
+            selected = select_update_channel(info)
+            if isinstance(selected, dict):
+                channel = str(selected.get('channel') or 'kernel')
+        except Exception:
+            channel = 'kernel'
+        self._update_channel = channel
+        if not info.get('asset_url') and channel not in ('hotfix', 'modules'):
             QMessageBox.warning(self, '更新失败', '该 Release 没有可下载的更新文件。')
             return
         cached = self._cached_update_asset(info)
@@ -3205,6 +3341,7 @@ class MainWindow(QMainWindow):
         self._update_downloading = True
         self._update_download_percent = 0
         self._update_download_path = ''
+        self._update_channel = channel
         from core.transfer_stats import SpeedTracker
         self._update_speed = SpeedTracker()
         from core.update import UpdateDownloadWorker
@@ -3284,6 +3421,8 @@ class MainWindow(QMainWindow):
     def _mark_update_downloaded(self, path, info):
         path = str(path or '')
         info = dict(info or self._available_update_info or {})
+        if not getattr(self, '_update_channel', ''):
+            self._update_channel = 'kernel'
         version = str(info.get('version') or info.get('tag') or '').strip().lstrip('vV')
         self._update_downloading = False
         self._update_download_percent = 100
@@ -3334,6 +3473,7 @@ class MainWindow(QMainWindow):
         self._update_downloading = False
         self._update_download_percent = 0
         self._update_speed = None
+        self._update_channel = 'kernel'
         self._sync_update_button()
         if '取消' not in message:
             try:
@@ -3363,6 +3503,12 @@ class MainWindow(QMainWindow):
             self._update_download_version = ''
             self._sync_update_button()
             QMessageBox.warning(self, '更新失败', '更新安装包不存在，请重新下载更新。')
+            return
+        channel = str(getattr(self, '_update_channel', 'kernel') or 'kernel')
+        if channel in ('hotfix', 'modules'):
+            self._update_download_path = ''
+            self._update_download_version = ''
+            self.restart_launcher()
             return
         self._quit_for_update(path, self._update_download_version)
 
@@ -3585,6 +3731,11 @@ class MainWindow(QMainWindow):
                         if command == 0xF020:  # SC_MINIMIZE
                             if not getattr(self, '_closing', False):
                                 self.showMinimized()
+                            return True, 0
+                        if command == 0xF120:  # SC_RESTORE
+                            if not getattr(self, '_closing', False):
+                                self.showNormal()
+                                self._begin_restore_transition()
                             return True, 0
                         if command == 0xF060:  # SC_CLOSE
                             if not getattr(self, '_closing', False):

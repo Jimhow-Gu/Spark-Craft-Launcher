@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+import json
 import logging
 import sys
 import threading
@@ -94,6 +95,14 @@ def _report(exc_type, exc_value, exc_tb, thread_name=''):
             suffix,
             _format_exception(exc_type, exc_value, exc_tb),
         )
+    except Exception:
+        pass
+    try:
+        from core import hotload
+        context = hotload.crash_context(exc_tb=exc_tb)
+        context['exception_type'] = getattr(exc_type, '__name__', str(exc_type))
+        context['thread'] = str(thread_name or '')
+        logger.error('崩溃上报: %s', json.dumps(context, ensure_ascii=False))
     except Exception:
         pass
 

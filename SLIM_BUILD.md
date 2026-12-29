@@ -9,6 +9,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| V1.11.5 DLL14 正式 onefile | 27,217,521 字节 | `b80a75a4fbbc4299f6337fa498c361229b029b618a76e7d53b8bf22171d968ba` |
+| V1.11.5 DLL14 正式 zip | 26,918,364 字节 | `3769a1aa1a3f8256774b10e5e6c1283d22b5903e33219624f1d4c2ab171eb4bd` |
 | V1.11.5 DLL13 正式 onefile | 27,501,034 字节 | `1f911e98bdf0d7f337e3e94c9ad243fc00b7738e525fddc51c1ff76c37918258` |
 | V1.11.5 DLL13 正式 zip | 27,199,525 字节 | `174440c044292f122f6c96bcac4e164642a6c3d353a1093597f246f773f4e548` |
 | V1.11.5 DLL12 正式 onefile | 27,864,293 字节 | `9ba244c63260f3c0ec9c5ce3a561b673c4861b4535ba4cd1382a94830d1b15d2` |
@@ -67,7 +69,9 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL13`
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL14`
+- DLL14 起：V2 热更/冷更加载器 `core/hotload.py`（纯标准库 + 硬编码 Ed25519 manifest 公钥，白名单 Finder 只处理 L2 `SCL/hotfix` 与 L1 `SCL/modules`，失败静默回落 exe 内置）；API `install/dispatch/wire/build/replace_widget/rebuild_ui/safe_mode`；页面注册表 `PAGES` 覆盖 13 个页面，`PageHost` 异常回退与 `ErrorCard`，主窗口失败显示最小安全界面；QSS/中文文案/图标外置到 `SCL/theme`、`SCL/i18n`、`SCL/assets`，默认资源包首启动离线释放，原版 `Loading_small.gif` 继续作为加载图标（缺失时程序化旋转动画降级）；`scl_patcher.py` 新增 `build-hotfix`/`build-modules`/`verify`（Ed25519 签名、fingerprint、哈希/版本闸/体积门禁）；`update.json` 三通道 hotfix > modules > kernel patch > full，下载落地 `SCL/state/pending` 下次启动应用，支持 `boot_ok`/`crash_count`/`reject.list`/`backup` 回滚与安全模式；任务栏原生样式位 `WS_MINIMIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU`、`SC_RESTORE`、条件 `raise_/activateWindow`；正式 exe 27,217,521 字节（较基线 DLL13 净减 283,513 字节），新增 `core/hotload.pyc` 门禁 ≤8 KB、modules zip ≤600 KB、hotfix zip ≤100 KB。
+- 构建号（历史）：`SCLREL1.11.5.R20261219.RP1.DLL13`
 - DLL13 起：P0 缺陷修复（版本扫描单目录 OSError 跳过与版本目录不可读提示、jar 元数据 8MB 上限、配置保存失败一次性 toast）；P1 路线 A exe 增量补丁（`core/patch.py` 纯标准库 SCLPEXE1 + `scl_patcher.py` 发布工具，`update.json` 取 Release 附件并回退固定路径，`UpdateDownloadWorker` 优先下载补丁并校验 old/new sha256，失败静默回落全量，产出 `SCL/update/Spark Craft Launcher.exe.new` 复用现有替换流程）；P3 缺陷修复（文件名过滤/保留名/UTF-8 200 字节截断、Modrinth `game_versions`/`loaders` 过滤、网络错误中文摘要、版本列表省略标签、QPainter save/restore 体检、Java 1.21.12/1.22 档位、重命名 UTF-8 长度限制）。P2 保留现有视频/音乐所需的 QtMultimedia 与图片格式插件，仅剔除未使用的 update_dialog 隐藏导入与 sparkler.ico 资源。
 - DLL12 起：`resolve_current_account` 增加 `allow_offline_fallback`，账号页已显示时侧边栏刷新不再把正在切换但尚无账号的第三方/正版登录模式改回离线，修复点击第三方登录立即跳回离线的严重问题；账号页登录模式切换改用自绘 `PillTabButton` 胶囊圆角按钮，修复 Win10 下选中态变矩形；启动时清理 `_PYI_*` / `_MEIPASS*` / `PYINSTALLER_*` 环境变量，`restart_launcher` 使用清理后的子进程环境，避免新启动的 PyInstaller onefile 实例复用即将删除的旧 `_MEI` 临时目录而报 “Failed to start embedded python interpreter!” / “Failed to remove temporary directory”。
 - DLL11 起：关于页“检查更新”在有新版本时切换为“立即更新”，点击后启动器更新下载纳入 `DownloadManager` 任务（下载管理与任务栏绿色进度条同步、按钮显示“下载中 X%”）；下载完成后不强制退出，提示“新版本下载完成！点击重启。”，点击按钮或提示重启更新，未点击则保留 `downloaded_update.json` 由下次启动自动替换。关于页新增“更新日志”按钮，用独立 `UpdateLogDialog` 显示 Release 更新说明。侧边栏通过 `core/account_state.py` 统一解析当前账号，修复空账号配置时偶发显示未登录/第三方登录。标题栏拖动在帧间隔到期时立即移动降低一帧延迟；Win+D/系统隐藏及任务管理器 WM_CLOSE/SC_MINIMIZE 走最小化/关闭动画。新增 `core/transfer_stats.py` 平滑速度跟踪器，修复 `moved >= 0` 重复回调把速度覆盖成 0 B/s 的问题，下载管理未知速度显示“—”，版本安装通过 RepairEngine 回传字节统计显示真实速度。
@@ -110,6 +114,15 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 - 构建入口：`python build_plan_a.py`（当前正式发布，Plan A）；`python build_slim.py` / `python build_onedir.py` 仅保留内部/回滚构建
 - 安装包默认目录：`%LOCALAPPDATA%\Programs\SparkCraftLauncher`
 - 不使用 UPX，不删除静态图片解码插件。
+
+## DLL14 更新
+
+- 热更/冷更：新增 `core/hotload.py`（入口）与 `core/_hotload_impl.py`（标准库实现），manifest 使用 Ed25519 验签；`SCL/modules` 外部模块与 `SCL/hotfix` 函数补丁均校验白名单、SHA256、版本闸、fingerprint；外部加载失败静默回落内置并写入 `SCL/state/reject.list`；`main.py` 首行调用 `hotload.install()`。
+- 资源外置：`SCL/theme/app.qss`、`SCL/i18n/zh_CN.json`、`SCL/assets/`（含原版 `Loading_small.gif` 与 PCL 素材）由 `data/default_resources.zip` 首启动释放；QSS 坏文件回落默认样式；删掉 SCL 可自动恢复默认资源。
+- 页面与调用点：13 个页面注册到 `PAGES`，主窗口通过 `PageHost`/`hotload.build` 构建并统一用 `hotload.wire` 连接信号；`core.launch`/`core.version`/`core.net`/`core.update`/`core.mods` 的关键调用改为运行时模块属性查找。
+- 发布端与客户端：`scl_patcher.py` 支持 `build-hotfix`/`build-modules`/`verify`；`update.json` 升级 schema 2 三通道（hotfix > modules > kernel patch > full），待应用包写 `SCL/state/pending`；支持 `boot_ok`、`crash_count`、`backup`、`reject.list`、安全模式与三层版本显示（如 `DLL14.h1.c1`）；崩溃日志记录 kernel/modules/hotfix、异常类型、最后 15 帧与触发页。
+- 任务栏修复：无边框窗口补充 `WS_MINIMIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU` 原生样式位，`nativeEvent` 增加 `SC_RESTORE`，`showEvent` 仅在首次显示或从最小化恢复时置前。
+- 体积：exe 27,217,521 字节、zip 26,918,364 字节；DLL13→DLL14 补丁与 DLL12→DLL14 补丁位于 Release；`hotload.pyc` 717 字节（≤8 KB）。
 
 ## DLL13 更新
 

@@ -28,9 +28,9 @@ from ui.widgets.frameless_dialog import FramelessInputDialog
 from core.config import ConfigManager
 from core.download_manager import DownloadManager
 from core.transfer_stats import SpeedTracker
-from core.launch import LaunchManager
+from core import launch
 from core.modpack import (ModpackImportWorker, inspect_modpack, sanitize_version_name, is_windows_reserved_name)
-from core.version import (FullInstallWorker, VersionManager, VersionDeleteWorker, VersionResidualCleanupWorker, cleanup_deleted_version, detect_version_loader)
+from core import version as version_core
 from core.version_sources import (
     MIN_VERSION_COUNT, PISTON, V1_PATH, V2_PATH, merge_manifests,
 )
@@ -45,11 +45,8 @@ from core.version_lore import fool_registry
 from ui.widgets.animated_list import AnimatedListView
 from ui.widgets.version_browser import VersionBrowserView
 from ui.widgets.clickable_label import ClickableLabel
-from core.net import (
-    DownloadCancelled, HttpClient, is_network_error_text,
-    network_available, sanitize_filename, unique_path,
-)
-from core.source_race import rank_download_sources
+from core import net
+from core import source_race
 from core.version_files import (
     client_jar_candidates, fetch_version_document,
     server_download_candidates, server_jar_filename, version_wiki_url,
@@ -70,6 +67,12 @@ def _natural_key(text: str):
     return [(0, int(p)) if p.isdigit() else (1, p.lower()) for p in re.split('(\\d+)', text)]
 
 _DETACHED_LOADERS = set()
+HttpClient = None
+
+
+def _make_http_client(*args, **kwargs):
+    cls = globals().get('HttpClient') or net.HttpClient
+    return cls(*args, **kwargs)
 
 class _SpeedProbeWorker(QThread):
     done = Signal(float)
@@ -115,7 +118,7 @@ class VersionExportWorker(QThread):
         super().__init__()
         self.version_id = str(version_id or '')
         self.version_url = str(version_url or '')
-        safe = sanitize_filename(self.version_id, 'version')
+        safe = net.sanitize_filename(self.version_id, 'version')
         self.version_dir = Path(target_root) / safe
         self.json_path = self.version_dir / f'{safe}.json'
         self.jar_path = self.version_dir / f'{safe}.jar'
@@ -125,7 +128,7 @@ class VersionExportWorker(QThread):
         self._cancelled = True
 
     def run(self):
-        http = HttpClient(timeout=20, retries=1)
+        http = _make_http_client(timeout=20, retries=1)
         try:
             if self._cancelled:
                 return
@@ -154,7 +157,7 @@ class VersionExportWorker(QThread):
                 self.error.emit('该版本没有可下载的客户端 JAR')
                 return
             self.status.emit('正在检测最快的下载源...')
-            urls = rank_download_sources(urls)
+            urls = source_race.rank_download_sources(urls)
             sha1 = str(client.get('sha1') or '')
             size = int(client.get('size') or 0)
             last_error = None
@@ -179,7 +182,7 @@ class VersionExportWorker(QThread):
                         cancel=lambda: self._cancelled,
                         allow_slow_fallback=False,
                     )
-                except DownloadCancelled:
+                except net.DownloadCancelled:
                     return
                 except Exception as exc:
                     last_error = exc
@@ -221,7 +224,7 @@ class ServerDownloadWorker(QThread):
         self._cancelled = True
 
     def run(self):
-        http = HttpClient(timeout=20, retries=1)
+        http = _make_http_client(timeout=20, retries=1)
         try:
             self.status.emit(
                 f'正在获取 Minecraft {self.version_id} 服务端信息...'
@@ -231,7 +234,7 @@ class ServerDownloadWorker(QThread):
             server = (downloads or {}).get('server') or {}
             urls = server_download_candidates(self.version_id, server)
             self.status.emit('正在检测最快的下载源...')
-            urls = rank_download_sources(urls)
+            urls = source_race.rank_download_sources(urls)
             sha1 = str(server.get('sha1') or '')
             size = int(server.get('size') or 0)
             last_error = None
@@ -256,7 +259,7 @@ class ServerDownloadWorker(QThread):
                         cancel=lambda: self._cancelled,
                         allow_slow_fallback=False,
                     )
-                except DownloadCancelled:
+                except net.DownloadCancelled:
                     return
                 except Exception as exc:
                     last_error = exc
@@ -368,7 +371,7 @@ class LoadVersionsWorker(QThread):
         for url in urls:
             if self._cancelled:
                 return None
-            http = HttpClient(timeout=10, retries=1)
+            http = _make_http_client(timeout=10, retries=1)
             try:
                 data = http.get_json(url, timeout=10)
                 if isinstance(data, list) and data:
@@ -425,7 +428,7 @@ class LoadVersionsWorker(QThread):
         def fetch(url):
             if self._cancelled:
                 return url, None
-            http = HttpClient(timeout=10, retries=1)
+            http = _make_http_client(timeout=10, retries=1)
             try:
                 data = http.get_json(str(url), timeout=10)
                 if isinstance(data, dict) and data.get('versions'):
@@ -539,7 +542,7 @@ class VersionValidationWorker(QThread):
     def run(self):
         result = {}
         try:
-            manager = VersionManager(self.mc_dir)
+            manager = version_core.VersionManager(self.mc_dir)
             for vid in self.version_ids:
                 try:
                     result[vid] = manager.validate_version(vid)
@@ -627,8 +630,8 @@ class VersionPage(QWidget):
         super().__init__(parent)
         self.setObjectName('VersionPage')
         self.config = ConfigManager()
-        self.launch_mgr = LaunchManager()
-        self.version_mgr = VersionManager()
+        self.launch_mgr = launch.LaunchManager()
+        self.version_mgr = version_core.VersionManager()
         self._install_worker = None
         self._current_install_worker = None
         self._delete_worker = None
@@ -709,9 +712,13 @@ class VersionPage(QWidget):
         spec = self._browser_specs.get(key)
         if spec is None:
             return None
-        browser = ModBrowserPage(spec, self)
-        browser.import_pack_requested.connect(self._start_modpack_import)
-        browser.download_game_requested.connect(self._switch_to_version_page)
+        from core import hotload
+        browser = hotload.build(
+            hotload.PAGES['mod_browser'],
+            {'project_type': spec, 'parent': self},
+        )
+        hotload.wire(browser, 'import_pack_requested', self._start_modpack_import)
+        hotload.wire(browser, 'download_game_requested', self._switch_to_version_page)
         index = self._sections.get(key, self.stack.count())
         self.stack.insertWidget(index, browser)
         old = self.stack.widget(index + 1)
@@ -760,7 +767,7 @@ class VersionPage(QWidget):
         if key == 'installed':
             current = self.config.get('selected_game_dir', '') or self.config.get_mc_dir() or ''
             if current and Path(current).is_dir():
-                self.version_mgr = VersionManager(current)
+                self.version_mgr = version_core.VersionManager(current)
             self._refresh_game_dir_combo()
             self._load_installed_versions()
             return
@@ -885,7 +892,7 @@ class VersionPage(QWidget):
             path = self.config.get_mc_dir()
         except Exception:
             return
-        self.version_mgr = VersionManager(path)
+        self.version_mgr = version_core.VersionManager(path)
         self._refresh_game_dir_combo(path)
         try:
             self._load_installed_versions()
@@ -943,7 +950,7 @@ class VersionPage(QWidget):
         self.config.set('selected_game_dir', path, auto_save=False)
         self.config.set('mc_dir', path, auto_save=False)
         save_config_or_notify(self.config, self)
-        self.version_mgr = VersionManager(path)
+        self.version_mgr = version_core.VersionManager(path)
         self._refresh_game_dir_combo(path)
         self._load_installed_versions()
         self.game_dir_changed.emit(path)
@@ -1026,7 +1033,8 @@ class VersionPage(QWidget):
                     if str(version_type).lower() == 'release'
                     else 'Snapshoot.png'
                 )
-        path = Path(__file__).resolve().parent.parent / 'imgs' / filename
+        from core.resources import asset_path
+        path = asset_path(filename)
         if path.is_file():
             return QIcon(str(path))
         return QIcon()
@@ -1100,7 +1108,7 @@ class VersionPage(QWidget):
         except (OSError, ValueError):
             pass
         version_type = str(data.get('type') or 'unknown')
-        loader = detect_version_loader(new_id, data, version_dir)
+        loader = version_core.detect_version_loader(new_id, data, version_dir)
         item = self._make_installed_item(new_id, version_type, loader)
         self._insert_installed_item(item, new_id)
         self._start_validation([new_id])
@@ -1348,7 +1356,7 @@ class VersionPage(QWidget):
         version_dir = Path(self.config.get_mc_dir()) / 'versions' / version_id
         self.delete_btn.setEnabled(False)
         self.delete_btn.setText('删除中...')
-        worker = VersionDeleteWorker(
+        worker = version_core.VersionDeleteWorker(
             version_id, version_dir, self,
             running_check=(lambda: self._version_running(version_id)),
         )
@@ -1359,7 +1367,7 @@ class VersionPage(QWidget):
         worker.start()
 
     def _on_version_delete_done(self, version_id):
-        cleanup_deleted_version(self.config, version_id)
+        version_core.cleanup_deleted_version(self.config, version_id)
         self.delete_btn.setText('删除')
         self._remove_installed_item(version_id)
         self.version_installed.emit(version_id)
@@ -1413,7 +1421,7 @@ class VersionPage(QWidget):
             return
         self.cleanup_residual_btn.setEnabled(False)
         self.cleanup_residual_btn.setText('清理中...')
-        worker = VersionResidualCleanupWorker(paths, self)
+        worker = version_core.VersionResidualCleanupWorker(paths, self)
         self._cleanup_residual_worker = worker
         worker.done.connect(self._on_residual_cleanup_done)
         worker.finished.connect(lambda w=worker: w.deleteLater())
@@ -1762,7 +1770,7 @@ class VersionPage(QWidget):
                 return
             else:
                 self._available_retry_count = 0
-                offline = not network_available()
+                offline = not net.network_available()
                 reason = (
                     '未连接到互联网，无法获取版本列表'
                     if offline else '获取版本列表失败，请检查网络连接'
@@ -1935,7 +1943,7 @@ class VersionPage(QWidget):
             self.config.set('version_json_save_dir', str(target_root))
         except Exception:
             pass
-        safe_id = sanitize_filename(version_id, 'version')
+        safe_id = net.sanitize_filename(version_id, 'version')
         task_id = (
             f'save-{version_id}-{int(time.time() * 1000)}-'
             f'{time.monotonic_ns()}'
@@ -2150,7 +2158,7 @@ class VersionPage(QWidget):
             self.config.set('version_server_last_dir', str(dest_dir))
         except Exception:
             pass
-        dest = unique_path(dest_dir, server_jar_filename(version_id))
+        dest = net.unique_path(dest_dir, server_jar_filename(version_id))
         task_id = (
             f'server-{version_id}-{int(time.time() * 1000)}-'
             f'{time.monotonic_ns()}'
@@ -2331,10 +2339,17 @@ class VersionPage(QWidget):
         if stack is None:
             QMessageBox.warning(self, '错误', '无法找到页面堆叠，请检查')
             return
-        detail_page = VersionDetailPage(version_id, self)
+        from core import hotload
+        detail_page = hotload.build(
+            hotload.PAGES['version_detail'],
+            {'version_id': version_id, 'parent': self},
+        )
         self._current_detail_page = detail_page
-        detail_page.back_requested.connect((lambda: self._close_detail_page(detail_page, stack, switch_to_version=True)))
-        detail_page.download_requested.connect(self._on_download_requested)
+        hotload.wire(
+            detail_page, 'back_requested',
+            lambda: self._close_detail_page(detail_page, stack, switch_to_version=True),
+        )
+        hotload.wire(detail_page, 'download_requested', self._on_download_requested)
         idx = stack.addWidget(detail_page)
         self._detail_page_indexes.append(idx)
         stack.setCurrentIndex(idx)
@@ -2521,7 +2536,7 @@ class VersionPage(QWidget):
         self.cancel_download_btn.setEnabled(True)
         DownloadManager.instance().start_task(task_id, f'{job["version_name"]} 安装', steps=job['steps'], cancel_callback=(lambda: None))
         DownloadManager.instance().update_step(task_id, 0, state='active')
-        worker = FullInstallWorker(job['version_id'], job['mc_dir'], job['version_name'], job['selections'], job['mirror'])
+        worker = version_core.FullInstallWorker(job['version_id'], job['mc_dir'], job['version_name'], job['selections'], job['mirror'])
         job['worker'] = worker
         self._install_jobs[job['id']] = job
         self._current_install_worker = worker
@@ -2619,7 +2634,7 @@ class VersionPage(QWidget):
             self.download_status_label.setText('安装已取消，未完成的版本不会出现在已安装列表中')
             return
         self.download_status_label.setText('安装失败: ' + error_msg)
-        if is_network_error_text(error_msg) or not network_available():
+        if net.is_network_error_text(error_msg) or not net.network_available():
             self.download_status_label.setText('未连接到互联网')
             notify_network_failure(self, '下载文件')
             return
@@ -2710,7 +2725,7 @@ class VersionPage(QWidget):
             self.download_status_label.setText('安装已取消，未完成的版本不会出现在已安装列表中')
             return
         self.download_status_label.setText('安装失败: ' + error_msg)
-        if is_network_error_text(error_msg) or not network_available():
+        if net.is_network_error_text(error_msg) or not net.network_available():
             self.download_status_label.setText('未连接到互联网')
             notify_network_failure(self, '下载文件')
             return
@@ -2778,12 +2793,17 @@ class VersionPage(QWidget):
             installed = self.version_mgr.get_installed_versions(strict=False)
         except Exception:
             installed = []
-        page = ModpackImportPage(
-            info, path, default, self, installed_versions=installed,
-            icon_url=icon_url,
+        from core import hotload
+        page = hotload.build(
+            hotload.PAGES['modpack_import'],
+            {
+                'info': info, 'path': path, 'default_name': default,
+                'parent': self, 'installed_versions': installed,
+                'icon_url': icon_url,
+            },
         )
-        page.back_requested.connect(self._close_modpack_import_page)
-        page.start_requested.connect(self._begin_modpack_import)
+        hotload.wire(page, 'back_requested', self._close_modpack_import_page)
+        hotload.wire(page, 'start_requested', self._begin_modpack_import)
         self._modpack_page = page
         self.stack.addWidget(page)
         self.stack.setCurrentWidget(page)
@@ -3024,7 +3044,7 @@ class VersionPage(QWidget):
         if self._modpack_task_id:
             DownloadManager.instance().finish_task(self._modpack_task_id, False, message or '导入失败')
             self._modpack_task_id = ''
-        network_problem = bool(message) and (is_network_error_text(message) or not network_available())
+        network_problem = bool(message) and (net.is_network_error_text(message) or not net.network_available())
         page = self._modpack_page
         if page is not None and page.isVisible():
             page.show_error('因为网络问题导致下载文件失败！' if network_problem else message)
@@ -3145,3 +3165,8 @@ class VersionPage(QWidget):
         super().closeEvent(event)
 
 
+
+
+def build(ctx=None):
+    parent = ctx.get('parent') if isinstance(ctx, dict) else ctx
+    return VersionPage(parent)

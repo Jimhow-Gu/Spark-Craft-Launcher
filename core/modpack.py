@@ -34,14 +34,11 @@ from core.config import ConfigManager
 from core.paths import safe_rmtree
 from core.downloading import DownloadClient, RemoteFile
 from core.installers import (InstallCancelled, ProgressMapper, create_alias, install_fabric, install_forge, install_neoforge, install_quilt, install_vanilla)
-from core.mods import CurseForgeSource, pcl_mod_mirror
+from core import mods as mods_core
 from core.net import (
     DownloadCancelled, DownloadError, DownloadGate, HttpClient,
 )
-from core.version import (
-    INCOMPLETE_MARKER, detect_version_loader, register_active_install,
-    unregister_active_install,
-)
+from core import version as version_core
 
 
 @dataclass
@@ -219,7 +216,7 @@ def _forgecdn_candidates(url):
     if url not in result:
         result.append(url)
     # Modrinth/ForgeCDN 都生成 mcimirror 候选；镜像优先由社区源设置决定。
-    mirrored = pcl_mod_mirror(url)
+    mirrored = mods_core.pcl_mod_mirror(url)
     if mirrored and mirrored != url and mirrored not in result:
         try:
             from core.config import ConfigManager
@@ -641,7 +638,7 @@ class ModpackImportWorker(QThread):
             )
         except (OSError, ValueError) as exc:
             raise DownloadError(f'无法读取目标实例配置：{exc}') from exc
-        loader = detect_version_loader(name, data, target_dir)
+        loader = version_core.detect_version_loader(name, data, target_dir)
         if info.loader_id:
             if not loader:
                 raise DownloadError(
@@ -676,7 +673,7 @@ class ModpackImportWorker(QThread):
                     or not (target_dir / f'{name}.json').is_file()
                 ):
                     raise DownloadError(f'目标版本不存在：{name}')
-                if (target_dir / INCOMPLETE_MARKER).exists():
+                if (target_dir / version_core.INCOMPLETE_MARKER).exists():
                     raise DownloadError(f'目标版本尚未安装完成：{name}')
                 self._verify_existing_target(info, target_dir, name)
                 self._created_target = False
@@ -684,7 +681,7 @@ class ModpackImportWorker(QThread):
                 name = sanitize_version_name(self.pack_name or info.name or Path(self.path).stem) or '整合包'
                 target_dir = versions_dir / name
                 if target_dir.exists():
-                    if (target_dir / INCOMPLETE_MARKER).exists():
+                    if (target_dir / version_core.INCOMPLETE_MARKER).exists():
                         for _ in range(3):
                             safe_rmtree(target_dir, ignore_errors=True)
                             if not target_dir.exists():
@@ -698,15 +695,15 @@ class ModpackImportWorker(QThread):
             self.status_updated.emit(f'正在{mode_text}：{name}')
             self.log_message.emit(f'格式: {info.format_name()}，MC {info.mc_version}，加载器: {info.loader_id or "原版"} {info.loader_version}')
             self.log_message.emit(f'文件数: {info.file_count}')
-            self._before_dirs = register_active_install(self._install_token, versions_dir)
+            self._before_dirs = version_core.register_active_install(self._install_token, versions_dir)
             alias_dir = target_dir
             alias_dir.mkdir(parents=True, exist_ok=True)
             (alias_dir / 'mods').mkdir(exist_ok=True)
             if self._created_target:
-                (alias_dir / INCOMPLETE_MARKER).write_text('importing\n', encoding='utf-8')
+                (alias_dir / version_core.INCOMPLETE_MARKER).write_text('importing\n', encoding='utf-8')
                 self._install_dependencies(info, name)
                 # 安装器可能整体重建了目标目录，重新写入未完成标记
-                (alias_dir / INCOMPLETE_MARKER).write_text('importing\n', encoding='utf-8')
+                (alias_dir / version_core.INCOMPLETE_MARKER).write_text('importing\n', encoding='utf-8')
                 self._mark_dependency_dirs()
             else:
                 self.status_updated.emit('使用现有实例，跳过加载器安装')
@@ -762,7 +759,7 @@ class ModpackImportWorker(QThread):
             self._config.save()
             if self._created_target:
                 try:
-                    (alias_dir / INCOMPLETE_MARKER).unlink(missing_ok=True)
+                    (alias_dir / version_core.INCOMPLETE_MARKER).unlink(missing_ok=True)
                 except OSError:
                     pass
                 self._clear_dependency_markers()
@@ -777,7 +774,7 @@ class ModpackImportWorker(QThread):
             self.log_message.emit(f'导入失败: {exc}')
             self.finished_error.emit(str(exc))
         finally:
-            unregister_active_install(self._install_token)
+            version_core.unregister_active_install(self._install_token)
 
     def _cleanup_failed(self, alias_dir):
         # 安装到现有实例时绝不能删除整个版本目录；只允许回滚本次新建的实例。
@@ -809,14 +806,14 @@ class ModpackImportWorker(QThread):
     def _mark_dependency_dirs(self):
         for path in self._created_dependency_dirs():
             try:
-                (path / INCOMPLETE_MARKER).write_text('dependency\n', encoding='utf-8')
+                (path / version_core.INCOMPLETE_MARKER).write_text('dependency\n', encoding='utf-8')
             except OSError:
                 pass
 
     def _clear_dependency_markers(self):
         for path in self._created_dependency_dirs():
             try:
-                (path / INCOMPLETE_MARKER).unlink(missing_ok=True)
+                (path / version_core.INCOMPLETE_MARKER).unlink(missing_ok=True)
             except OSError:
                 pass
 
@@ -862,7 +859,7 @@ class ModpackImportWorker(QThread):
             last_progress = [0.0]
 
             def resolve(item):
-                source = CurseForgeSource()
+                source = mods_core.CurseForgeSource()
                 try:
                     return item, source.get_file_by_id(item.project_id, item.file_id, mc_version=info.mc_version, loader=info.loader_id)
                 finally:

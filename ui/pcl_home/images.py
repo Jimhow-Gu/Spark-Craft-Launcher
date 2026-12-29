@@ -97,7 +97,15 @@ class ImageLoader(QObject):
 
     def _asset(self, name: str) -> Path | None:
         here = Path(__file__).resolve().parent
-        for folder in (here / "assets" / "blocks", here / "assets"):
+        folders = []
+        try:
+            from core.resources import asset_root
+            ext = asset_root() / 'pcl_home'
+            folders.extend((ext / 'blocks', ext, ext / 'Icons', ext / 'Heads'))
+        except Exception:
+            pass
+        folders.extend((here / "assets" / "blocks", here / "assets"))
+        for folder in folders:
             p = folder / name
             if p.is_file():
                 return p

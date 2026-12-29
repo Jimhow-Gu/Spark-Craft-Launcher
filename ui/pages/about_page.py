@@ -18,19 +18,19 @@ from PySide6.QtWidgets import (
 from core.app_font import ui_font
 from core.paths import scl_dir
 from core.update import VERSION_DISPLAY
+from core import hotload as _hotload
+from core.resources import asset_path as _asset_path
 from ui.design import ACCENT, DEEP_ACCENT_LIGHT, MUTED_DARK, MUTED_LIGHT, TEXT_DARK, TEXT_LIGHT
 from ui.widgets.settings_widgets import hidpi_pixmap, rounded_pixmap, trim_transparent
 from ui.widgets.avatar_label import AvatarLabel
 from ui.widgets.mc_head import is_skin_image
 from ui.widgets.collapsible_section import CollapsibleSection
 
-_IMAGES_DIR = Path(__file__).resolve().parent.parent / 'imgs'
 _GUBWON_SKIN_URLS = (
     'https://minotar.net/skin/Gubwon',
     'https://mineskin.eu/skin/Gubwon',
     'https://mc-heads.net/skin/Gubwon',
 )
-_VERSION_TEXT = VERSION_DISPLAY
 _THANKS = (
     ('bangbang93', '提供 BMCLAPI 镜像源和 Forge 安装工具，详见 ', 'https://bmclapi.bangbang93.com'),
     ('白咻', '制作了 SCL 的启动器图片和加载图标！', ''),
@@ -255,20 +255,25 @@ class AboutPage(QWidget):
         layout.addWidget(gubwon_row)
         layout.addWidget(self._row(deepseek, 'DeepSeek', 'Spark Craft Launcher 的协助开发者'))
         layout.addWidget(self._row(zhipu, '智谱AI', 'Spark Craft Launcher 的协助开发者'))
-        scl_row = self._row(scl, 'Spark Craft Launcher', f'当前版本: {_VERSION_TEXT}')
+        try:
+            version_text = _hotload.version_label() or VERSION_DISPLAY
+        except Exception:
+            version_text = VERSION_DISPLAY
+        scl_row = self._row(scl, 'Spark Craft Launcher', f'当前版本: {version_text}')
         button_style = (
             'QPushButton { background:rgba(255,255,255,0.08); color:#f0f0f0;'
             ' border:1px solid rgba(255,255,255,0.18); border-radius:7px; padding:6px 14px; }'
             'QPushButton:hover { background:rgba(136,221,221,0.72); }'
             'QPushButton:disabled { background:rgba(255,255,255,0.04); color:rgba(255,255,255,0.45); }'
         )
-        self.changelog_btn = QPushButton('更新日志')
+        from core.resources import tr as _tr
+        self.changelog_btn = QPushButton(_tr('about.changelog', '更新日志'))
         self.changelog_btn.setCursor(Qt.PointingHandCursor)
         self.changelog_btn.setFixedSize(104, 34)
         self.changelog_btn.setStyleSheet(button_style)
         self.changelog_btn.clicked.connect(self.show_changelog.emit)
         scl_row.layout().addWidget(self.changelog_btn)
-        self.check_update_btn = QPushButton('检查更新')
+        self.check_update_btn = QPushButton(_tr('about.check_update', '检查更新'))
         self.check_update_btn.setCursor(Qt.PointingHandCursor)
         self.check_update_btn.setFixedSize(128, 34)
         self.check_update_btn.setStyleSheet(button_style)
@@ -334,7 +339,7 @@ class AboutPage(QWidget):
 
     def _runtime_logo_path(self):
         name = 'sparkler_light.png' if self._light else 'sparkler_dark.png'
-        path = _IMAGES_DIR / name
+        path = _asset_path(name)
         if path.is_file():
             return path
         fallback = _IMAGES_DIR / 'sparkler.png'
@@ -437,7 +442,7 @@ class AboutPage(QWidget):
         label.setPixmap(rounded_pixmap(hidpi_pixmap(pixmap, size, size), radius))
 
     def _load_local(self, label, filename, fallback_text, fallback_color):
-        path = _IMAGES_DIR / filename
+        path = _asset_path(filename)
         pixmap = QPixmap(str(path)) if path.is_file() else QPixmap()
         if pixmap.isNull():
             from ui.widgets.settings_widgets import initial_pixmap
@@ -454,7 +459,7 @@ class AboutPage(QWidget):
         # 与账户页共用 AvatarLabel 的 3D 头颅渲染；完整皮肤才能还原
         # 底层脸 + 帽子层的立体边缘。离线时优先使用内置皮肤。
         cache_skin = scl_dir() / 'icon_cache' / 'gubwon_skin.png'
-        bundled_skin = _IMAGES_DIR / 'gubwon_skin.png'
+        bundled_skin = _asset_path('gubwon_skin.png')
         account_skin = scl_dir() / 'skins' / 'premium_Gubwon.png'
         for path in (cache_skin, bundled_skin, account_skin):
             if not path.is_file():
@@ -465,8 +470,8 @@ class AboutPage(QWidget):
                 break
         else:
             cache_head = scl_dir() / 'icon_cache' / 'gubwon_head.png'
-            bundled_head = _IMAGES_DIR / 'gubwon_head.png'
-            steve_head = _IMAGES_DIR / 'steve_head.png'
+            bundled_head = _asset_path('gubwon_head.png')
+            steve_head = _asset_path('steve_head.png')
             for path in (cache_head, bundled_head, steve_head):
                 if not path.is_file():
                     continue
@@ -581,3 +586,8 @@ class AboutPage(QWidget):
                 pass
             return
         self._fallback_skin(label, index + 1)
+
+
+def build(ctx=None):
+    parent = ctx.get('parent') if isinstance(ctx, dict) else ctx
+    return AboutPage(parent)

@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 from PySide6.QtCore import (QObject, QThread, Signal)
-from core.launch import LaunchManager
+from core import launch
 
 class _JavaScanWorker(QThread):
     result_ready = Signal(list)
     def run(self):
         try:
-            result = LaunchManager().refresh_java_list()
+            result = launch.LaunchManager().refresh_java_list()
         except Exception:
-            result = LaunchManager().peek_cached_java_list() or []
+            result = launch.LaunchManager().peek_cached_java_list() or []
         self.result_ready.emit(list(result or []))
 
 
@@ -53,12 +53,12 @@ class JavaScanService(QObject):
     def peek(self):
         if self._done:
             return list(self._result)
-        return LaunchManager().peek_cached_java_list()
+        return launch.LaunchManager().peek_cached_java_list()
 
     def add_imported(self, java_path):
         '''手动导入后立即刷新所有 Java 下拉框。'''
 
-        result = LaunchManager().register_java_path(java_path)
+        result = launch.LaunchManager().register_java_path(java_path)
         self._result = list(result or [])
         self._done = True
         self.finished.emit(list(self._result))

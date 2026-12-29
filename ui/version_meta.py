@@ -8,7 +8,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from core.version import detect_version_loader
+from core import version as version_core
 
 TYPE_LABELS = {
     'release': '正式版',
@@ -35,7 +35,10 @@ ICON_FILES = {
     'optifine': 'optifine.png',
 }
 
-_IMAGES_DIR = Path(__file__).resolve().parent / 'imgs'
+
+def _asset_path(name):
+    from core.resources import asset_path
+    return asset_path(name)
 
 
 def version_tuple(text) -> tuple:
@@ -127,7 +130,7 @@ def version_description(mc_dir, version_id, config=None, version_type='', loader
     active_loader = str(pack.get('loader') or loader or '').lower()
     if not active_loader:
         try:
-            active_loader = detect_version_loader(version_id, data, version_dir)
+            active_loader = version_core.detect_version_loader(version_id, data, version_dir)
         except Exception:
             active_loader = ''
     if not active_loader:
@@ -182,7 +185,7 @@ def version_icon(mc_dir, version_id, config=None, version_type='', loader=''):
             return candidate
         filename = ICON_FILES.get(icon_value.lower())
         if filename:
-            path = _IMAGES_DIR / filename
+            path = _asset_path(filename)
             if path.is_file():
                 return path
     version_dir = Path(mc_dir) / 'versions' / str(version_id)
@@ -212,7 +215,7 @@ def version_icon(mc_dir, version_id, config=None, version_type='', loader=''):
     active_loader = str(loader or '').lower()
     if not active_loader:
         try:
-            active_loader = detect_version_loader(version_id, data, version_dir)
+            active_loader = version_core.detect_version_loader(version_id, data, version_dir)
         except Exception:
             active_loader = ''
     if not active_loader:
@@ -239,7 +242,7 @@ def version_icon(mc_dir, version_id, config=None, version_type='', loader=''):
             filename = (
                 'Snapshoot.png' if vtype == 'snapshot' else 'Release.png'
             )
-    path = _IMAGES_DIR / filename
+    path = _asset_path(filename)
     return path if path.is_file() else None
 
 
@@ -252,7 +255,7 @@ def default_icon_value(mc_dir, version_id, config=None):
     data = _read_json(version_dir / f'{version_id}.json')
     active_loader = ''
     try:
-        active_loader = detect_version_loader(version_id, data, version_dir)
+        active_loader = version_core.detect_version_loader(version_id, data, version_dir)
     except Exception:
         active_loader = ''
     if active_loader in ICON_FILES:
@@ -284,7 +287,7 @@ def detect_installed_loader(mc_dir, version_id):
         version_dir = Path(mc_dir) / 'versions' / current
         data = _read_json(version_dir / f'{current}.json')
         try:
-            loader = detect_version_loader(current, data, version_dir)
+            loader = version_core.detect_version_loader(current, data, version_dir)
         except Exception:
             loader = ''
         if loader:

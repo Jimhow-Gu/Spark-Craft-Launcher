@@ -19,26 +19,240 @@ from PySide6.QtCore import QThread, Signal
 
 from core.net import DownloadCancelled, DownloadError, HttpClient, hash_file
 from core.source_race import SourceRanker
-from core.download_routes import (
-    API_ACCELERATED, API_KGGITHUB, API_LATEST, asset_candidates,
-)
+from core import download_routes
 from core.paths import safe_rmtree, scl_dir, set_launcher_base_dir
 from core.release_info import (
     CURRENT_VERSION, VERSION_DISPLAY, EXECUTABLE_BUILD,
 )
 # Release 元数据并发查询官方接口和可用镜像，避免单个接口超时拖慢检查。
 API_SOURCES = (
-    API_KGGITHUB,
-    API_LATEST,
-    API_ACCELERATED,
+    download_routes.API_KGGITHUB,
+    download_routes.API_LATEST,
+    download_routes.API_ACCELERATED,
 )
+
+
+def _kernel_build_num(value):
+    if isinstance(value, int):
+        return value
+    text = str(value or '').strip().upper()
+    if text.startswith('DLL'):
+        text = text[3:]
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _kernel_gate_ok(entry, current_dll=EXECUTABLE_BUILD):
+    if not isinstance(entry, dict):
+        return False
+    try:
+        current = int(current_dll or 0)
+    except (TypeError, ValueError):
+        current = 0
+    for key, is_min in (('min_kernel', True), ('max_kernel', False)):
+        raw = entry.get(key)
+        if raw in (None, ''):
+            continue
+        bound = _kernel_build_num(raw)
+        if bound <= 0:
+            continue
+        if is_min and current < bound:
+            return False
+        if not is_min and current > bound:
+            return False
+    min_dll = entry.get('min_dll_build')
+    max_dll = entry.get('max_dll_build')
+    try:
+        if min_dll is not None and current < int(min_dll):
+            return False
+        if max_dll is not None and current > int(max_dll):
+            return False
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _layer_versions():
+    try:
+        from core import hotload
+        status = hotload.status()
+        return (
+            str(status.get('module_version') or ''),
+            str(status.get('hotfix_version') or ''),
+        )
+    except Exception:
+        return '', ''
+
+
+def _manifest_channel(manifest, key):
+    if not isinstance(manifest, dict):
+        return None
+    value = manifest.get(key)
+    if isinstance(value, dict):
+        return dict(value)
+    return None
+
+
+def _normalize_channel_entry(entry, channel):
+    if not isinstance(entry, dict):
+        return None
+    url = str(entry.get('url') or entry.get('asset_url') or '').strip()
+    sha = _patch_sha256(entry)
+    if not url or not sha:
+        return None
+    name = str(entry.get('name') or '').strip()
+    if not name:
+        name = Path(url.split('?', 1)[0]).name or f'update-{channel}.zip'
+    try:
+        size = int(entry.get('size') or entry.get('asset_size') or 0)
+    except (TypeError, ValueError):
+        size = 0
+    result = dict(entry)
+    result.update({
+        'channel': channel,
+        'kind': 'hotfix' if channel == 'hotfix' else 'modules',
+        'version': str(entry.get('version') or '').strip(),
+        'url': url,
+        'name': name,
+        'size': size,
+        'sha256': sha,
+        'api_url': str(entry.get('api_url') or entry.get('asset_api_url') or '').strip(),
+    })
+    return result
+
+
+def _resolve_manifest(info_or_version=None):
+    info = {}
+    if isinstance(info_or_version, dict):
+        info = dict(info_or_version)
+        manifest = info.get('update_manifest')
+        if not isinstance(manifest, dict):
+            if any(k in info for k in ('kernel', 'modules', 'hotfix', 'patches')):
+                manifest = info
+            else:
+                manifest = _LAST_UPDATE_MANIFEST
+    else:
+        manifest = _LAST_UPDATE_MANIFEST
+    return info, manifest if isinstance(manifest, dict) else None
+
+
+def find_hotfix_for(info_or_version=None, current_version=None,
+                    current_dll=EXECUTABLE_BUILD):
+    _, manifest = _resolve_manifest(info_or_version)
+    entry = _manifest_channel(manifest, 'hotfix')
+    if not entry or not _kernel_gate_ok(entry, current_dll):
+        return None
+    result = _normalize_channel_entry(entry, 'hotfix')
+    if result is None:
+        return None
+    _, installed = _layer_versions()
+    if installed and installed == result['version']:
+        return None
+    return result
+
+
+def find_modules_for(info_or_version=None, current_version=None,
+                     current_dll=EXECUTABLE_BUILD):
+    _, manifest = _resolve_manifest(info_or_version)
+    entry = _manifest_channel(manifest, 'modules')
+    if not entry or not _kernel_gate_ok(entry, current_dll):
+        return None
+    result = _normalize_channel_entry(entry, 'modules')
+    if result is None:
+        return None
+    installed, _ = _layer_versions()
+    if installed and installed == result['version']:
+        return None
+    return result
+
+
+def _kernel_manifest_info(manifest):
+    kernel = _manifest_channel(manifest, 'kernel')
+    if not kernel:
+        return None
+    version = str(kernel.get('version') or '').strip()
+    if not version:
+        return None
+    dll_build = 0
+    match = re.search(r'DLL(\d+)', version, re.I)
+    if match:
+        dll_build = int(match.group(1))
+        version = re.sub(r'\.?DLL\d+$', '', version, flags=re.I).strip()
+    return {
+        'tag': f'V{version}' if version else '',
+        'version': version,
+        'dll_build': dll_build,
+        'update_manifest': manifest,
+    }
+
+
+def _kernel_update_kind(info, current=CURRENT_VERSION, current_dll=EXECUTABLE_BUILD):
+    if not isinstance(info, dict):
+        return 'none'
+    latest = str(info.get('version') or info.get('tag') or '').strip()
+    if not latest:
+        return 'none'
+    if is_newer(latest, current):
+        return 'version'
+    if _version_tuple(latest) != _version_tuple(current):
+        return 'none'
+    try:
+        remote_dll = int(info.get('dll_build') or 0)
+    except (TypeError, ValueError):
+        remote_dll = 0
+    try:
+        local_dll = int(current_dll or 0)
+    except (TypeError, ValueError):
+        local_dll = 0
+    return 'dll' if remote_dll > local_dll else 'none'
+
+
+def select_update_channel(info_or_version=None, current_version=None,
+                          current_dll=EXECUTABLE_BUILD):
+    """按 hotfix > modules > kernel patch > full 选择更新通道。"""
+    info, manifest = _resolve_manifest(info_or_version)
+    if isinstance(info_or_version, dict):
+        info = dict(info)
+        if not info.get('version') and manifest:
+            kinfo = _kernel_manifest_info(manifest)
+            if kinfo:
+                for key in ('version', 'tag', 'dll_build'):
+                    info.setdefault(key, kinfo[key])
+    hotfix = find_hotfix_for(info, current_version, current_dll)
+    if hotfix:
+        hotfix['channel'] = 'hotfix'
+        return hotfix
+    modules = find_modules_for(info, current_version, current_dll)
+    if modules:
+        modules['channel'] = 'modules'
+        return modules
+    patch = find_patch_for(info, current_version, current_dll)
+    if patch:
+        result = dict(patch)
+        result['channel'] = 'patch'
+        result['kind'] = 'kernel_patch'
+        return result
+    if isinstance(info, dict):
+        kind = _kernel_update_kind(info, current_version or CURRENT_VERSION, current_dll)
+        if kind != 'none':
+            return {
+                'channel': 'full',
+                'kind': kind,
+                'version': str(info.get('version') or info.get('tag') or ''),
+                'url': str(info.get('asset_url') or ''),
+                'sha256': str(info.get('asset_digest') or '').replace('sha256:', '').lower(),
+                'size': int(info.get('asset_size') or 0),
+            }
+    return None
 
 
 def _download_candidates(info):
     '''生成更新附件的候选下载地址和所需请求头。'''
 
     info = dict(info or {})
-    return asset_candidates(
+    return download_routes.asset_candidates(
         str(info.get('asset_url') or ''),
         str(info.get('asset_api_url') or ''),
     )
@@ -87,16 +301,19 @@ def _parse_dll_build(body):
 
 
 def update_kind(info, current=CURRENT_VERSION, current_dll=EXECUTABLE_BUILD):
-    '''返回 version / dll / none。版本号优先，版本相同时比较 DLL 构建号。'''
+    '''返回 version / dll / hotfix / modules / none。'''
 
     if not isinstance(info, dict):
         return 'none'
     latest = str(info.get('version') or info.get('tag') or '').strip()
-    if not latest:
-        return 'none'
-    if is_newer(latest, current):
+    if latest and is_newer(latest, current):
         return 'version'
-    if _version_tuple(latest) != _version_tuple(current):
+    if latest and _version_tuple(latest) != _version_tuple(current):
+        # 版本号不同但清单声明了当前内核可用的热更，也要能提示更新。
+        if find_hotfix_for(info, current, current_dll):
+            return 'hotfix'
+        if find_modules_for(info, current, current_dll):
+            return 'modules'
         return 'none'
     try:
         remote_dll = int(info.get('dll_build') or 0)
@@ -106,7 +323,13 @@ def update_kind(info, current=CURRENT_VERSION, current_dll=EXECUTABLE_BUILD):
         local_dll = int(current_dll or 0)
     except (TypeError, ValueError):
         local_dll = 0
-    return 'dll' if remote_dll > local_dll else 'none'
+    if latest and remote_dll > local_dll:
+        return 'dll'
+    if find_hotfix_for(info, current, current_dll):
+        return 'hotfix'
+    if find_modules_for(info, current, current_dll):
+        return 'modules'
+    return 'none'
 
 
 def is_unpublished_build(info, current=CURRENT_VERSION, current_dll=EXECUTABLE_BUILD):
@@ -299,7 +522,7 @@ def _fetch_update_manifest(release_payload, timeout=4.0):
             break
     urls = []
     if manifest_asset is not None:
-        candidates = asset_candidates(
+        candidates = download_routes.asset_candidates(
             str(manifest_asset.get('browser_download_url') or ''),
             str(manifest_asset.get('url') or ''),
         )
@@ -336,7 +559,9 @@ def _fetch_update_manifest(release_payload, timeout=4.0):
                 )
                 if not isinstance(payload, dict):
                     continue
-                if not isinstance(payload.get('patches'), list):
+                if not any(
+                    key in payload for key in ('patches', 'kernel', 'modules', 'hotfix')
+                ):
                     continue
                 _LAST_UPDATE_MANIFEST = payload
                 return payload
@@ -395,9 +620,31 @@ def find_patch_for(info_or_version=None, current_version=None,
     info_version = str(
         info.get('version') or info.get('tag') or ''
     ).strip().lstrip('vV')
-    if latest and info_version and latest.lstrip('vV') != info_version:
-        return None
     manifest_dll = manifest.get('latest_dll_build')
+    kernel_channel = _manifest_channel(manifest, 'kernel')
+    kernel_meta = _kernel_manifest_info(manifest)
+    patches = []
+    if isinstance(manifest.get('patches'), list):
+        patches.extend(manifest.get('patches') or [])
+    if kernel_channel:
+        if isinstance(kernel_channel.get('patches'), list):
+            patches.extend(kernel_channel.get('patches') or [])
+        if isinstance(kernel_channel.get('patch'), dict):
+            patches.append(kernel_channel.get('patch'))
+        if kernel_meta:
+            if not latest:
+                latest = kernel_meta.get('version', '')
+            if manifest_dll is None:
+                manifest_dll = kernel_meta.get('dll_build') or None
+            if not info_version:
+                info_version = kernel_meta.get('version', '')
+                info.setdefault('dll_build', kernel_meta.get('dll_build') or 0)
+    if latest and info_version:
+        latest_norm = latest.lstrip('vV')
+        if re.search(r'DLL\d+$', latest_norm, re.I):
+            latest_norm = re.sub(r'\.?DLL\d+$', '', latest_norm, flags=re.I).strip()
+        if latest_norm and latest_norm != info_version:
+            return None
     if manifest_dll is not None and info.get('dll_build') is not None:
         try:
             if int(manifest_dll) != int(info.get('dll_build') or 0):
@@ -408,12 +655,24 @@ def find_patch_for(info_or_version=None, current_version=None,
         local_dll = int(current_dll or 0)
     except (TypeError, ValueError):
         local_dll = 0
-    for patch in manifest.get('patches') or []:
+    local_candidates = {
+        str(version).strip().lstrip('vV'),
+        f'DLL{local_dll}',
+        f'{str(version).strip().lstrip("vV")}.DLL{local_dll}',
+    }
+    for patch in patches:
         if not isinstance(patch, dict):
             continue
-        if str(patch.get('from') or '') != str(version):
-            continue
+        from_val = str(patch.get('from') or '').strip().lstrip('vV')
         from_dll = patch.get('from_dll_build')
+        if from_dll is None and re.fullmatch(r'DLL\d+', from_val, re.I):
+            from_dll = _kernel_build_num(from_val)
+        if from_val:
+            if from_val not in local_candidates and not (
+                from_dll is not None and int(from_dll) == local_dll
+                and from_val in (f'DLL{local_dll}', str(version).strip().lstrip('vV'))
+            ):
+                continue
         if from_dll is not None:
             try:
                 if int(from_dll) != local_dll:
@@ -421,9 +680,15 @@ def find_patch_for(info_or_version=None, current_version=None,
             except (TypeError, ValueError):
                 continue
         to_version = str(patch.get('to') or '').strip().lstrip('vV')
+        if re.fullmatch(r'DLL\d+', to_version, re.I):
+            to_version = ''
         if to_version and info_version and to_version != info_version:
             continue
         to_dll = patch.get('to_dll_build')
+        if to_dll is None:
+            raw_to = str(patch.get('to') or '').strip()
+            if re.fullmatch(r'DLL\d+', raw_to, re.I):
+                to_dll = _kernel_build_num(raw_to)
         if to_dll is not None and info.get('dll_build') is not None:
             try:
                 if int(to_dll) != int(info.get('dll_build') or 0):
@@ -453,6 +718,53 @@ def find_patch_for(info_or_version=None, current_version=None,
         })
         return result
     return None
+
+
+def stage_channel_package(package_path, entry):
+    """校验热更包并原子写入 SCL/state/pending，失败不留半成品。"""
+    path = Path(package_path)
+    if not path.is_file():
+        raise DownloadError('更新包不存在')
+    from core import hotload
+    checked = hotload.verify_package(path)
+    if not checked.get('ok'):
+        detail = '、'.join(checked.get('errors') or ['校验失败'])
+        raise DownloadError(f'更新包校验失败：{detail}')
+    expected = str((entry or {}).get('sha256') or '').lower()
+    actual = hash_file(path, 'sha256').lower()
+    if expected and actual != expected:
+        raise DownloadError('更新包哈希不匹配')
+    kind = str((entry or {}).get('kind') or (entry or {}).get('channel') or '').lower()
+    if kind not in ('hotfix', 'modules'):
+        kind = str(checked.get('kind') or '').lower()
+    if kind not in ('hotfix', 'modules'):
+        raise DownloadError('未知更新通道')
+    manifest = checked.get('manifest') or {}
+    version = str((entry or {}).get('version') or checked.get('version') or '')
+    state_dir = scl_dir() / 'state'
+    state_dir.mkdir(parents=True, exist_ok=True)
+    pending = state_dir / 'pending'
+    tmp = state_dir / 'pending.tmp'
+    data = {
+        'kind': kind,
+        'version': version,
+        'archive': str(path.resolve()),
+        'sha256': actual,
+        'time': time.time(),
+    }
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+        os.replace(tmp, pending)
+    except Exception:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    write_update_log(
+        f'channel: staged {kind} version={version} archive={path} sha256={actual}'
+    )
+    return pending
 
 
 class CheckUpdateWorker(QThread):
@@ -502,6 +814,83 @@ class UpdateDownloadWorker(QThread):
     def cancel(self):
         self._cancelled = True
 
+    def _try_channel_update(self, http, update_dir):
+        """优先尝试 hotfix / modules 三通道热更，不改 exe。"""
+        entry = find_hotfix_for(self.info)
+        if not entry:
+            entry = find_modules_for(self.info)
+        if not entry:
+            return False
+        kind = str(entry.get('channel') or 'hotfix')
+        label = '热补丁' if kind == 'hotfix' else '模块包'
+        name = re.sub(
+            r'[^A-Za-z0-9._-]',
+            '_',
+            str(entry.get('name') or f'{kind}-update.zip'),
+        )
+        dest = update_dir / name
+        sha = str(entry.get('sha256') or '')
+        size = int(entry.get('size') or 0) or None
+        raw_url = str(entry.get('url') or '')
+        candidates = download_routes.asset_candidates(
+            raw_url, str(entry.get('api_url') or ''),
+        ) or [(raw_url, {})]
+        self.status.emit(f'正在下载{label}...')
+        downloaded = False
+        for index, (candidate, headers) in enumerate(candidates):
+            if self._cancelled:
+                raise DownloadCancelled()
+            try:
+                http.download(
+                    candidate, dest,
+                    sha256=sha or None,
+                    size=size,
+                    progress=(lambda done, total: self.progress.emit(int(done), int(total))),
+                    cancel=(lambda: self._cancelled),
+                    headers=headers or None,
+                    allow_slow_fallback=True,
+                )
+                downloaded = True
+                break
+            except DownloadCancelled:
+                raise
+            except Exception as exc:
+                write_update_log(
+                    f'channel source failed ({index + 1}/{len(candidates)}): '
+                    f'{candidate} {type(exc).__name__}: {exc}'
+                )
+        if not downloaded:
+            try:
+                dest.unlink(missing_ok=True)
+            except OSError:
+                pass
+            return False
+        try:
+            actual = hash_file(dest, 'sha256').lower()
+            if sha and actual != sha:
+                raise DownloadError(f'{label}哈希不匹配')
+            self.status.emit(f'正在校验{label}...')
+            try:
+                stage_channel_package(dest, entry)
+            except Exception:
+                try:
+                    dest.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                raise
+        except Exception as exc:
+            write_update_log(
+                f'channel stage failed: {kind} {type(exc).__name__}: {exc}'
+            )
+            raise DownloadError(f'{label}安装准备失败：{exc}') from exc
+        version = str(entry.get('version') or '')
+        self.status.emit(f'{label}已就绪，将在下次启动生效')
+        write_update_log(
+            f'channel: downloaded {kind} version={version} path={dest}'
+        )
+        self.done.emit(str(dest))
+        return True
+
     def _try_patch_update(self, http, update_dir):
         """尝试 exe 增量补丁；任何失败返回 False 由调用方回落全量。"""
 
@@ -512,7 +901,7 @@ class UpdateDownloadWorker(QThread):
         patch_dest = update_dir / patch_name
         patch_sha = str(patch.get('sha256') or '')
         patch_size = int(patch.get('size') or 0) or None
-        candidates = asset_candidates(
+        candidates = download_routes.asset_candidates(
             str(patch.get('url') or ''),
             str(patch.get('api_url') or ''),
         )
@@ -602,7 +991,17 @@ class UpdateDownloadWorker(QThread):
         last_error = None
         http = HttpClient(timeout=18, retries=1)
         try:
-            # 先尝试增量补丁；补丁不可用/下载失败/应用失败均静默回落全量。
+            # 先尝试 hotfix / modules 热更；能热更就绝不换 exe。
+            try:
+                if self._try_channel_update(http, update_dir):
+                    return
+            except DownloadCancelled:
+                self.failed.emit('更新下载已取消')
+                return
+            except Exception as exc:
+                self.failed.emit(str(exc) or '热更包下载失败')
+                return
+            # 再尝试 exe 增量补丁；补丁不可用/下载失败/应用失败均静默回落全量。
             try:
                 if self._try_patch_update(http, update_dir):
                     return
@@ -2065,4 +2464,6 @@ __all__ = [
     'fetch_latest_release', 'is_newer', 'is_onedir_install', 'is_unpublished_build',
     'prepare_update', 'update_kind', 'write_downloaded_update', 'write_update_log',
     'consume_failed_update_notice', 'consume_manual_update_notice',
+    'find_hotfix_for', 'find_modules_for', 'select_update_channel',
+    'stage_channel_package',
 ]

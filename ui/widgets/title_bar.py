@@ -51,9 +51,13 @@ class WindowTitleBar(QFrame):
         logo_label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self.logo_label = logo_label
         logo_label.hide()
-        logo_path = Path(__file__).resolve().parent.parent / 'imgs' / 'sparkler_alpha.png'
-        if not logo_path.is_file():
-            logo_path = Path(__file__).resolve().parent.parent / 'imgs' / 'sparkler.png'
+        try:
+            from core.resources import asset_path
+            logo_path = asset_path('sparkler_alpha.png')
+            if not logo_path.is_file():
+                logo_path = asset_path('sparkler.png')
+        except Exception:
+            logo_path = Path()
         if logo_path.is_file():
             try:
                 from ui.widgets.settings_widgets import hidpi_pixmap, trim_transparent

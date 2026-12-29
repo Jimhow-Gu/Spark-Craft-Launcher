@@ -40,15 +40,15 @@ from ui.design import IMAGE_PLACEHOLDER_DARK, IMAGE_PLACEHOLDER_LIGHT, MUTED_DAR
 from ui.widgets.painted_icons import painted_icon, set_button_icon
 from core.config import ConfigManager
 from core.download_manager import DownloadManager
-from core.launch import LaunchManager
-from core.mods import (LOADER_RELEVANT_TYPES, LOADERS, PROJECT_TYPES, SORTS, ModFile, ModProject, SearchResult, SourceUnavailable, _natural_key, cached_mc_versions as fetch_cached_mc_versions, download_candidates, fetch_mc_versions, get_source, installed_mod_tokens, normalize_mod_token)
+from core import launch
+from core import mods
 from core.mod_translations import bilingual_html, bilingual_plain, translation_db
 from ui.widgets.themed_text import themed_bilingual_html, themed_color
-from core.net import (DownloadError, HttpClient, sanitize_filename, unique_path, is_network_error_text, network_available)
+from core import net
 from core.paths import scl_dir
 from core.source_race import rank_download_sources
 from ui.widgets.toast import notify_network_failure, show_toast
-from core.version import VersionManager
+from core import version as version_core
 PROJECT_TEMP = scl_dir() / 'temp_install'
 PROJECT_TEMP.mkdir(parents=True, exist_ok=True)
 _ACTIVE_WORKERS: 'set' = set()
@@ -73,8 +73,8 @@ def _mc_version_sort_key(value):
         base = text[:match.start()].rstrip('._-')
         suffix = text[match.start():]
         # 先按基础版本排序，再让正式版(1)排在同基础版本的测试版(0)前面。
-        return (_natural_key(base), 0, _natural_key(suffix))
-    return (_natural_key(text), 1, [])
+        return (mods._natural_key(base), 0, mods._natural_key(suffix))
+    return (mods._natural_key(text), 1, [])
 
 def _track_worker(worker):
     _ACTIVE_WORKERS.add(worker)
@@ -291,7 +291,7 @@ class SearchWorker(QThread):
                 hints = translation_db.search_hints(self.query, self.project_type, 6)
                 if hints:
                     search_query = hints[0]['en']
-            source = get_source(self.source_name)
+            source = mods.get_source(self.source_name)
             result = source.search(search_query, self.project_type, mc_version=self.mc_version, loader=self.loader, category=self.category, sort=self.sort, offset=self.offset, limit=self.limit)
             if not result.projects and hints and self.offset == 0:
                 for hint in hints[1:4]:
@@ -303,7 +303,7 @@ class SearchWorker(QThread):
             if not self._cancelled:
                 self.done.emit(self.generation, result)
             return
-        except SourceUnavailable as exc:
+        except mods.SourceUnavailable as exc:
             if not self._cancelled:
                 self.error.emit(self.generation, str(exc))
                 return
@@ -332,12 +332,12 @@ class FilesWorker(QThread):
     def run(self):
         source = None
         try:
-            source = get_source(self.source_name)
+            source = mods.get_source(self.source_name)
             files = source.get_files(self.project, self.mc_version, self.loader)
             if not self._cancelled:
                 self.done.emit(files)
             return
-        except SourceUnavailable as exc:
+        except mods.SourceUnavailable as exc:
             if not self._cancelled:
                 self.error.emit(str(exc))
                 return
@@ -360,7 +360,7 @@ class DownloadWorker(QThread):
     def __init__(self, url, dest, sha1='', size=0, urls=None, sha512=''):
         super().__init__()
         self.url = url
-        self.urls = list(urls) if urls else download_candidates(url)
+        self.urls = list(urls) if urls else mods.download_candidates(url)
         self.dest = Path(dest)
         self.sha1 = sha1
         self.sha512 = sha512
@@ -371,7 +371,7 @@ class DownloadWorker(QThread):
         self._cancelled = True
 
     def run(self):
-        http = HttpClient(timeout=15, retries=1)
+        http = net.HttpClient(timeout=15, retries=1)
         last_error = None
         try:
             urls = self.urls
@@ -419,7 +419,7 @@ class InstalledModsWorker(QThread):
 
     def run(self):
         try:
-            tokens = installed_mod_tokens(self.mods_dir)
+            tokens = mods.installed_mod_tokens(self.mods_dir)
         except Exception:
             tokens = set()
         self.done.emit(tokens)
@@ -430,13 +430,13 @@ class VersionsWorker(QThread):
     def run(self):
         cached = []
         try:
-            cached = fetch_cached_mc_versions(False)
+            cached = mods.cached_mc_versions(False)
         except Exception:
             cached = []
         if cached:
             self.done.emit(cached)
         try:
-            versions = fetch_mc_versions(False, force=True)
+            versions = mods.fetch_mc_versions(False, force=True)
             if versions and versions != cached:
                 self.done.emit(versions)
         except Exception:
@@ -454,7 +454,7 @@ class CategoriesWorker(QThread):
 
     def run(self):
         try:
-            source = get_source(self.source_name)
+            source = mods.get_source(self.source_name)
             categories = source.get_categories(self.project_type)
             self.done.emit(self.source_name, self.project_type, categories)
         except Exception as exc:
@@ -577,7 +577,7 @@ class IconLoader(QObject):
     def _fetch_fallback(self, url):
         data = b''
         try:
-            http = HttpClient(timeout=8, retries=1)
+            http = net.HttpClient(timeout=8, retries=1)
             try:
                 response = http.get(url)
                 if response.status_code < 400:
@@ -1245,12 +1245,12 @@ class DependencyInfoWorker(QThread):
         def fetch_dependency(dep):
             key = _dep_key(dep)
             try:
-                project = get_source(self.source_name).resolve_dependency(dep)
+                project = mods.get_source(self.source_name).resolve_dependency(dep)
             except Exception:
                 project = None
             if project is None:
                 name = dep.get('file_name') or key or '未命名前置'
-                project = ModProject(source=self.source_name, project_id=key or name, slug='', title=name, description='未能获取前置模组详情', project_type='mod')
+                project = mods.ModProject(source=self.source_name, project_id=key or name, slug='', title=name, description='未能获取前置模组详情', project_type='mod')
             return key, project
 
         try:
@@ -1575,7 +1575,7 @@ class ProjectFilesDialog(QDialog):
             project.title,
         ]
         for value in candidates:
-            token = normalize_mod_token(value)
+            token = mods.normalize_mod_token(value)
             if len(token) >= 3 and token in self._installed_mod_tokens:
                 return True
         return False
@@ -1604,7 +1604,7 @@ class ProjectFilesDialog(QDialog):
 
     _MC_FULL_RE = re.compile(r'^\d+(?:\.\d+)+(?:[-_][0-9A-Za-z][0-9A-Za-z._-]*)?$')
     _MC_SNAPSHOT_RE = re.compile(r'^\d{2}w\d{2}[a-z][0-9a-z_]*$', re.IGNORECASE)
-    _LOADER_TOKENS = frozenset(str(name).strip().lower() for name in LOADERS) | {
+    _LOADER_TOKENS = frozenset(str(name).strip().lower() for name in mods.LOADERS) | {
         'forge', 'fabric', 'neoforge', 'neo', 'quilt', 'liteloader', 'rift',
         'optifine', 'iris', 'canvas', 'datapack',
     }
@@ -1722,7 +1722,8 @@ class ProjectFilesDialog(QDialog):
         filename = self._LOADER_SECTION_ICONS.get(loader_key[0])
         if not filename:
             return None
-        path = Path(__file__).resolve().parent.parent / 'imgs' / filename
+        from core.resources import asset_path
+        path = asset_path(filename)
         return path if path.is_file() else None
 
     def _populate_file_section(self, section, group_files, target_version, manage_style=''):
@@ -1936,7 +1937,7 @@ class ProjectFilesDialog(QDialog):
     def _on_error(self, message):
         text = str(message)
         logger.warning('文件列表加载失败: %s', text)
-        network_problem = is_network_error_text(text) or not network_available()
+        network_problem = net.is_network_error_text(text) or not net.network_available()
         if network_problem:
             reason = '未连接到互联网，无法获取文件列表'
         elif 'getaddrinfo failed' in text or 'NameResolutionError' in text:
@@ -2173,7 +2174,7 @@ class ProjectFilesDialog(QDialog):
         default_suffix, file_filter, label = defaults.get(
             project_type, ('.jar', '所有文件 (*.*)', '文件')
         )
-        filename = sanitize_filename(
+        filename = net.sanitize_filename(
             getattr(mod_file, 'filename', '') or f'download{default_suffix}',
             f'download{default_suffix}',
         )
@@ -2520,8 +2521,8 @@ class ModBrowserPage(QWidget):
         self._workers = []
         self._files_page = None
         self.config = ConfigManager()
-        self.launch_mgr = LaunchManager()
-        self.version_mgr = VersionManager()
+        self.launch_mgr = launch.LaunchManager()
+        self.version_mgr = version_core.VersionManager()
         self.icon_loader = IconLoader(self)
         self.icon_loader.ready.connect(self._on_icon_ready)
         self._search_timer = QTimer(self)
@@ -2548,7 +2549,7 @@ class ModBrowserPage(QWidget):
         layout.setContentsMargins(30, 24, 30, 24)
         layout.setSpacing(10)
         top = QHBoxLayout()
-        title = QLabel(f'{PROJECT_TYPES.get(self.project_type, "资源")}下载')
+        title = QLabel(f'{mods.PROJECT_TYPES.get(self.project_type, "资源")}下载')
         title.setFont(ui_font(20, QFont.DemiBold))
         title.setStyleSheet('color: #f0f0f0;')
         top.addWidget(title)
@@ -2586,7 +2587,7 @@ class ModBrowserPage(QWidget):
         self.source_combo.currentIndexChanged.connect(self._on_source_changed)
         search_row.addWidget(self.source_combo, 0)
         self.sort_combo = RoundedSelect()
-        for key, label in SORTS.items():
+        for key, label in mods.SORTS.items():
             self.sort_combo.addItem(label, key)
         self.sort_combo.setMinimumWidth(0)
         self.sort_combo.currentIndexChanged.connect(self._trigger_search)
@@ -2627,7 +2628,7 @@ class ModBrowserPage(QWidget):
         second_row.addWidget(self.mc_combo, 3)
         self.loader_combo = RoundedSelect()
         self.loader_combo.addItem('全部加载器', '')
-        for key, label in LOADERS.items():
+        for key, label in mods.LOADERS.items():
             self.loader_combo.addItem(label, key)
         self.loader_combo.currentIndexChanged.connect(self._trigger_search)
         second_row.addWidget(self.loader_combo, 2)
@@ -2662,7 +2663,7 @@ class ModBrowserPage(QWidget):
         filters_layout.addLayout(second_row)
         layout.addWidget(filters)
         self.loader_combo.setEnabled(
-            self.project_type in LOADER_RELEVANT_TYPES
+            self.project_type in mods.LOADER_RELEVANT_TYPES
         )
         self.results_list = AnimatedListView()
         self.results_list.setSpacing(4)
@@ -2917,7 +2918,7 @@ class ModBrowserPage(QWidget):
         self._page = 1
         self.pagination.set_pages(1, 1)
         logger.warning('社区资源加载失败: %s', message)
-        if is_network_error_text(message) or not network_available():
+        if net.is_network_error_text(message) or not net.network_available():
             reason = '未连接到互联网，无法获取搜索结果'
         else:
             reason = '加载失败，请点击重试'
@@ -3189,10 +3190,10 @@ class ModBrowserPage(QWidget):
             fmt = ConfigManager().get('mod_filename_format', 'bracket_title')
         except Exception:
             fmt = 'bracket_title'
-        original = sanitize_filename(mod_file.filename, 'download.jar')
+        original = net.sanitize_filename(mod_file.filename, 'download.jar')
         stem = Path(original).stem
         suffix = Path(original).suffix or '.jar'
-        title = sanitize_filename(project.translated_title or project.english_title or stem, stem)
+        title = net.sanitize_filename(project.translated_title or project.english_title or stem, stem)
         if fmt == 'bracket_title':
             name = f'[{title}] {stem}{suffix}'
         elif fmt == 'bracket_title_cn':
@@ -3205,7 +3206,7 @@ class ModBrowserPage(QWidget):
             name = f'{stem}-{title}{suffix}'
         else:
             name = original
-        return sanitize_filename(name, original)
+        return net.sanitize_filename(name, original)
 
     def _download_project(self, project):
         if self._files_page is not None:
@@ -3348,9 +3349,9 @@ class ModBrowserPage(QWidget):
         elif kind == 'modpack':
             pack_dir = PROJECT_TEMP / 'modpacks'
             pack_dir.mkdir(parents=True, exist_ok=True)
-            dest = unique_path(
+            dest = net.unique_path(
                 pack_dir,
-                sanitize_filename(mod_file.filename, 'modpack.mrpack'),
+                net.sanitize_filename(mod_file.filename, 'modpack.mrpack'),
             )
         else:
             if self.project_type == 'datapack':
@@ -3382,7 +3383,7 @@ class ModBrowserPage(QWidget):
                     (lambda: self._choose_manual_folder(project, mod_file, world, game_dir, folder_name)),
                 )
                 return
-            dest = unique_path(dest_dir, self._formatted_filename(project, mod_file))
+            dest = net.unique_path(dest_dir, self._formatted_filename(project, mod_file))
         worker = DownloadWorker(
             mod_file.download_url, dest, mod_file.sha1, mod_file.size,
             sha512=getattr(mod_file, 'sha512', ''),
@@ -3551,8 +3552,8 @@ class ModBrowserPage(QWidget):
         context['terminal'] = True
         message = str(message or '下载失败')
         network_problem = (
-            not is_network_error_text(message)
-            and not network_available()
+            not net.is_network_error_text(message)
+            and not net.network_available()
             and '校验' not in message
         )
         shown_message = '未连接到互联网' if network_problem else message
@@ -3675,3 +3676,8 @@ class ModBrowserPage(QWidget):
 
 
 # WARNING: Decompyle incomplete
+
+
+def build(ctx=None):
+    ctx = ctx if isinstance(ctx, dict) else {}
+    return ModBrowserPage(ctx.get('project_type', 'mod'), ctx.get('parent'))

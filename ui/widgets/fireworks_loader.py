@@ -8,7 +8,11 @@ from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QMovie, QPainter
 from PySide6.QtWidgets import QWidget
 
-_LOADING_GIF = Path(__file__).resolve().parent.parent / 'imgs' / 'Loading_small.gif'
+try:
+    from core.resources import asset_path as _asset_path
+    _LOADING_GIF = _asset_path('Loading_small.gif')
+except Exception:
+    _LOADING_GIF = Path()
 
 
 class FireworksLoader(QWidget):

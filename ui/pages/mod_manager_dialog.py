@@ -16,8 +16,8 @@ from PySide6.QtCore import (Qt, QThread, Signal, QUrl, QSize)
 from PySide6.QtGui import (QBrush, QColor, QFont, QPainter, QPixmap, QDesktopServices)
 from PySide6.QtWidgets import (QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QListWidget, QListWidgetItem, QMessageBox, QFrame, QWidget, QLineEdit, QFileDialog)
 from core.app_font import ui_font
-from core.launch import LaunchManager
-from core.net import HttpClient, hash_file
+from core import launch
+from core import net
 from core.download_manager import DownloadManager
 from core.mods import download_candidates
 from core.mod_scan import (
@@ -288,7 +288,7 @@ class ModUpdateWorker(QThread):
         if not path.is_file():
             return
         try:
-            digest = hash_file(path, 'sha1')
+            digest = net.hash_file(path, 'sha1')
         except Exception:
             return
         if not digest:
@@ -354,7 +354,7 @@ class ModUpdateDownloadWorker(QThread):
 
     def run(self):
         # 单个文件超时过长会让用户误以为卡死；30 秒无数据就切换下一个源。
-        http = HttpClient(timeout=30, retries=1)
+        http = net.HttpClient(timeout=30, retries=1)
         updated = 0
         errors = []
         total_items = max(1, len(self.items))
@@ -540,7 +540,7 @@ class ModManagerPage(QWidget):
         super().__init__(parent)
         self.version_id = version_id
         self._embedded = bool(embedded)
-        self.launch_mgr = LaunchManager()
+        self.launch_mgr = launch.LaunchManager()
         self.mods_dir = Path(mods_dir) if mods_dir else self.launch_mgr.get_mods_dir(version_id)
         self._all_mods = []
         self._total_mod_count = 0
@@ -1197,3 +1197,11 @@ class ModManagerPage(QWidget):
         worker.deleteLater()
 
 
+
+
+def build(ctx=None):
+    ctx = ctx if isinstance(ctx, dict) else {}
+    return ModManagerPage(
+        ctx.get('version_id', ''), ctx.get('parent'),
+        mods_dir=ctx.get('mods_dir'), embedded=bool(ctx.get('embedded', False)),
+    )

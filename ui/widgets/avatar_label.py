@@ -20,10 +20,13 @@ def default_head_path():
     if _DEFAULT_HEAD_PATH is not None and _DEFAULT_HEAD_PATH.is_file():
         return _DEFAULT_HEAD_PATH
     import random
-    base = Path(__file__).resolve().parent.parent / 'imgs'
-    name = random.choice(('steve_head.png', 'alex_head.png'))
-    path = base / name
-    _DEFAULT_HEAD_PATH = path if path.is_file() else base / 'steve_head.png'
+    try:
+        from core.resources import asset_path
+        name = random.choice(('steve_head.png', 'alex_head.png'))
+        path = asset_path(name)
+        _DEFAULT_HEAD_PATH = path if path.is_file() else asset_path('steve_head.png')
+    except Exception:
+        _DEFAULT_HEAD_PATH = Path('steve_head.png')
     return _DEFAULT_HEAD_PATH
 
 
@@ -388,7 +391,11 @@ class AvatarLabel(QLabel):
                 pass
         self._image_urls = [u for u in urls or [] if u]
         if fallback_head is None:
-            fallback_head = Path(__file__).resolve().parent.parent / 'imgs' / 'steve_head.png'
+            try:
+                from core.resources import asset_path
+                fallback_head = asset_path('steve_head.png')
+            except Exception:
+                fallback_head = None
         self._fallback_head = str(fallback_head) if fallback_head and Path(fallback_head).is_file() else ''
         # 上一次已经加载过的头图作为即时占位，避免每次启动先闪默认史蒂夫。
         head_placeholder = None

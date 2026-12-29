@@ -20,10 +20,13 @@ from core.app_font import ui_font
 from ui.refresh_rate import RefreshRateWatcher, frame_interval_ms
 from ui.widgets.toast import show_toast
 
-_IMAGES_DIR = Path(__file__).resolve().parent.parent / 'imgs'
-_LOADING_GIF = _IMAGES_DIR / 'Loading_small.gif'
-if not _LOADING_GIF.is_file():
-    _LOADING_GIF = _IMAGES_DIR / 'Loading.gif'
+try:
+    from core.resources import asset_path as _asset_path
+    _LOADING_GIF = _asset_path('Loading_small.gif')
+    if not _LOADING_GIF.is_file():
+        _LOADING_GIF = _asset_path('Loading.gif')
+except Exception:
+    _LOADING_GIF = Path()
 _RAW_LOADING_FRAMES = None
 _SCALED_LOADING_FRAMES = {}
 
@@ -49,8 +52,34 @@ def _raw_loading_frames():
             movie.stop()
     except Exception:
         frames = []
+    if not frames:
+        frames = _programmatic_loading_frames()
     _RAW_LOADING_FRAMES = frames
     return frames
+
+
+def _programmatic_loading_frames():
+    try:
+        frames = []
+        accent = QColor('#88DDDD')
+        side = 84
+        for index in range(12):
+            pixmap = QPixmap(side, side)
+            pixmap.fill(Qt.transparent)
+            painter = QPainter(pixmap)
+            painter.setRenderHint(QPainter.Antialiasing, True)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(136, 221, 221, 34))
+            painter.drawEllipse(10, 10, side - 20, side - 20)
+            pen = QPen(accent, 7, Qt.SolidLine, Qt.RoundCap)
+            painter.setPen(pen)
+            start_angle = int((index * 30) * 16)
+            painter.drawArc(14, 14, side - 28, side - 28, start_angle, 90 * 16)
+            painter.end()
+            frames.append(pixmap)
+        return frames
+    except Exception:
+        return []
 
 
 def _error_pixmap(size=64):

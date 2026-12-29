@@ -409,3 +409,8 @@ class DownloadManagerPage(QWidget):
             str(task.get('id', '')): float(task.get('percent', 0))
             for task in tasks
         }
+
+
+def build(ctx=None):
+    parent = ctx.get('parent') if isinstance(ctx, dict) else ctx
+    return DownloadManagerPage(parent)

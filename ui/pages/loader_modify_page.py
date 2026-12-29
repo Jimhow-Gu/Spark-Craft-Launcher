@@ -34,14 +34,14 @@ from ui.widgets.rotating_chevron import RotatingChevronButton
 from core.config import ConfigManager
 from core.download_manager import DownloadManager
 from core.installers import create_alias, install_fabric, install_forge, install_neoforge, pick_java
-from core.launch import LaunchManager
-from core.net import network_available
+from core import launch
+from core import net
 from core.optifabric import (
     LEGACY_FABRIC_LOADER,
     file_version_tuple as _optifabric_version_tuple,
     resolve as _resolve_optifabric,
 )
-from core.version import VersionManager, detect_version_loader
+from core import version as version_core
 from ui.pages.version_detail_page import LoadVersionsWorker
 from ui.version_meta import (
     display_name,
@@ -79,7 +79,9 @@ MAIN_LOADERS = ('forge', 'neoforge', 'fabric')
 LOADER_ORDER = ('forge', 'neoforge', 'fabric', 'fabric_api', 'optifine')
 API_JAR_RE = re.compile(r'fabric[-_]api', re.I)
 VANILLA_BACKUP_NAME = '.pmgl_vanilla_backup.json'
-IMAGES_DIR = Path(__file__).resolve().parent.parent / 'imgs'
+def _loader_asset_path(filename):
+    from core.resources import asset_path
+    return asset_path(filename)
 LAUNCHWRAPPER_MAIN = 'net.minecraft.launchwrapper.Launch'
 
 
@@ -139,7 +141,7 @@ def _read_json(path):
 def _mods_dirs(mc_dir, version_id):
     dirs = []
     try:
-        dirs.append(Path(LaunchManager().get_mods_dir(version_id)))
+        dirs.append(Path(launch.LaunchManager().get_mods_dir(version_id)))
     except Exception:
         pass
     dirs.append(Path(mc_dir) / 'versions' / version_id / 'mods')
@@ -166,7 +168,7 @@ def _remove_api_jars(mc_dir, version_id):
 
 def _install_mods_dir(mc_dir, version_id):
     try:
-        return Path(LaunchManager().get_mods_dir(version_id))
+        return Path(launch.LaunchManager().get_mods_dir(version_id))
     except Exception:
         return Path(mc_dir) / 'versions' / version_id / 'mods'
 
@@ -885,7 +887,7 @@ class VersionModifyWorker(QThread):
                         ratio = int(done * 100 / total) if total else 0
                         self.progress.emit(api_base + int(ratio * api_span / 100))
 
-                    ok = VersionManager(mc_dir).download_fabric_api(
+                    ok = version_core.VersionManager(mc_dir).download_fabric_api(
                         version_id, mc_dir, base_mc, target_api,
                         progress_cb=api_progress,
                         cancel=self._cancel_requested,
@@ -912,7 +914,7 @@ class LoaderModifyPage(QWidget):
         super().__init__(parent)
         self.version_id = version_id
         self.config = ConfigManager()
-        self.launch_mgr = LaunchManager()
+        self.launch_mgr = launch.LaunchManager()
         self.mc_dir = self.config.get_mc_dir()
         self.version_dir = Path(self.mc_dir) / 'versions' / version_id
         self._versions_worker = None
@@ -1002,7 +1004,7 @@ class LoaderModifyPage(QWidget):
             if self._is_pure_alias(data):
                 continue
             try:
-                loader = detect_version_loader(vid, data, version_dir)
+                loader = version_core.detect_version_loader(vid, data, version_dir)
             except Exception:
                 loader = ''
             if loader in ('fabric', 'forge', 'neoforge', 'optifine', 'quilt'):
@@ -1368,7 +1370,7 @@ class LoaderModifyPage(QWidget):
             selected = self._selected_value(key)
             disabled = bool(reason)
             can_expand = False
-            if loaded and not versions and not selected and not reason and network_available():
+            if loaded and not versions and not selected and not reason and net.network_available():
                 # 没有匹配当前游戏版本的加载器：直接隐藏空行
                 parts['frame'].setVisible(False)
                 continue
@@ -1383,7 +1385,7 @@ class LoaderModifyPage(QWidget):
                 state_text = '' if self.loading_overlay.is_loading() else '正在获取...'
                 state_style = 'color:rgba(255,255,255,0.48); font-size:12px; background:transparent;'
             elif not versions:
-                if not network_available():
+                if not net.network_available():
                     state_text = '加载失败！'
                     state_style = 'color:#ff8a8a; font-size:12px; background:transparent;'
                 else:
@@ -1501,7 +1503,7 @@ class LoaderModifyPage(QWidget):
         filename = LOADER_ICON_FILES.get(key)
         if not filename:
             return None
-        path = IMAGES_DIR / filename
+        path = _loader_asset_path(filename)
         return path if path.is_file() else None
 
     def _set_arrow(self, key, expanded):
@@ -1955,7 +1957,7 @@ class LoaderModifyPage(QWidget):
         if needed and all(not self._versions.get(key) for key in needed):
             reason = (
                 '未连接到互联网，无法获取加载器版本'
-                if not network_available()
+                if not net.network_available()
                 else '加载器版本获取失败，请稍后重试'
             )
             try:
@@ -2069,3 +2071,8 @@ class LoaderModifyPage(QWidget):
             except RuntimeError:
                 pass
             setattr(self, attr, None)
+
+
+def build(ctx=None):
+    ctx = ctx if isinstance(ctx, dict) else {}
+    return LoaderModifyPage(ctx.get('version_id', ''), ctx.get('parent'))

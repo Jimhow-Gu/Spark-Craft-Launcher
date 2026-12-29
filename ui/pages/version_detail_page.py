@@ -15,7 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import (Qt, Signal, QThread, QSize, QEasingCurve, QTimer)
 from PySide6.QtGui import QFont, QIcon
 from core.app_font import ui_font
-from core.net import network_available
+from core import net
 from core.paths import scl_dir
 from ui.version_meta import loader_supported, version_tuple
 from ui.widgets.animated_list import AnimatedListView
@@ -768,7 +768,8 @@ class VersionDetailPage(QWidget):
         filename = mapping.get(str(loader_id).lower(), '')
         if not filename:
             return Path()
-        return Path(__file__).resolve().parent.parent / 'imgs' / filename
+        from core.resources import asset_path
+        return asset_path(filename)
 
     def _create_loader_row(self, display_name, loader_id, has_versions=True):
         container = _LoaderCard()
@@ -1105,7 +1106,7 @@ class VersionDetailPage(QWidget):
             else:
                 reason = (
                     '未连接到互联网，无法获取加载器版本'
-                    if not network_available()
+                    if not net.network_available()
                     else '加载器版本获取失败，请稍后重试'
                 )
                 self.loading_overlay.fail(reason)
@@ -1206,7 +1207,7 @@ class VersionDetailPage(QWidget):
                     btn.setText('失败')
                     btn.setEnabled(False)
                     btn.setStyleSheet('background:#3a3a3a;color:#888;border-radius:4px;')
-                elif not network_available():
+                elif not net.network_available():
                     if frame is not None:
                         frame.setVisible(True)
                     label.setText('加载失败！')
@@ -1683,3 +1684,8 @@ class VersionDetailPage(QWidget):
         super().closeEvent(event)
 
 
+
+
+def build(ctx=None):
+    ctx = ctx if isinstance(ctx, dict) else {}
+    return VersionDetailPage(ctx.get('version_id', ''), ctx.get('parent'))

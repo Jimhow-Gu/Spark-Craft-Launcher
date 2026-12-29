@@ -1,3 +1,6 @@
+from core import hotload
+hotload.install()
+
 import glob
 import os
 import sys
@@ -165,8 +168,15 @@ from core.single_instance import (acquire_single_instance, bring_window_to_front
 
 
 def resource_path(relative: str) -> Path:
+    text = str(relative or '').replace(chr(92), '/')
+    if text.startswith('ui/imgs/'):
+        try:
+            from core.resources import asset_path
+            return asset_path(text[len('ui/imgs/'):])
+        except Exception:
+            pass
     base = Path(getattr(sys, "_MEIPASS", PROJECT_ROOT))
-    return base / relative
+    return base / text
 
 
 from core.paths import (
@@ -174,6 +184,11 @@ from core.paths import (
 )
 from core.logging_setup import setup_logging
 setup_logging()
+try:
+    import logging as _hotload_logging
+    _hotload_logging.getLogger('Startup').info('三层版本: %s', hotload.version_label())
+except Exception:
+    pass
 
 from core.config import ConfigManager
 
@@ -340,8 +355,8 @@ def _run_exported_launch(token):
         _show_launch_error('启动脚本参数损坏，请重新导出。')
         return 1
     from core.config import ConfigManager
-    from core.launch import LaunchManager
-    manager = LaunchManager()
+    from core import launch
+    manager = launch.LaunchManager()
     command, error = manager.build_launch_command(version_id, prompt_java=False)
     if not command:
         _show_launch_error(error or '无法生成启动命令')
@@ -386,6 +401,14 @@ def main():
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
     )
     app = QApplication(sys.argv)
+    try:
+        from core import launch as _launch_probe
+        logging.getLogger('Startup').info(
+            'core.launch 模块标记: %s',
+            getattr(_launch_probe, 'HOTLOAD_MARKER', ''),
+        )
+    except Exception:
+        pass
     # 再次把已下载解码组件的插件目录写入 Qt 搜索路径首位：部分打包环境
     # 的 qt.conf 会固定默认插件目录，仅依赖启动前环境变量可能漏掉。
     pack_root = _media_pack_root()
@@ -602,8 +625,25 @@ def main():
     from ui.main_window import MainWindow
     try:
         window = MainWindow()
-    except Exception:
+    except Exception as _window_exc:
         logging.getLogger('Startup').exception('主窗口初始化失败')
+        try:
+            from ui.widgets.safe_window import SafeFallbackWindow
+            window = SafeFallbackWindow(str(_window_exc))
+            window.show()
+            try:
+                hotload.register_window(window)
+                hotload.mark_boot_ok()
+            except Exception:
+                pass
+            exit_code = int(app.exec() or 0)
+            try:
+                logging.shutdown()
+            except Exception:
+                pass
+            os._exit(exit_code)
+        except Exception:
+            pass
         try:
             from PySide6.QtWidgets import QMessageBox
             from core.logging_setup import LOG_FILE
@@ -628,6 +668,11 @@ def main():
     except Exception:
         pass
     window.show()
+    try:
+        hotload.register_window(window)
+        hotload.mark_boot_ok()
+    except Exception:
+        pass
     activation_state['window'] = window
     if activation_server is not None and activation_server.consume_pending():
         QTimer.singleShot(0, activate_existing_window)

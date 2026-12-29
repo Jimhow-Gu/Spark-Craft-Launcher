@@ -24,10 +24,17 @@ def _resource_path(relative: str) -> Path:
 
 def runtime_icon_paths(light: bool):
     suffix = 'light' if light else 'dark'
-    return (
-        _resource_path(f'ui/imgs/sparkler_{suffix}.ico'),
-        _resource_path(f'ui/imgs/sparkler_{suffix}.png'),
-    )
+    try:
+        from core.resources import asset_path
+        return (
+            asset_path(f'sparkler_{suffix}.ico'),
+            asset_path(f'sparkler_{suffix}.png'),
+        )
+    except Exception:
+        return (
+            _resource_path(f'ui/imgs/sparkler_{suffix}.ico'),
+            _resource_path(f'ui/imgs/sparkler_{suffix}.png'),
+        )
 
 
 def runtime_icon(light: bool) -> QIcon:

@@ -21,7 +21,7 @@ SPEC = ROOT / "SparkCraft_Slim.spec"
 DIST = ROOT / "dist_plan_a"
 WORK = ROOT / "build_plan_a"
 EXE = DIST / "Spark Craft Launcher.exe"
-IMAGE_PLUGINS = ("qgif.dll", "qico.dll", "qjpeg.dll", "qwebp.dll")
+IMAGE_PLUGINS = ("qgif.dll", "qico.dll", "qjpeg.dll")
 try:
     from build_slim import KEY_MARKERS
 except Exception:
@@ -76,9 +76,24 @@ def inspect() -> Path:
     for plugin in IMAGE_PLUGINS:
         if not any(name.endswith("\\imageformats\\" + plugin) for name in names):
             fail(f"图片插件丢失: {plugin}")
-    for asset in ("ui\\pcl_home\\assets\\heads\\pcl2.png", "data\\fool_versions.json"):
+    for asset in ("data\\default_resources.zip", "data\\fool_versions.json"):
         if not any(name.endswith(asset) for name in names):
             fail(f"资源丢失: {asset}")
+    if any(name.startswith("ui\\imgs\\") or name.startswith("ui\\pcl_home\\assets\\") for name in names):
+        fail("旧版展开资源仍被打进 exe，应只保留默认资源包")
+    if any(name.endswith("\\loading_small.gif") for name in names):
+        fail("Loading_small.gif 不应再打进 exe")
+    size = EXE.stat().st_size
+    if size > 27501034:
+        fail(f"exe 体积超过基线 27,501,034: {size}")
+    import marshal
+    hotload_src = ROOT / "core" / "hotload.py"
+    hotload_pyc = len(marshal.dumps(compile(
+        hotload_src.read_text(encoding="utf-8"),
+        str(hotload_src), "exec", optimize=2,
+    ))) + 16
+    if hotload_pyc > 8 * 1024:
+        fail(f"hotload.pyc 超过 8 KB 门禁: {hotload_pyc}")
     return EXE
 
 

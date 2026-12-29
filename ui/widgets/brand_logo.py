@@ -23,10 +23,13 @@ class BrandLogo(QLabel):
         self._refresh()
 
     def _load(self):
-        base = Path(__file__).resolve().parent.parent
-        path = base / 'imgs' / 'sparkler_alpha.png'
-        if not path.is_file():
-            path = base / 'imgs' / 'sparkler.png'
+        try:
+            from core.resources import asset_path
+            path = asset_path('sparkler_alpha.png')
+            if not path.is_file():
+                path = asset_path('sparkler.png')
+        except Exception:
+            path = Path()
         if not path.is_file():
             return
         try:

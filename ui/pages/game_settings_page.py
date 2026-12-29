@@ -26,10 +26,7 @@ from ui.widgets.settings_widgets import hidpi_pixmap
 from core.config import ConfigManager
 from core.memory import safe_memory_limit_mb
 from core.download_manager import DownloadManager
-from core.launch import (
-    LaunchManager, format_java_label, normalize_java_executable,
-    unique_java_entries,
-)
+from core import launch
 from core.repair import GameRepairWorker
 from ui.widgets.advanced_options import AdvancedOptionsPanel
 from ui.widgets.themed_checkbox import ThemedCheckBox
@@ -141,7 +138,7 @@ class GameSettingsPage(QWidget):
         self.setObjectName('GameSettingsPage')
         self.version_id = version_id
         self.config = ConfigManager()
-        self.launch_mgr = LaunchManager()
+        self.launch_mgr = launch.LaunchManager()
         self.settings = self.launch_mgr.get_version_settings(version_id)
         self._effective_isolated = self.launch_mgr.is_version_isolated(version_id)
         # 与 PCL/HMCL 互通：有本地显式设置或外部标记时才回填，
@@ -539,13 +536,13 @@ class GameSettingsPage(QWidget):
 
     def _set_advanced_value(self, key, value):
         if key == 'java_path':
-            value = normalize_java_executable(value)
+            value = launch.normalize_java_executable(value)
         self._save_setting(key, value)
         if key == 'java_path':
             idx = self.java_combo.findData(value)
             if idx < 0 and value:
                 version = self.launch_mgr._get_java_version(value) or '自定义'
-                self.java_combo.addItem(format_java_label(version, value), value)
+                self.java_combo.addItem(launch.format_java_label(version, value), value)
                 idx = self.java_combo.count() - 1
             self.java_combo.blockSignals(True)
             self.java_combo.setCurrentIndex(idx if idx >= 0 else 0)
@@ -613,9 +610,14 @@ class GameSettingsPage(QWidget):
                 loader = ''
             self._installed_loader_kind = loader
             if loader in ('fabric', 'forge', 'neoforge', 'quilt'):
-                from ui.pages.mod_manager_dialog import ModManagerPage
-                self._mod_manager_page = ModManagerPage(
-                    self.version_id, self.mod_tab, embedded=True
+                from core import hotload
+                self._mod_manager_page = hotload.build(
+                    hotload.PAGE_ALIASES['mod_manager'],
+                    {
+                        'version_id': self.version_id,
+                        'parent': self.mod_tab,
+                        'embedded': True,
+                    },
                 )
                 self.mod_tab_layout.addWidget(self._mod_manager_page)
             else:
@@ -650,9 +652,12 @@ class GameSettingsPage(QWidget):
                 self.mod_tab_layout.addWidget(empty)
             return
         if widget is self.modify_tab and self._loader_modify_page is None:
-            from ui.pages.loader_modify_page import LoaderModifyPage
-            self._loader_modify_page = LoaderModifyPage(self.version_id, self.modify_tab)
-            self._loader_modify_page.changed.connect(self._on_loader_changed)
+            from core import hotload
+            self._loader_modify_page = hotload.build(
+                hotload.PAGES['loader_modify'],
+                {'version_id': self.version_id, 'parent': self.modify_tab},
+            )
+            hotload.wire(self._loader_modify_page, 'changed', self._on_loader_changed)
             self.modify_tab_layout.addWidget(self._loader_modify_page)
 
     # ---------- 导出整合包 ----------
@@ -1309,7 +1314,7 @@ class GameSettingsPage(QWidget):
         if index == 0:
             self._save_setting('java_path', '')
         else:
-            path = normalize_java_executable(self.java_combo.itemData(index))
+            path = launch.normalize_java_executable(self.java_combo.itemData(index))
             if path:
                 self._save_setting('java_path', path)
         try:
@@ -1361,7 +1366,7 @@ class GameSettingsPage(QWidget):
                 self.java_hint_label.hide()
                 return
             self.java_hint_label.setText(
-                f'将会使用：{format_java_label(version, path)}'
+                f'将会使用：{launch.format_java_label(version, path)}'
             )
             self.java_hint_label.show()
         except RuntimeError:
@@ -1377,13 +1382,13 @@ class GameSettingsPage(QWidget):
             def norm(path):
                 try:
                     return os.path.normcase(os.path.abspath(
-                        normalize_java_executable(path)
+                        launch.normalize_java_executable(path)
                     ))
                 except Exception:
                     return os.path.normcase(str(path))
 
             def add_entry(version, path):
-                path = normalize_java_executable(str(path or '').strip())
+                path = launch.normalize_java_executable(str(path or '').strip())
                 if not path or not os.path.isfile(path):
                     return
                 if Path(path).name.lower() != 'java.exe':
@@ -1392,9 +1397,9 @@ class GameSettingsPage(QWidget):
                 if key in seen:
                     return
                 seen.add(key)
-                self.java_combo.addItem(format_java_label(version, path), path)
+                self.java_combo.addItem(launch.format_java_label(version, path), path)
 
-            for ver, path in unique_java_entries(java_list):
+            for ver, path in launch.unique_java_entries(java_list):
                 add_entry(ver, path)
             version_path = str(self.settings.get('java_path') or '').strip()
             try:
@@ -1407,7 +1412,7 @@ class GameSettingsPage(QWidget):
                         self.launch_mgr._get_java_version(path) or '自定义',
                         path,
                     )
-            current_java = normalize_java_executable(
+            current_java = launch.normalize_java_executable(
                 version_path or global_path
             )
             current_key = norm(current_java) if current_java else ''
@@ -1425,7 +1430,7 @@ class GameSettingsPage(QWidget):
     def _on_java_scan_refresh(self, result):
         '''后台 Java 扫描完成后刷新下拉框（保留当前选择）。'''
         try:
-            current = normalize_java_executable(
+            current = launch.normalize_java_executable(
                 self.java_combo.currentData() or ''
             )
             self._fill_java_combo(result)
@@ -1809,3 +1814,8 @@ class GameSettingsPage(QWidget):
 
 
 # WARNING: Decompyle incomplete
+
+
+def build(ctx=None):
+    ctx = ctx if isinstance(ctx, dict) else {}
+    return GameSettingsPage(ctx.get('version_id', ''), ctx.get('parent'))

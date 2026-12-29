@@ -225,7 +225,8 @@ class NewsCard(RoundedFrame):
         if data.get('detail_url') and not self._is_latest:
             detail_btn = QPushButton('查看版本详情')
             detail_btn.setCursor(Qt.PointingHandCursor)
-            detail_btn.setIcon(QIcon(str(Path(__file__).resolve().parent.parent / 'imgs' / 'Release.png')))
+            from core.resources import asset_path as _asset_path
+            detail_btn.setIcon(QIcon(str(_asset_path('Release.png'))))
             detail_btn.setIconSize(QSize(20, 20))
             detail_btn.setToolTip('查看完整版本更新日志')
             detail_btn.setMinimumHeight(36)
@@ -1223,9 +1224,14 @@ class NewsPage(QWidget):
             self.stack.setCurrentWidget(target)
 
     def open_archive_version(self, data, back_page):
-        page = VersionDetailPage(dict(data or {}), self.stack)
-        page.back_requested.connect(
-            (lambda p=page, b=back_page: self._return_from_archive(p, b))
+        from core import hotload
+        page = hotload.build(
+            hotload.PAGE_ALIASES['news_detail'],
+            {'data': dict(data or {}), 'parent': self.stack},
+        )
+        hotload.wire(
+            page, 'back_requested',
+            lambda p=page, b=back_page: self._return_from_archive(p, b),
         )
         self.stack.addWidget(page)
         self._archive_version_pages.append(page)
@@ -1239,8 +1245,12 @@ class NewsPage(QWidget):
         key = str(data.get('version') or data.get('title') or '')
         page = self._detail_pages.get(key)
         if page is None:
-            page = VersionDetailPage(data, self.stack)
-            page.back_requested.connect(self.show_news_home)
+            from core import hotload
+            page = hotload.build(
+                hotload.PAGE_ALIASES['news_detail'],
+                {'data': data, 'parent': self.stack},
+            )
+            hotload.wire(page, 'back_requested', self.show_news_home)
             self.stack.addWidget(page)
             self._detail_pages[key] = page
             while len(self._detail_pages) > 2:
@@ -1439,3 +1449,8 @@ class NewsPage(QWidget):
             )
         except RuntimeError:
             pass
+
+
+def build(ctx=None):
+    parent = ctx.get('parent') if isinstance(ctx, dict) else ctx
+    return NewsPage(parent)

@@ -253,3 +253,13 @@ class ModpackImportPage(QWidget):
             self.status_label.setText(
                 f'整合包已导入为版本：{version_id}（已启用版本隔离）'
             )
+
+
+def build(ctx=None):
+    ctx = ctx if isinstance(ctx, dict) else {}
+    return ModpackImportPage(
+        ctx.get('info'), ctx.get('path'), ctx.get('default_name'),
+        parent=ctx.get('parent'),
+        installed_versions=ctx.get('installed_versions'),
+        icon_url=ctx.get('icon_url', ''),
+    )

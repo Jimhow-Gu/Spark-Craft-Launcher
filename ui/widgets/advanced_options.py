@@ -8,10 +8,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPlain
 from ui.widgets.themed_checkbox import ThemedCheckBox
 from ui.widgets.rounded_combo import RoundedComboBox
 from core.jvm import DEFAULT_JVM_ARGS, MEMORY_GC_OPTIONS
-from core.launch import (
-    LaunchManager, format_java_label, normalize_java_executable,
-    unique_java_entries,
-)
+from core import launch
 from core.java_scan import JavaScanService
 
 class AdvancedOptionsPanel(QWidget):
@@ -159,12 +156,12 @@ class AdvancedOptionsPanel(QWidget):
         if self.java_combo is None:
             return
         self._loading = True
-        current = normalize_java_executable(
+        current = launch.normalize_java_executable(
             self._getter('java_path', '') or ''
         )
         self.java_combo.clear()
         self.java_combo.addItem('自动选择最佳 Java', '')
-        java_list = LaunchManager().peek_cached_java_list()
+        java_list = launch.LaunchManager().peek_cached_java_list()
         if not self._java_scan_connected:
             self._java_scan_connected = True
             JavaScanService.instance().finished.connect(self._on_java_scan_finished)
@@ -172,17 +169,17 @@ class AdvancedOptionsPanel(QWidget):
             java_list = []
             JavaScanService.instance().start()
         try:
-            for ver, path in unique_java_entries(java_list):
-                self.java_combo.addItem(format_java_label(ver, path), path)
+            for ver, path in launch.unique_java_entries(java_list):
+                self.java_combo.addItem(launch.format_java_label(ver, path), path)
         except Exception:
             pass
         if current:
             idx = self.java_combo.findData(current)
             if idx < 0 and (Path(current).name.lower() == 'java.exe'
                             and Path(current).is_file()):
-                version = LaunchManager()._get_java_version(current) or '自定义'
+                version = launch.LaunchManager()._get_java_version(current) or '自定义'
                 self.java_combo.addItem(
-                    format_java_label(version, current), current
+                    launch.format_java_label(version, current), current
                 )
                 idx = self.java_combo.count() - 1
             self.java_combo.setCurrentIndex(idx if idx >= 0 else 0)

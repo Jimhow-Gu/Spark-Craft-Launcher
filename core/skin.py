@@ -496,7 +496,11 @@ class SkinManager:
     def _default_skin(self, model: str) -> Path:
         is_alex = str(model).lower() == 'slim'
         filename = 'alex.png' if is_alex else 'steve.png'
-        bundled = BUNDLED_SKIN_DIR / ('alex_skin.png' if is_alex else 'steve_skin.png')
+        try:
+            from core.resources import asset_path
+            bundled = asset_path('alex_skin.png' if is_alex else 'steve_skin.png')
+        except Exception:
+            bundled = BUNDLED_SKIN_DIR / ('alex_skin.png' if is_alex else 'steve_skin.png')
         cached = self.dir / filename
         if bundled.is_file():
             try:

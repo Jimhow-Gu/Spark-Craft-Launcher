@@ -465,7 +465,8 @@ class ThemeManager(QObject):
             app.setPalette(self._make_palette(light))
             # 全局控件样式只保留一套：页面自己的 QSS 仍会覆盖它，
             # 但所有未单独调样的按钮/输入框/列表都自动使用统一薄荷青设计。
-            stylesheet = app_stylesheet(light)
+            from core import resources as _res
+            stylesheet = _res.read_app_qss(lambda: app_stylesheet(light))
             if app.styleSheet() != stylesheet:
                 app.setStyleSheet(stylesheet)
             try:
