@@ -34,6 +34,7 @@ from ui.widgets.avatar_label import AvatarLabel, default_head_path
 MICROSOFT_PURCHASE_URL = 'https://www.minecraft.net/zh-hans/store/minecraft-java-bedrock-edition-pc'
 MICROSOFT_OFFICIAL_URL = 'https://www.minecraft.net/zh-hans'
 
+from ui.widgets.config_feedback import save_config_or_notify
 def _show_microsoft_login_notice(parent, message: str, kind: str='general'):
     '''正版登录失败提示。'''
 
@@ -190,17 +191,19 @@ class AvatarComboBox(RoundedComboBox):
         )
         if arrow_rect.isValid():
             painter.save()
-            painter.setRenderHint(QPainter.Antialiasing, True)
-            pen = QPen(self.palette().color(QPalette.ButtonText), 1.8)
-            pen.setCapStyle(Qt.RoundCap)
-            pen.setJoinStyle(Qt.RoundJoin)
-            painter.setPen(pen)
-            center = arrow_rect.center()
-            painter.translate(center.x(), center.y())
-            painter.rotate(self._arrow_angle)
-            painter.drawLine(-5, -2, 0, 3)
-            painter.drawLine(0, 3, 5, -2)
-            painter.restore()
+            try:
+                painter.setRenderHint(QPainter.Antialiasing, True)
+                pen = QPen(self.palette().color(QPalette.ButtonText), 1.8)
+                pen.setCapStyle(Qt.RoundCap)
+                pen.setJoinStyle(Qt.RoundJoin)
+                painter.setPen(pen)
+                center = arrow_rect.center()
+                painter.translate(center.x(), center.y())
+                painter.rotate(self._arrow_angle)
+                painter.drawLine(-5, -2, 0, 3)
+                painter.drawLine(0, 3, 5, -2)
+            finally:
+                painter.restore()
 
 
 class AutoSelectLineEdit(QLineEdit):
@@ -1925,7 +1928,7 @@ class AccountPage(QWidget):
             self.config.set('login_type', 'offline')
             if name:
                 self.config.set('player_name', name)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         if mode == 'thirdparty':
             self._tp_force_refresh = True
         self._refresh_account_info()
@@ -2188,7 +2191,7 @@ class AccountPage(QWidget):
         self._tp_switch_previous_account = previous or None
         if self.config.get('thirdparty_account'):
             self.config.set('thirdparty_account', None)
-            self.config.save()
+            save_config_or_notify(self.config, self)
         self._tp_inline_switching = True
         self._refresh_tp_inline_accounts()
         self._set_tp_server_expanded(False, animate=False)
@@ -2231,7 +2234,7 @@ class AccountPage(QWidget):
             self.config.set('login_type', 'offline')
             if name:
                 self.config.set('player_name', name)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self._refresh_account_info()
         self._apply_login_section_order()
         self._refresh_offline_accounts()
@@ -2635,7 +2638,7 @@ class AccountPage(QWidget):
                 },
                 auto_save=False,
             )
-            self.config.save()
+            save_config_or_notify(self.config, self)
         except Exception:
             pass
 
@@ -2915,7 +2918,7 @@ class AccountPage(QWidget):
             'auto_server': self.tp_auto_server_edit.text().strip(),
         }
         self.config.set('thirdparty_server_settings', data, auto_save=False)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self._update_thirdparty_tab_label()
 
     def _store_tp_server_settings_from_account(self, account):
@@ -2932,7 +2935,7 @@ class AccountPage(QWidget):
             'auto_server': str(account.get('auto_server') or '').strip(),
         }
         self.config.set('thirdparty_server_settings', data, auto_save=False)
-        self.config.save()
+        save_config_or_notify(self.config, self)
 
     def _toggle_tp_password(self, shown: bool):
         self.tp_pass_edit.setEchoMode(QLineEdit.Normal if shown else QLineEdit.Password)

@@ -83,6 +83,7 @@ IMAGES_DIR = Path(__file__).resolve().parent.parent / 'imgs'
 LAUNCHWRAPPER_MAIN = 'net.minecraft.launchwrapper.Launch'
 
 
+from ui.widgets.config_feedback import save_config_or_notify
 def _merge_optifine_payload(merged, generated, keep_main=False):
     '''把 OptiFine 独立安装生成的版本信息并入现有版本 JSON：保留原库与参数，追加 OptiFine 的部分。'''
 
@@ -1684,7 +1685,7 @@ class LoaderModifyPage(QWidget):
             else:
                 nicknames[self.version_id] = value
             self.config.set('version_nicknames', nicknames)
-            self.config.save()
+            save_config_or_notify(self.config, self)
             self.changed.emit(self.version_id)
         self._set_name_text(value)
         self._refresh_rows()

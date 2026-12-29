@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import re
 import zipfile
 from pathlib import Path
+
+from core.archive_limits import MAX_METADATA_JSON_BYTES
+
+logger = logging.getLogger('ModScan')
 
 MOD_SUFFIXES = ('.jar', '.litemod')
 NESTED_PREFIXES = (
@@ -42,6 +47,40 @@ def iter_mod_files(mods_dir, include_disabled=False):
     return result
 
 
+def _read_entry_bytes(zf, entry_name, max_bytes=MAX_METADATA_JSON_BYTES):
+    """按声明大小限制读取 zip 内元数据，防止超大 JSON 拖死扫描。"""
+
+    try:
+        info = zf.getinfo(entry_name)
+        declared = int(getattr(info, 'file_size', 0) or 0)
+    except Exception:
+        return None
+    if declared > max_bytes:
+        logger.debug(
+            '跳过过大的 mod 元数据 %s (%d bytes > %d)',
+            entry_name, declared, max_bytes,
+        )
+        return None
+    try:
+        raw = zf.read(entry_name)
+    except Exception:
+        return None
+    if len(raw) > max_bytes:
+        logger.debug(
+            '跳过实际过大的 mod 元数据 %s (%d bytes > %d)',
+            entry_name, len(raw), max_bytes,
+        )
+        return None
+    return raw
+
+
+def _read_entry_text(zf, entry_name, max_bytes=MAX_METADATA_JSON_BYTES):
+    raw = _read_entry_bytes(zf, entry_name, max_bytes=max_bytes)
+    if raw is None:
+        return None
+    return raw.decode('utf-8', 'replace')
+
+
 def _read_ids_from_zip(zf):
     ids = set()
     names = set(zf.namelist())
@@ -51,7 +90,10 @@ def _read_ids_from_zip(zf):
         if not actual:
             continue
         try:
-            meta = json.loads(zf.read(actual).decode('utf-8', 'replace'))
+            text = _read_entry_text(zf, actual)
+            if text is None:
+                continue
+            meta = json.loads(text)
         except Exception:
             continue
         if isinstance(meta, dict):
@@ -66,9 +108,8 @@ def _read_ids_from_zip(zf):
         actual = lowered.get(meta_name)
         if not actual:
             continue
-        try:
-            text = zf.read(actual).decode('utf-8', 'replace')
-        except Exception:
+        text = _read_entry_text(zf, actual)
+        if text is None:
             continue
         for value in re.findall(
             r'(?im)^\s*modId\s*=\s*["\']([^"\']+)', text
@@ -76,15 +117,17 @@ def _read_ids_from_zip(zf):
             ids.add(normalize_mod_id(value))
     actual = lowered.get('mcmod.info')
     if actual:
-        try:
-            data = json.loads(zf.read(actual).decode('utf-8', 'replace'))
-            if isinstance(data, dict):
-                data = [data]
-            for item in data if isinstance(data, list) else []:
-                if isinstance(item, dict) and item.get('modid'):
-                    ids.add(normalize_mod_id(item.get('modid')))
-        except Exception:
-            pass
+        text = _read_entry_text(zf, actual)
+        if text is not None:
+            try:
+                data = json.loads(text)
+                if isinstance(data, dict):
+                    data = [data]
+                for item in data if isinstance(data, list) else []:
+                    if isinstance(item, dict) and item.get('modid'):
+                        ids.add(normalize_mod_id(item.get('modid')))
+            except Exception:
+                pass
     return {value for value in ids if value}
 
 
@@ -101,7 +144,10 @@ def _metadata_from_zip(zf, fallback=''):
         if not actual:
             continue
         try:
-            meta = json.loads(zf.read(actual).decode('utf-8', 'replace'))
+            text = _read_entry_text(zf, actual)
+            if text is None:
+                continue
+            meta = json.loads(text)
         except Exception:
             continue
         if isinstance(meta, dict):
@@ -116,9 +162,8 @@ def _metadata_from_zip(zf, fallback=''):
         actual = lowered.get(meta_name)
         if not actual:
             continue
-        try:
-            text = zf.read(actual).decode('utf-8', 'replace')
-        except Exception:
+        text = _read_entry_text(zf, actual)
+        if text is None:
             continue
         loader = 'NeoForge' if 'neoforge' in meta_name else 'Forge'
         mod_ids = re.findall(r'(?im)^\s*modId\s*=\s*["\']([^"\']+)', text)
@@ -136,24 +181,26 @@ def _metadata_from_zip(zf, fallback=''):
         return result
     actual = lowered.get('mcmod.info')
     if actual:
-        try:
-            data = json.loads(zf.read(actual).decode('utf-8', 'replace'))
-            if isinstance(data, dict):
-                data = [data]
-            result = []
-            for item in data if isinstance(data, list) else []:
-                if isinstance(item, dict):
-                    result.append({
-                        'modid': normalize_mod_id(item.get('modid')),
-                        'name': str(item.get('name') or item.get('modid') or fallback),
-                        'version': str(item.get('version') or ''),
-                        'loader': 'Forge',
-                        'description': str(item.get('description') or ''),
-                    })
-            if result:
-                return result
-        except Exception:
-            pass
+        text = _read_entry_text(zf, actual)
+        if text is not None:
+            try:
+                data = json.loads(text)
+                if isinstance(data, dict):
+                    data = [data]
+                result = []
+                for item in data if isinstance(data, list) else []:
+                    if isinstance(item, dict):
+                        result.append({
+                            'modid': normalize_mod_id(item.get('modid')),
+                            'name': str(item.get('name') or item.get('modid') or fallback),
+                            'version': str(item.get('version') or ''),
+                            'loader': 'Forge',
+                            'description': str(item.get('description') or ''),
+                        })
+                if result:
+                    return result
+            except Exception:
+                pass
     return []
 
 

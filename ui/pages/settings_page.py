@@ -44,6 +44,7 @@ from ui.widgets.loading_overlay import LoadingOverlay
 from ui.widgets.window_pump import pump_window_events
 from ui.pcl_home.settings_widget import HomeSettingsWidget
 
+from ui.widgets.config_feedback import save_config_or_notify
 class SettingsPage(QWidget):
     settings_changed = Signal()
     background_changed = Signal()
@@ -1084,7 +1085,7 @@ class SettingsPage(QWidget):
 
     def _on_memory_optimize_toggled(self, checked):
         self.config.set('memory_optimize_before_launch', bool(checked))
-        self.config.save()
+        save_config_or_notify(self.config, self)
 
     def _update_memory_usage(self):
         if not hasattr(self, 'memory_usage_label'):
@@ -1211,7 +1212,7 @@ class SettingsPage(QWidget):
                 changed
                 and not getattr(self, '_suppress_settings_emit', False)
             ):
-                self.config.save()
+                save_config_or_notify(self.config, self)
                 self.settings_changed.emit()
         except RuntimeError:
             pass
@@ -1247,14 +1248,14 @@ class SettingsPage(QWidget):
                 self._request_memory_calculation(force=True)
         if getattr(self, '_suppress_settings_emit', False):
             return
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self.settings_changed.emit()
 
     def _on_mem_slider_changed(self, value):
         self._update_mem_label()
         if self.custom_radio.isChecked():
             self.config.set('memory_max', self._format_mem(value), auto_save=False)
-            self.config.save()
+            save_config_or_notify(self.config, self)
             self.settings_changed.emit()
 
     def _on_threads_changed(self, value):
@@ -1298,7 +1299,7 @@ class SettingsPage(QWidget):
         self.config.set('game_window_size', self.game_window_size_combo.currentData(), auto_save=False)
         self.config.set('game_window_width', self.game_width_spin.value(), auto_save=False)
         self.config.set('game_window_height', self.game_height_spin.value(), auto_save=False)
-        self.config.save()
+        save_config_or_notify(self.config, self)
 
     def _on_speed_limit_changed(self, value):
         mb = 0.0 if value >= 1000 else max(0.1, value / 10.0)
@@ -1342,7 +1343,7 @@ class SettingsPage(QWidget):
                     first = first[2:]
                 self.config.set('selected_game_dir', first, auto_save=False)
                 self.config.set('mc_dir', first, auto_save=False)
-                self.config.save()
+                save_config_or_notify(self.config, self)
                 self.dir_list.blockSignals(False)
                 self.settings_changed.emit()
                 return
@@ -1365,7 +1366,7 @@ class SettingsPage(QWidget):
             return
         self.config.set('selected_game_dir', path, auto_save=False)
         self.config.set('mc_dir', path, auto_save=False)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self._refresh_dir_list()
         self.settings_changed.emit()
 
@@ -1386,7 +1387,7 @@ class SettingsPage(QWidget):
             return
         dirs.append(path)
         self.config.set('game_dirs', dirs, auto_save=False)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self._refresh_dir_list()
         self.settings_changed.emit()
 
@@ -1407,7 +1408,7 @@ class SettingsPage(QWidget):
         if path in dirs:
             dirs.remove(path)
             self.config.set('game_dirs', dirs, auto_save=False)
-            self.config.save()
+            save_config_or_notify(self.config, self)
             self._refresh_dir_list()
             self.settings_changed.emit()
 
@@ -1423,7 +1424,7 @@ class SettingsPage(QWidget):
             current_path = normalize_java_executable(raw_current)
             if raw_current and current_path != raw_current and Path(current_path).is_file():
                 self.config.set('java_path', current_path, auto_save=False)
-                self.config.save()
+                save_config_or_notify(self.config, self)
             self.java_combo.clear()
             entries = unique_java_entries(java_list)
             current_valid = (
@@ -1468,7 +1469,7 @@ class SettingsPage(QWidget):
                 self.java_status.setStyleSheet('color: #4ade80; font-size: 12px;')
                 if current_path:
                     self.config.set('java_path', '', auto_save=False)
-                    self.config.save()
+                    save_config_or_notify(self.config, self)
         finally:
             self.java_combo.blockSignals(False)
 
@@ -1494,7 +1495,7 @@ class SettingsPage(QWidget):
             return
         if index == 0:
             self.config.set('java_path', '', auto_save=False)
-            self.config.save()
+            save_config_or_notify(self.config, self)
             self.java_status.setText('✅ 将自动选择最佳 Java 版本')
             self.java_status.setStyleSheet('color: #4ade80; font-size: 12px;')
             self._sync_advanced_java()
@@ -1503,7 +1504,7 @@ class SettingsPage(QWidget):
         path = normalize_java_executable(self.java_combo.itemData(index))
         if path and Path(path).is_file():
             self.config.set('java_path', path, auto_save=False)
-            self.config.save()
+            save_config_or_notify(self.config, self)
             ver = '未知版本'
             try:
                 path_key = os.path.normcase(os.path.abspath(path))
@@ -1559,7 +1560,7 @@ class SettingsPage(QWidget):
             self.java_combo.addItem(format_java_label(ver, path), path)
             self.java_combo.setCurrentIndex(self.java_combo.count() - 1)
             self.config.set('java_path', path, auto_save=False)
-            self.config.save()
+            save_config_or_notify(self.config, self)
             self.java_status.setText(
                 f'✅ 已导入 Java: {pretty_java_version(ver)}'
             )
@@ -1836,7 +1837,7 @@ class SettingsPage(QWidget):
         self._apply_title_mode_visibility()
         mode = self._current_title_mode()
         self.config.set('title_bar_mode', mode)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self.title_changed.emit(self.config.get('global_window_title', ''))
 
     def _on_title_image_changed(self, text):
@@ -1854,7 +1855,7 @@ class SettingsPage(QWidget):
         self.title_image_edit.setText(path)
         self.config.set('global_title_image', path)
         self.config.set('title_bar_mode', 'image')
-        self.config.save()
+        save_config_or_notify(self.config, self)
         for radio in self.title_mode_radios:
             radio.blockSignals(True)
         self._set_title_mode_radio('image')
@@ -1950,7 +1951,7 @@ class SettingsPage(QWidget):
             button.blockSignals(False)
         self.config.set('theme', theme, auto_save=False)
         self.config.set('theme_user_set', True, auto_save=False)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self._theme_apply_token = getattr(self, '_theme_apply_token', 0) + 1
         token = self._theme_apply_token
         QTimer.singleShot(30, lambda t=str(theme), k=token: self._apply_theme_delayed(t, k))
@@ -1962,26 +1963,26 @@ class SettingsPage(QWidget):
 
     def _on_video_music_toggled(self, checked):
         self.config.set('background_video_audio', bool(checked))
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self.video_music_changed.emit(bool(checked))
 
     def _on_video_pause_toggled(self, checked):
         self.config.set('background_video_pause_on_background', bool(checked))
-        self.config.save()
+        save_config_or_notify(self.config, self)
 
     def _on_music_pause_toggled(self, checked):
         self.config.set('background_music_pause_on_background', bool(checked))
-        self.config.save()
+        save_config_or_notify(self.config, self)
 
     def _on_music_autoplay_toggled(self, checked):
         self.config.set('background_music_autoplay', bool(checked))
-        self.config.save()
+        save_config_or_notify(self.config, self)
 
     def _on_video_volume_changed(self, value):
         value = max(0, min(100, int(value)))
         self.bg_volume_label.setText(f'{value}%')
         self.config.set('background_video_volume', value)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self.video_volume_changed.emit(value)
 
     def set_video_music_checked(self, checked):
@@ -2135,7 +2136,7 @@ class SettingsPage(QWidget):
         self.config.set('version_list_source', self.version_source_combo.currentData(), auto_save=False)
         self.config.set('download_speed_limit', 0.0 if self.speed_limit_slider.value() >= 1000 else max(0.1, self.speed_limit_slider.value() / 10.0), auto_save=False)
         self.config.set('mirror', self.file_source_combo.currentData(), auto_save=False)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self.settings_changed.emit()
 
 

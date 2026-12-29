@@ -31,6 +31,7 @@ _DETACHED_LAUNCH_WORKERS = set()
 _VERSION_ICON_PIXMAP_CACHE = {}
 
 
+from ui.widgets.config_feedback import save_config_or_notify
 def _version_icon_pixmap(icon_path, width, height):
     '''缓存按 DPI 缩放后的版本图标，避免列表刷新时反复解码同一张图。'''
 
@@ -54,6 +55,39 @@ def _version_icon_pixmap(icon_path, width, height):
         _VERSION_ICON_PIXMAP_CACHE.clear()
     _VERSION_ICON_PIXMAP_CACHE[signature] = pixmap
     return pixmap
+
+class _ElidedLabel(QLabel):
+    """单行省略标签，防止超长版本名压住右侧按钮。"""
+
+    def __init__(self, text='', parent=None):
+        super().__init__(parent)
+        self._full_text = ''
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setText(text)
+
+    def setText(self, text):
+        self._full_text = str(text or '')
+        self.setToolTip(self._full_text if len(self._full_text) > 24 else '')
+        self._apply_elide()
+
+    def fullText(self):
+        return self._full_text
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._apply_elide()
+
+    def _apply_elide(self):
+        width = max(0, int(self.width()))
+        if width <= 0:
+            super().setText(self._full_text)
+            return
+        elided = self.fontMetrics().elidedText(
+            self._full_text, Qt.ElideRight, width
+        )
+        super().setText(elided)
+
 
 class VersionDisplay(QFrame):
     '''首页当前版本展示：图标和文字分开布局，避免图标被行高裁切。'''
@@ -185,9 +219,9 @@ class VersionItemWidget(QWidget):
                 nickname = version_display_name(self.home_page.config, self.version_id)
             except Exception:
                 nickname = self.version_id
-        self.name_label = QLabel(nickname)
+        self.name_label = _ElidedLabel(nickname)
         self.name_label.setStyleSheet('color: rgba(255,255,255,0.92); font-weight:900;')
-        self.description_label = QLabel(self._version_description())
+        self.description_label = _ElidedLabel(self._version_description())
         self.description_label.setStyleSheet('color: rgba(255,255,255,0.48); font-size: 11px;')
         name_box.addWidget(self.name_label)
         name_box.addWidget(self.description_label)
@@ -236,7 +270,7 @@ class VersionItemWidget(QWidget):
         elif self.version_id in favorites:
             favorites.remove(self.version_id)
         self.home_page.config.set('favorited_versions', favorites)
-        self.home_page.config.save()
+        save_config_or_notify(self.home_page.config, self.home_page)
         self.home_page._refresh_selector_list()
 
     def _on_del_clicked(self):
@@ -662,14 +696,23 @@ class HomePage(QWidget):
 
     def _refresh_all(self):
         versions = self.version_mgr.get_installed_versions()
+        scan_error = str(getattr(self.version_mgr, 'last_versions_error', '') or '')
         if not versions:
             self._update_home_display(None)
             self._update_selector_list([])
+            if scan_error:
+                try:
+                    self.status_label.setText(f'⚠ {scan_error}')
+                    self.status_label.setStyleSheet(
+                        'color: #fbbf24; font-size: 13px;'
+                    )
+                except RuntimeError:
+                    pass
             return
         if len(versions) == 1:
             single_id = versions[0].get('id')
             self.config.set('selected_version', single_id)
-            self.config.save()
+            save_config_or_notify(self.config, self)
             self.selected_version_id = single_id
         else:
             saved = self.config.get('selected_version')
@@ -679,9 +722,17 @@ class HomePage(QWidget):
                 else:
                     self.selected_version_id = None
                     self.config.set('selected_version', None)
-                    self.config.save()
+                    save_config_or_notify(self.config, self)
         self._update_home_display(versions)
         self._update_selector_list(versions)
+        if scan_error:
+            try:
+                self.status_label.setText(f'⚠ {scan_error}')
+                self.status_label.setStyleSheet(
+                    'color: #fbbf24; font-size: 13px;'
+                )
+            except RuntimeError:
+                pass
 
     def start_version_delete(self, version_id, version_dir):
         '''后台删除版本目录，删除期间保持界面可响应。'''
@@ -1068,7 +1119,7 @@ class HomePage(QWidget):
     def _apply_selector_game_dir(self, path):
         self.config.set('selected_game_dir', path, auto_save=False)
         self.config.set('mc_dir', path, auto_save=False)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self.reload_game_dir(path)
         self._refresh_selector_dir_combo(path)
         self.game_dir_changed.emit(path)
@@ -1083,7 +1134,7 @@ class HomePage(QWidget):
         if not any(self._dir_key(d) == self._dir_key(path) for d in dirs):
             dirs.append(path)
             self.config.set('game_dirs', dirs)
-            self.config.save()
+            save_config_or_notify(self.config, self)
         self._apply_selector_game_dir(path)
 
     def _on_selector_dir_remove(self):
@@ -1103,11 +1154,11 @@ class HomePage(QWidget):
                 QMessageBox.information(self, '无法移除', '至少需要保留一个游戏文件夹。')
                 return
             self.config.set('game_dirs', remaining)
-            self.config.save()
+            save_config_or_notify(self.config, self)
             self._apply_selector_game_dir(next_dir)
             return
         self.config.set('game_dirs', remaining)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self._refresh_selector_dir_combo()
 
     def _show_version_selector(self):
@@ -1913,7 +1964,7 @@ class HomePage(QWidget):
             return
         self.selected_version_id = version_id
         self.config.set('selected_version', version_id)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         versions = self.version_mgr.get_installed_versions()
         self._update_home_display(versions)
         if self.stacked.currentIndex() == 1:

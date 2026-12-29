@@ -79,7 +79,8 @@ class ModpackInfo:
         return {'mrpack': 'Modrinth', 'curseforge': 'CurseForge', 'multimc': 'MultiMC/Prism', 'hmcl': 'HMCL', 'mcbbs': 'MCBBS'}.get(self.kind, self.kind)
 
 
-MAX_MANIFEST_BYTES = 8 * 1024 * 1024
+from core.archive_limits import MAX_METADATA_JSON_BYTES
+MAX_MANIFEST_BYTES = MAX_METADATA_JSON_BYTES
 MAX_ICON_BYTES = 4 * 1024 * 1024
 
 

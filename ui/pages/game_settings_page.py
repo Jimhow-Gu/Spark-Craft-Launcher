@@ -39,6 +39,7 @@ from ui.widgets.smooth_progress import SmoothProgressBar
 _DETACHED_REPAIR_WORKERS = set()
 _CLEANUP_REGISTERED = False
 
+from ui.widgets.config_feedback import save_config_or_notify
 def _shutdown_detached_repairs():
     for worker in list(_DETACHED_REPAIR_WORKERS):
         try:
@@ -1548,7 +1549,7 @@ class GameSettingsPage(QWidget):
         else:
             nicknames.pop(self.version_id, None)
         self.config.set('version_nicknames', nicknames)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self._refresh_version_header()
         if hasattr(self, 'version_meta_changed'):
             self.version_meta_changed.emit(self.version_id)
@@ -1573,7 +1574,7 @@ class GameSettingsPage(QWidget):
         else:
             favorites.append(self.version_id)
         self.config.set('favorited_versions', favorites)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self.favorite_btn.setText('取消收藏' if self.version_id in favorites else '加入收藏夹')
         if hasattr(self, 'version_meta_changed'):
             self.version_meta_changed.emit(self.version_id)

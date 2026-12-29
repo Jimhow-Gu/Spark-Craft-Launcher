@@ -65,6 +65,7 @@ _PRERELEASE_RE = re.compile(
 )
 
 
+from ui.widgets.config_feedback import save_config_or_notify
 def _mc_version_sort_key(value):
     text = str(value or '')
     match = _PRERELEASE_RE.search(text)
@@ -3106,7 +3107,7 @@ class ModBrowserPage(QWidget):
         if not version_id:
             return False
         self.config.set('selected_version', version_id)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         return True
 
     def _target_game_dir(self):

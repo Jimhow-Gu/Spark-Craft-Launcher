@@ -295,6 +295,7 @@ class VersionManager:
         self.config = ConfigManager()
         self.dl_helper = DownloadHelper(self.config.get_mirror_list())
         self.last_rename_error = ''
+        self.last_versions_error = ''
 
     @staticmethod
     def _read_version_json(path: Path):
@@ -329,13 +330,20 @@ class VersionManager:
         '''一次扫描读取目录和 JSON，并按 mtime/size 缓存结果。'''
 
         empty = ([], set())
+        self.last_versions_error = ''
         if not self.versions_dir.exists():
             return empty
         try:
-            version_dirs = [
-                item for item in self.versions_dir.iterdir() if item.is_dir()
-            ]
-        except OSError:
+            version_dirs = []
+            for item in self.versions_dir.iterdir():
+                try:
+                    if item.is_dir():
+                        version_dirs.append(item)
+                except OSError as exc:
+                    logger.warning('跳过无法访问的版本路径 %s: %s', item, exc)
+        except OSError as exc:
+            self.last_versions_error = '版本目录无法读取，请检查权限'
+            logger.warning('版本目录无法读取 %s: %s', self.versions_dir, exc)
             if strict:
                 raise
             return empty
@@ -343,23 +351,28 @@ class VersionManager:
         items = []
         signature = []
         for ver_dir in version_dirs:
-            name = ver_dir.name
-            json_path = ver_dir / f'{name}.json'
-            pack_path = ver_dir / 'pmgl_pack.json'
+            # 父目录/版本目录无权限时 Path.exists() 会抛 PermissionError；
+            # 单个目录异常只能跳过该版本，不能拖垮整个启动页版本扫描。
             try:
+                name = ver_dir.name
+                json_path = ver_dir / f'{name}.json'
+                pack_path = ver_dir / 'pmgl_pack.json'
                 dir_stat = ver_dir.stat()
-            except OSError:
+                try:
+                    json_stat = json_path.stat()
+                except OSError:
+                    json_stat = None
+                try:
+                    pack_stat = pack_path.stat()
+                except OSError:
+                    pack_stat = None
+                incomplete = (ver_dir / INCOMPLETE_MARKER).exists()
+                dependency = (ver_dir / DEPENDENCY_MARKER).exists()
+            except OSError as exc:
+                if not self.last_versions_error:
+                    self.last_versions_error = '部分版本目录无法读取，已跳过'
+                logger.warning('跳过无法读取的版本目录 %s: %s', ver_dir, exc)
                 continue
-            try:
-                json_stat = json_path.stat()
-            except OSError:
-                json_stat = None
-            try:
-                pack_stat = pack_path.stat()
-            except OSError:
-                pack_stat = None
-            incomplete = (ver_dir / INCOMPLETE_MARKER).exists()
-            dependency = (ver_dir / DEPENDENCY_MARKER).exists()
             items.append((
                 name, ver_dir, json_path, json_stat,
                 pack_path, pack_stat, incomplete, dependency,
@@ -671,6 +684,9 @@ class VersionManager:
         new_id = str(new_id or '').strip()
         if old_id == new_id:
             return True
+        if len(new_id.encode('utf-8')) > 200:
+            self.last_rename_error = '名称过长（UTF-8 编码不能超过 200 字节）！'
+            return False
         invalidate_versions_cache(self.versions_dir)
         try:
             from core.version_rename import build_rename_plan, execute_rename

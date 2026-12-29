@@ -65,6 +65,7 @@ from .mod_browser_page import ModBrowserPage
 from .modpack_import_page import ModpackImportPage
 from .version_detail_page import VersionDetailPage
 
+from ui.widgets.config_feedback import save_config_or_notify
 def _natural_key(text: str):
     return [(0, int(p)) if p.isdigit() else (1, p.lower()) for p in re.split('(\\d+)', text)]
 
@@ -669,7 +670,7 @@ class VersionPage(QWidget):
             self.config.set('file_download_source', 'auto')
         if not self.config.get('version_list_source'):
             self.config.set('version_list_source', 'auto')
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self._sections = {}
         self._browsers = {}
         self._browser_specs = {
@@ -941,7 +942,7 @@ class VersionPage(QWidget):
     def _apply_game_dir(self, path: str):
         self.config.set('selected_game_dir', path, auto_save=False)
         self.config.set('mc_dir', path, auto_save=False)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self.version_mgr = VersionManager(path)
         self._refresh_game_dir_combo(path)
         self._load_installed_versions()
@@ -1108,6 +1109,22 @@ class VersionPage(QWidget):
         try:
             versions = self.version_mgr.get_installed_versions(strict=True)
         except Exception as exc:
+            scan_error = str(
+                getattr(self.version_mgr, 'last_versions_error', '') or ''
+            )
+            if scan_error:
+                self._installed_load_retries = 0
+                self._installed_load_retry_pending = False
+                self.installed_list.setUpdatesEnabled(False)
+                self.installed_list.clear()
+                item = QListWidgetItem(f'⚠ {scan_error}')
+                item.setFlags(Qt.NoItemFlags)
+                self.installed_list.addItem(item)
+                self._validation = {}
+                self._version_items = {}
+                self.installed_list.setUpdatesEnabled(True)
+                self._on_installed_selection_changed()
+                return
             # 安装刚结束时文件系统/杀毒软件可能短暂占用目录；不要立刻把
             # “加载失败”盖到列表上，稍后自动重试。
             retries = int(getattr(self, '_installed_load_retries', 0))
@@ -1144,7 +1161,15 @@ class VersionPage(QWidget):
                 self.installed_list.addItem(item)
                 self._version_items[vid] = item
             if not versions:
-                self.installed_list.addItem(self._empty_installed_item())
+                scan_error = str(
+                    getattr(self.version_mgr, 'last_versions_error', '') or ''
+                )
+                if scan_error:
+                    error_item = QListWidgetItem(f'⚠ {scan_error}')
+                    error_item.setFlags(Qt.NoItemFlags)
+                    self.installed_list.addItem(error_item)
+                else:
+                    self.installed_list.addItem(self._empty_installed_item())
             else:
                 self.installed_list.setCurrentRow(0)
                 self._start_validation(list(self._version_items))
@@ -1224,7 +1249,7 @@ class VersionPage(QWidget):
             QMessageBox.warning(self, '版本损坏', f'版本「{version_id}」存在无法自动修复的错误：\n' + '\n'.join(info.get('issues') or ['未知错误']) + '\n\n该版本只能显示，不能选择或启动。请删除后重新安装。')
             return
         self.config.set('selected_version', version_id)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self.version_selected.emit(version_id)
 
     def _on_open_version_folder(self):
@@ -1249,8 +1274,8 @@ class VersionPage(QWidget):
             return '名称不能包含 < > : " / \\ | ? * 等字符！'
         if name.endswith((' ', '.')):
             return '名称不能以空格或点结尾！'
-        if len(name) > 80:
-            return '名称不能超过 80 个字符！'
+        if len(name.encode('utf-8')) > 200:
+            return '名称过长（UTF-8 编码不能超过 200 字节）！'
         if is_windows_reserved_name(name):
             return '该名称为系统保留名称，请更换！'
         if name.casefold() == str(current_id).casefold():
@@ -2665,7 +2690,7 @@ class VersionPage(QWidget):
         if self._download_task_id:
             DownloadManager.instance().finish_task(self._download_task_id, True, f'{version_name} 安装完成')
         # 安装完成后不再自动切换选中版本，由用户手动选择
-        self.config.save()
+        save_config_or_notify(self.config, self)
         self.download_progress_bar.hide()
         self.cancel_download_btn.hide()
         self.download_status_label.setText('安装完成！')
@@ -2955,7 +2980,7 @@ class VersionPage(QWidget):
         entry['isolated'] = True
         settings[version_id] = entry
         self.config.set('version_settings', settings)
-        self.config.save()
+        save_config_or_notify(self.config, self)
         if self._modpack_page is not None:
             self._modpack_page.show_success(
                 version_id, getattr(self, '_modpack_mode', 'new')

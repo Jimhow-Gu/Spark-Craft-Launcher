@@ -19,6 +19,7 @@ from ui.pcl_home.presets import by_key_or_pcl
 from ui.pcl_home.service import HomeMode, HomeSettings
 
 
+from ui.widgets.config_feedback import save_config_or_notify
 def settings_from_config() -> HomeSettings:
     config = ConfigManager()
     raw_mode = str(config.get("homepage_mode", "preset") or "preset")
