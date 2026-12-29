@@ -292,6 +292,12 @@ class ModrinthSource(BaseSource):
         if not idents:
             return []
         params = {'limit': 100}
+        # Modrinth /version 接口支持 JSON 数组形式的 game_versions/loaders
+        # 过滤；请求时带上可以显著减少大项目的翻页数量。
+        if str(mc_version or '').strip():
+            params['game_versions'] = json.dumps([str(mc_version).strip()])
+        if str(loader or '').strip():
+            params['loaders'] = json.dumps([str(loader).strip().lower()])
         data = None
         last_error = None
         ident = idents[0]
@@ -372,8 +378,19 @@ class ModrinthSource(BaseSource):
                 offset += 600
         data = all_versions
         files = []
+        wanted_mc = str(mc_version or '').strip()
+        wanted_loader = str(loader or '').strip().lower()
         for version in data:
             if not isinstance(version, dict):
+                continue
+            # 服务端/镜像偶尔忽略过滤参数，这里再按结果字段兜底过滤。
+            if wanted_mc and wanted_mc not in [
+                str(v).strip() for v in (version.get('game_versions') or [])
+            ]:
+                continue
+            if wanted_loader and wanted_loader not in [
+                str(v).strip().lower() for v in (version.get('loaders') or [])
+            ]:
                 continue
             vfiles = version.get('files') or []
             if not vfiles:

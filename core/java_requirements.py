@@ -7,7 +7,7 @@
 from __future__ import annotations
 import re
 from typing import Optional, Tuple
-JAVA_REQUIREMENTS = [('1.0 ~ 1.16.5', 8, 8, 8, '老 Forge（1.12.2 等）很多不能跑高于 JDK 8，踩坑重灾区'), ('1.17 / 1.17.1', 16, 17, 17, 'JDK 16 非 LTS，短期过渡；推荐直接使用 JDK 17'), ('1.18 ~ 1.20.4', 17, 21, 17, '1.19.2、1.20.1 主流整合包都这一档'), ('1.20.5 ~ 1.21.11', 21, 25, 21, '1.21 全系列、新版 Fabric/NeoForge，推荐 JDK 21'), ('26.1+（新版号系列）', 25, None, 25, '2026 新大版本要求至少 JDK 25；JDK 26/27 等更新版本可继续使用')]
+JAVA_REQUIREMENTS = [('1.0 ~ 1.16.5', 8, 8, 8, '老 Forge（1.12.2 等）很多不能跑高于 JDK 8，踩坑重灾区'), ('1.17 / 1.17.1', 16, 17, 17, 'JDK 16 非 LTS，短期过渡；推荐直接使用 JDK 17'), ('1.18 ~ 1.20.4', 17, 21, 17, '1.19.2、1.20.1 主流整合包都这一档'), ('1.20.5 ~ 1.21.11', 21, 25, 21, '1.21 全系列、新版 Fabric/NeoForge，推荐 JDK 21'), ('26.1+（新版号系列）', 25, None, 25, '2026 新大版本要求至少 JDK 25；JDK 26/27 等更新版本可继续使用'), ('1.21.12 ~ 1.22', 21, 25, 21, '与 1.21 档兼容范围一致，推荐 JDK 21')]
 
 def parse_mc_version(version_name):
     if not version_name:
@@ -33,6 +33,13 @@ def _requirement_row(version_name):
         return JAVA_REQUIREMENTS[2]
     if major == 1 and (minor, patch) <= (21, 11):
         return JAVA_REQUIREMENTS[3]
+    if major == 1 and (
+        (minor == 21 and patch >= 12) or minor >= 22
+    ):
+        return JAVA_REQUIREMENTS[5]
+    # 未知的 1.x 版本按同大版本前缀回退，保持与 bounds 相同口径。
+    if major == 1 and minor >= 18:
+        return JAVA_REQUIREMENTS[3] if minor >= 20 else JAVA_REQUIREMENTS[2]
 
 def java_requirement(version_name):
     row = _requirement_row(version_name)

@@ -9,6 +9,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| V1.11.5 DLL13 正式 onefile | 27,501,034 字节 | `1f911e98bdf0d7f337e3e94c9ad243fc00b7738e525fddc51c1ff76c37918258` |
+| V1.11.5 DLL13 正式 zip | 27,199,525 字节 | `174440c044292f122f6c96bcac4e164642a6c3d353a1093597f246f773f4e548` |
 | V1.11.5 DLL12 正式 onefile | 27,864,293 字节 | `9ba244c63260f3c0ec9c5ce3a561b673c4861b4535ba4cd1382a94830d1b15d2` |
 | V1.11.5 DLL12 正式 zip | 27,562,853 字节 | `4b9726f2c3b679761a9b82e622a53decf84fe0602fd380c3b21d8ae2b992fa23` |
 | V1.11.5 DLL11 正式 onefile | 27,862,252 字节 | `c62211b4dda5676cc5d23eb54045df79f10e895d7aea7a5278c785ec796cb318` |
@@ -65,7 +67,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL12`
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL13`
+- DLL13 起：P0 缺陷修复（版本扫描单目录 OSError 跳过与版本目录不可读提示、jar 元数据 8MB 上限、配置保存失败一次性 toast）；P1 路线 A exe 增量补丁（`core/patch.py` 纯标准库 SCLPEXE1 + `scl_patcher.py` 发布工具，`update.json` 取 Release 附件并回退固定路径，`UpdateDownloadWorker` 优先下载补丁并校验 old/new sha256，失败静默回落全量，产出 `SCL/update/Spark Craft Launcher.exe.new` 复用现有替换流程）；P3 缺陷修复（文件名过滤/保留名/UTF-8 200 字节截断、Modrinth `game_versions`/`loaders` 过滤、网络错误中文摘要、版本列表省略标签、QPainter save/restore 体检、Java 1.21.12/1.22 档位、重命名 UTF-8 长度限制）。P2 保留现有视频/音乐所需的 QtMultimedia 与图片格式插件，仅剔除未使用的 update_dialog 隐藏导入与 sparkler.ico 资源。
 - DLL12 起：`resolve_current_account` 增加 `allow_offline_fallback`，账号页已显示时侧边栏刷新不再把正在切换但尚无账号的第三方/正版登录模式改回离线，修复点击第三方登录立即跳回离线的严重问题；账号页登录模式切换改用自绘 `PillTabButton` 胶囊圆角按钮，修复 Win10 下选中态变矩形；启动时清理 `_PYI_*` / `_MEIPASS*` / `PYINSTALLER_*` 环境变量，`restart_launcher` 使用清理后的子进程环境，避免新启动的 PyInstaller onefile 实例复用即将删除的旧 `_MEI` 临时目录而报 “Failed to start embedded python interpreter!” / “Failed to remove temporary directory”。
 - DLL11 起：关于页“检查更新”在有新版本时切换为“立即更新”，点击后启动器更新下载纳入 `DownloadManager` 任务（下载管理与任务栏绿色进度条同步、按钮显示“下载中 X%”）；下载完成后不强制退出，提示“新版本下载完成！点击重启。”，点击按钮或提示重启更新，未点击则保留 `downloaded_update.json` 由下次启动自动替换。关于页新增“更新日志”按钮，用独立 `UpdateLogDialog` 显示 Release 更新说明。侧边栏通过 `core/account_state.py` 统一解析当前账号，修复空账号配置时偶发显示未登录/第三方登录。标题栏拖动在帧间隔到期时立即移动降低一帧延迟；Win+D/系统隐藏及任务管理器 WM_CLOSE/SC_MINIMIZE 走最小化/关闭动画。新增 `core/transfer_stats.py` 平滑速度跟踪器，修复 `moved >= 0` 重复回调把速度覆盖成 0 B/s 的问题，下载管理未知速度显示“—”，版本安装通过 RepairEngine 回传字节统计显示真实速度。
 - DLL10 起：缺少 `PySide6.QtMultimedia` 时 `BackgroundMusicPlayer` 降级为不可用状态（所有控制接口安全空操作，`has_tracks()` 返回 False 隐藏音乐按钮），设置页“个性化”标签对背景/音乐加载分别捕获异常并在音乐不可用时禁用控件、提示“当前版本不支持播放背景音乐”；新闻页在 Qt Network 报 `TLS initialization failed`/SSL/证书握手失败时自动通过后台线程调用 Python `HttpClient` 回退获取新闻正文。
@@ -107,6 +110,13 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 - 构建入口：`python build_plan_a.py`（当前正式发布，Plan A）；`python build_slim.py` / `python build_onedir.py` 仅保留内部/回滚构建
 - 安装包默认目录：`%LOCALAPPDATA%\Programs\SparkCraftLauncher`
 - 不使用 UPX，不删除静态图片解码插件。
+
+## DLL13 更新
+
+- P0 缺陷：`VersionManager._scan_versions` 对单版本目录 `PermissionError` 精确跳过并记录 `last_versions_error`，版本目录整体不可读时首页/版本页显示「版本目录无法读取，请检查权限」；`mod_scan` 与 `modpack` 共用 `MAX_METADATA_JSON_BYTES = 8MB`，跳过超大 `fabric.mod.json`/`toml`/`mcmod.info`；设置页、版本页、收藏/昵称、账户页等配置写操作检查 `save()` 返回值，失败时同会话只提示一次「设置保存失败（磁盘只读或空间不足）」。
+- P1 增量更新：新增 `core/patch.py`（`SCLPEXE1`，lzma 操作流，前后 sha256 校验、越界检查、原子写 `.new`）和 `scl_patcher.py`（`build-exe`/`compare`/`check`/`apply`）；`fetch_latest_release` 读取 Release 附件 `update.json` 并回退仓库固定路径；`find_patch_for` 按版本串精确匹配；更新下载优先补丁，`正在应用更新补丁…` 状态，成功产出 `SCL/update/Spark Craft Launcher.exe.new`，失败/篡改/截断/无匹配补丁均静默回落全量下载。
+- P2 体积：按功能依赖保留背景视频/音乐所需的 QtMultimedia、JPEG/WebP/GIF/ICO 图片插件与 Qt TLS 插件；剔除未使用的 `ui.widgets.update_dialog` 隐藏导入、`sparkler.ico`、pywin32/win32evtlog 与 `_decimal`，并将运行时 ico 精简为常用任务栏尺寸（16–64px）。正式 exe 27,501,034 字节（26.23 MiB），较 DLL12 的 27,864,293 字节净减 363,259 字节，满足 ≤26.3 MiB 目标；补丁 884,688 字节（占全量 3.2%）。
+- P3 修复：`sanitize_filename` 过滤控制字符/非法字符、Windows 保留名前置 `_`、UTF-8 ≤200 字节并保留扩展名；Modrinth `get_files` 传 `game_versions`/`loaders` 并做结果兜底过滤；`HttpClient.download/get` 网络异常统一中文摘要失败原因（原始异常仅写日志）；首页版本选择 `_ElidedLabel` 单行省略；版本列表/导航/单选绘制状态配对验证；Java 需求补充 `1.21.12 ~ 1.22` 档位；版本重命名输入与后端均限制 UTF-8 ≤200 字节并提示「名称过长」。
 
 ## DLL12 更新
 

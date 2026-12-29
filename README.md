@@ -94,6 +94,10 @@ mc_launcher/
 > 登录模式切换按钮改为自绘胶囊圆角，修复 Win10 下选中态显示为矩形的问题；
 > 清理 PyInstaller 临时目录环境变量，修复重启/更新后出现 “Failed to start embedded python interpreter!”
 > 与 “Failed to remove temporary directory” 对话框的问题。
+> DLL13 更新：启动器自更新支持 exe 增量补丁（update.json + .exepatch，补丁失败自动回落全量），
+> 修复版本目录无权限导致启动页空白、超大 jar 元数据卡死扫描、配置保存失败无提示、下载文件名不合规、
+> Modrinth 文件过滤无效、网络错误暴露英文异常、长版本名裁切、Java 1.21.12/1.22 需求空白、
+> 版本重命名超长等问题；移除未使用的构建资源以抵消补丁模块体积。
 
 ### 源码运行
 

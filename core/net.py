@@ -7,6 +7,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -24,6 +25,7 @@ import certifi
 import requests
 from requests.adapters import HTTPAdapter
 USER_AGENT = 'PMGL-Launcher/1.1 (Minecraft Launcher)'
+logger = logging.getLogger('Net')
 _NETWORK_STATE_LOCK = threading.Lock()
 _NETWORK_STATE = (0.0, True)
 
@@ -463,8 +465,15 @@ class HttpClient:
                 if attempt < self.retries - 1:
                     time.sleep(0.8 * (attempt + 1))
         if last_error:
-            raise DownloadError(str(last_error))
-        raise DownloadError('网络请求失败')
+            logger.warning('网络请求失败: %s', last_error)
+            reason = summarize_network_error(last_error)
+            if not reason:
+                if isinstance(last_error, DownloadError):
+                    reason = str(last_error) or '下载失败（网络异常）'
+                else:
+                    reason = '下载失败（网络异常）'
+            raise DownloadError(reason)
+        raise DownloadError('下载失败（网络异常）')
 
     def get_json(self, url, params=None, headers=None, timeout=None):
         resp = self.get(url, params=params, headers=headers, timeout=timeout)
@@ -686,8 +695,15 @@ class HttpClient:
                     time.sleep(1.0 * (attempt + 1))
         _remove_part_files(tmp)
         if last_error:
-            raise DownloadError(str(last_error))
-        raise DownloadError('下载失败')
+            logger.warning('下载失败: %s', last_error)
+            reason = summarize_network_error(last_error)
+            if not reason:
+                if isinstance(last_error, DownloadError) and not isinstance(last_error, requests.RequestException):
+                    reason = str(last_error) or '下载失败（网络异常）'
+                else:
+                    reason = '下载失败（网络异常）'
+            raise DownloadError(reason)
+        raise DownloadError('下载失败（网络异常）')
 
     @staticmethod
     def _verify(path, *, sha1=None, sha256=None, sha512=None, size=None):
@@ -728,12 +744,46 @@ def _hash_file(path, algorithm):
 def hash_file(path, algorithm='sha1'):
     return _hash_file(Path(path), algorithm)
 
+_WINDOWS_RESERVED_STEMS = frozenset({
+    'CON', 'PRN', 'AUX', 'NUL',
+    *{f'COM{i}' for i in range(1, 10)},
+    *{f'LPT{i}' for i in range(1, 10)},
+})
+_MAX_FILENAME_UTF8_BYTES = 200
+
+
+def _truncate_utf8_filename(name: str, limit: int=_MAX_FILENAME_UTF8_BYTES) -> str:
+    raw = str(name or '').encode('utf-8')
+    if len(raw) <= limit:
+        return str(name or '')
+    stem, suffix = os.path.splitext(str(name or ''))
+    suffix_bytes = suffix.encode('utf-8')
+    # 保留常见扩展名，截断主体部分，避免把 .jar/.zip 等后缀截没。
+    if suffix_bytes and len(suffix_bytes) <= 32:
+        budget = max(1, limit - len(suffix_bytes))
+        head = stem.encode('utf-8')[:budget].decode('utf-8', 'ignore').rstrip(' .')
+        return (head + suffix).rstrip(' .')
+    return raw[:limit].decode('utf-8', 'ignore').rstrip(' .')
+
+
 def sanitize_filename(name, fallback='download'):
-    name = (name or '').strip().replace('/', '_').replace('\\', '_')
-    for ch in '<>:"|?*\x00':
-        name = name.replace(ch, '_')
-    name = name.strip(' .')
-    return name[:180] or fallback
+    name = str(name or '').strip().replace('/', '_').replace(chr(92), '_')
+    cleaned = []
+    for ch in name:
+        if ord(ch) < 0x20 or ch in '<>:"|?*':
+            cleaned.append('_')
+        else:
+            cleaned.append(ch)
+    name = ''.join(cleaned).strip(' .')
+    if not name:
+        return fallback
+    # Windows 保留名：CON、CON.TXT、aux .txt 等都不可作为文件名。
+    first_stem = name.split('.', 1)[0].strip(' .').upper()
+    last_stem = os.path.splitext(name)[0].strip(' .').upper()
+    if first_stem in _WINDOWS_RESERVED_STEMS or last_stem in _WINDOWS_RESERVED_STEMS:
+        name = '_' + name
+    name = _truncate_utf8_filename(name, _MAX_FILENAME_UTF8_BYTES).strip(' .')
+    return name or fallback
 
 def unique_path(directory, filename):
     '''若文件已存在，自动追加 (1)、(2) ...'''
