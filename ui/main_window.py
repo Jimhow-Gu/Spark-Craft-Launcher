@@ -2204,7 +2204,13 @@ class MainWindow(QMainWindow):
             except Exception:
                 return
         from core.account_state import resolve_current_account
-        login_type, resolved_account = resolve_current_account(config)
+        # 账号页已经在显示时，用户可能正在“点击第三方/正版登录”准备输入账号；
+        # 此时不能把尚无账号的登录模式强制改回离线，否则会瞬间跳回离线页。
+        # 仅在没有构建账号页的启动阶段允许回退离线以修复侧栏异常状态。
+        account_page_built = 'account_page' in self.__dict__
+        login_type, resolved_account = resolve_current_account(
+            config, allow_offline_fallback=not account_page_built
+        )
         name = ''
         mode = ''
         mode_kind = 'offline'
@@ -2700,10 +2706,26 @@ class MainWindow(QMainWindow):
                     getattr(subprocess, 'DETACHED_PROCESS', 0)
                     | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
                 )
+            # onefile 子进程自带 _PYI_*/_MEI* 环境变量；若直接继承给新进程，
+            # PyInstaller 新实例会误用当前即将清理的 _MEI 临时目录，导致
+            # “Failed to start embedded python interpreter!” 与临时目录删除失败。
+            from core.update import _clean_child_environment
+            try:
+                child_env = _clean_child_environment()
+            except Exception:
+                child_env = os.environ.copy()
+                for key in list(child_env):
+                    upper = str(key).upper()
+                    if (
+                        upper.startswith('_PYI_')
+                        or upper.startswith('_MEIPASS')
+                        or upper.startswith('PYINSTALLER_')
+                    ):
+                        child_env.pop(key, None)
             subprocess.Popen(
                 args,
                 cwd=cwd,
-                env=os.environ.copy(),
+                env=child_env,
                 close_fds=True,
                 creationflags=flags,
             )

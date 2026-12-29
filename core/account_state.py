@@ -45,7 +45,7 @@ def pick_saved_account(config, account_type):
     return dict(entries[0])
 
 
-def resolve_current_account(config, *, persist=True):
+def resolve_current_account(config, *, persist=True, allow_offline_fallback=True):
     '''返回 (login_type, account)；必要时恢复已保存账号或回退离线。'''
 
     try:
@@ -70,7 +70,7 @@ def resolve_current_account(config, *, persist=True):
                 except Exception:
                     pass
                 changed = True
-            else:
+            elif allow_offline_fallback:
                 login_type = 'offline'
                 config.set('login_type', 'offline')
                 account = {}
@@ -90,7 +90,7 @@ def resolve_current_account(config, *, persist=True):
                 account = saved
                 config.set('thirdparty_account', account)
                 changed = True
-            else:
+            elif allow_offline_fallback:
                 login_type = 'offline'
                 config.set('login_type', 'offline')
                 account = {}

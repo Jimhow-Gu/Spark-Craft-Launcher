@@ -7,6 +7,27 @@ from pathlib import Path
 os.environ["QT_OPENGL"] = "software"   # 降低 OpenGL 栈冲突风险
 
 
+def _strip_pyinstaller_temp_env():
+    """清理 PyInstaller onefile 子进程环境，避免后续进程复用旧 _MEI 临时目录。
+
+    旧启动器重新拉起自身/更新器时若继承 _PYI_* / _MEIPASS 环境变量，新
+    bootloader 可能误以为已解包而直接使用即将被删除的临时目录，表现为
+    “Failed to start embedded python interpreter!” 和临时目录删除失败。
+    """
+
+    for key in list(os.environ):
+        upper = str(key).upper()
+        if (
+            upper.startswith('_PYI_')
+            or upper.startswith('_MEIPASS')
+            or upper.startswith('PYINSTALLER_')
+        ):
+            os.environ.pop(key, None)
+
+
+_strip_pyinstaller_temp_env()
+
+
 def _media_pack_root():
     """读取已安装的可选解码组件；无效/不存在时返回 None。"""
 

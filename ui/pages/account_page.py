@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit, QScrollArea, QMessageBox, QComboBox, QFileDialog, QApplication, QMenu, QDialog, QListWidget, QListWidgetItem, QCheckBox, QToolButton, QListView, QAbstractItemView, QSizePolicy, QStylePainter, QStyleOptionComboBox, QStyle, QButtonGroup, QGraphicsOpacityEffect, QGridLayout)
 from ui.widgets.themed_checkbox import ThemedCheckBox
 from ui.widgets.login_icons import login_icon
+from ui.widgets.pill_tab_button import PillTabButton
 from ui.widgets.mc_head import render_head
 from PySide6.QtCore import (Qt, Signal, QUrl, QThread, QTimer, QSize, QObject, QEasingCurve, QEvent, QPropertyAnimation, QRectF, QPoint, Property)
 from PySide6.QtGui import (QFont, QPixmap, QPainter, QColor, QPainterPath, QImage, QAction, QIcon, QPalette, QPen)
@@ -1049,19 +1050,12 @@ class AccountPage(QWidget):
             ('offline', '离线', 'offline'),
             ('thirdparty', 'LittleSkin 登录', 'littleskin'),
         ):
-            btn = QPushButton(label)
+            btn = PillTabButton(label)
             btn.setCheckable(True)
             btn.setCursor(Qt.PointingHandCursor)
             btn.setMinimumHeight(34)
             btn.setIcon(QIcon(login_icon(icon_kind, 18)))
             btn.setIconSize(QSize(18, 18))
-            btn.setStyleSheet(
-                'QPushButton { background:transparent; color:rgba(255,255,255,0.62);'
-                ' border:none; border-radius:17px; padding:7px 20px;'
-                ' font-size:14px; font-weight:700; text-align:center; }'
-                'QPushButton:hover { background:rgba(255,255,255,0.08); }'
-                'QPushButton:checked { background:#90D9D9; color:#122828; }'
-            )
             btn.clicked.connect(
                 (lambda _checked=False, m=mode: self._on_account_tab_clicked(m))
             )

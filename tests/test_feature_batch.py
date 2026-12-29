@@ -150,6 +150,76 @@ class AccountStateTests(unittest.TestCase):
         self.assertIn('LittleSkin', args[1])
 
 
+    def test_resolve_without_offline_fallback_preserves_login_intent(self):
+        config = _FakeConfig({
+            'login_type': 'thirdparty',
+            'thirdparty_account': None,
+            'saved_accounts': [],
+        })
+        mode, account = resolve_current_account(
+            config, allow_offline_fallback=False
+        )
+        self.assertEqual(mode, 'thirdparty')
+        self.assertEqual(account, {})
+        self.assertEqual(config.get('login_type'), 'thirdparty')
+        self.assertEqual(config.saved, 0)
+
+    def test_sidebar_refresh_does_not_revert_thirdparty_click(self):
+        config = _FakeConfig({
+            'login_type': 'thirdparty',
+            'thirdparty_account': None,
+            'saved_accounts': [],
+        })
+        stub = types.SimpleNamespace(
+            config=config,
+            account_page=types.SimpleNamespace(config=config),
+            account_card=types.SimpleNamespace(
+                calls=[],
+                set_account=lambda *a, **k: stub.account_card.calls.append((a, k)),
+            ),
+        )
+        MainWindow.refresh_account_card(stub)
+        self.assertEqual(config.get('login_type'), 'thirdparty')
+        self.assertEqual(len(stub.account_card.calls), 1)
+        args, _kwargs = stub.account_card.calls[0]
+        self.assertEqual(args[0], '未登录')
+        self.assertEqual(args[1], '第三方登录')
+
+
+    def test_switch_account_mode_thirdparty_not_reverted_by_sidebar(self):
+        from ui.pages.account_page import AccountPage
+
+        config = _FakeConfig({
+            'login_type': 'offline',
+            'thirdparty_account': None,
+            'saved_accounts': [],
+        })
+        account_changed = _FakeSignal()
+        account_page = types.SimpleNamespace(
+            config=config,
+            auth=types.SimpleNamespace(get_saved_accounts=lambda: []),
+            _tp_force_refresh=False,
+            _refresh_account_info=lambda: None,
+            _refresh_microsoft_profile_async=lambda **_k: None,
+            _apply_login_section_order=lambda: None,
+            account_changed=account_changed,
+        )
+        sidebar = types.SimpleNamespace(
+            config=config,
+            account_page=account_page,
+            account_card=types.SimpleNamespace(
+                calls=[],
+                set_account=lambda *a, **k: sidebar.account_card.calls.append((a, k)),
+            ),
+        )
+        account_changed.connect(lambda: MainWindow.refresh_account_card(sidebar))
+        AccountPage._switch_account_mode(account_page, 'thirdparty')
+        self.assertEqual(config.get('login_type'), 'thirdparty')
+        self.assertIsNone(config.get('thirdparty_account'))
+        self.assertEqual(len(sidebar.account_card.calls), 1)
+        self.assertEqual(sidebar.account_card.calls[0][0][1], '第三方登录')
+
+
 class TransferStatsTests(unittest.TestCase):
     def test_tracker_reports_speed_and_never_falls_to_zero(self):
         start = 100.0
@@ -402,6 +472,52 @@ class WindowInteractionTests(unittest.TestCase):
         bar._drag_release_timer.stop()
         bar.deleteLater()
         window.deleteLater()
+
+    def test_pill_tab_button_paints_rounded_capsule(self):
+        from PySide6.QtGui import QColor, QImage
+        from ui.widgets.pill_tab_button import PillTabButton
+
+        button = PillTabButton('LittleSkin 登录')
+        button.setChecked(True)
+        button.resize(160, 34)
+        image = QImage(160, 34, QImage.Format_ARGB32)
+        image.fill(QColor('#202020'))
+        button.render(image)
+        # 胶囊四角应保留背景色，说明背景不是矩形；中心应是选中态薄荷青。
+        self.assertEqual(image.pixelColor(1, 1).name(), '#202020')
+        self.assertEqual(image.pixelColor(158, 1).name(), '#202020')
+        self.assertEqual(image.pixelColor(1, 32).name(), '#202020')
+        self.assertEqual(image.pixelColor(80, 17).name(), '#90d9d9')
+        button.deleteLater()
+
+    def test_restart_launcher_cleans_pyinstaller_env(self):
+        fake = types.SimpleNamespace(
+            _closing=False,
+            _cancel_minimize_animation=lambda: None,
+            hide=lambda: None,
+            _flush_exit_state=lambda: None,
+            shutdown_media=lambda: None,
+            show=lambda: None,
+        )
+        with patch.dict(os.environ, {
+            '_PYI_APPLICATION_HOME_DIR': r'C:\Temp\_MEI123',
+            '_PYI_ARCHIVE_FILE': r'C:\Temp\_MEI123',
+            '_MEIPASS2': r'C:\Temp\_MEI123',
+            'SCL_TEST_KEEP': '1',
+        }, clear=False), patch(
+            'core.single_instance.stop_activation_server'
+        ), patch(
+            'core.single_instance.release_single_instance'
+        ), patch('subprocess.Popen') as popen, patch(
+            'ui.main_window.taskbar_progress.shutdown'
+        ), patch('os._exit') as exit_mock:
+            MainWindow.restart_launcher(fake)
+        env = popen.call_args.kwargs.get('env') or {}
+        self.assertNotIn('_PYI_APPLICATION_HOME_DIR', env)
+        self.assertNotIn('_PYI_ARCHIVE_FILE', env)
+        self.assertNotIn('_MEIPASS2', env)
+        self.assertEqual(env.get('SCL_TEST_KEEP'), '1')
+        exit_mock.assert_called_once_with(0)
 
     def test_system_minimize_animation_fallback(self):
         from ui.widgets import minimize_animation as anim_mod
