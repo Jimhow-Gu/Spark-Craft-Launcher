@@ -486,7 +486,8 @@ def fetch_latest_release(timeout=12, prefer_onedir=None):
     chosen = _asset_priority(assets, bool(prefer_onedir))
     tag = str(data.get('tag_name') or '').strip()
     body = str(data.get('body') or '')
-    return {
+    manifest = _fetch_update_manifest(data)
+    result = {
         'tag': tag,
         'version': tag.lstrip('vV'),
         'name': str(data.get('name') or tag),
@@ -500,8 +501,30 @@ def fetch_latest_release(timeout=12, prefer_onedir=None):
         'asset_id': int((chosen or {}).get('id') or 0),
         'asset_size': int((chosen or {}).get('size') or 0),
         'asset_digest': str((chosen or {}).get('digest') or ''),
-        'update_manifest': _fetch_update_manifest(data),
+        'update_manifest': manifest,
     }
+    if isinstance(manifest, dict):
+        # Release 正文的 DLL BUILD 偶尔会忘记同步；以 update.json 里的
+        # kernel 版本/构建号兜底，避免旧客户端把新版本误判为已是最新。
+        try:
+            manifest_dll = int(manifest.get('latest_dll_build') or 0)
+        except (TypeError, ValueError):
+            manifest_dll = 0
+        kernel = manifest.get('kernel')
+        kernel_version = ''
+        if isinstance(kernel, dict):
+            kernel_version = str(kernel.get('version') or '').strip()
+            match = re.search(r'DLL(\d+)', kernel_version, re.I)
+            if match:
+                manifest_dll = max(manifest_dll, int(match.group(1)))
+        if manifest_dll > int(result.get('dll_build') or 0):
+            result['dll_build'] = manifest_dll
+        if kernel_version:
+            parsed_version = re.sub(r'\.?DLL\d+$', '', kernel_version, flags=re.I).strip()
+            if parsed_version and is_newer(parsed_version, result['version']):
+                result['version'] = parsed_version
+                result['tag'] = f'V{parsed_version}'
+    return result
 
 
 _LAST_UPDATE_MANIFEST = None
