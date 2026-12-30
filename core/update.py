@@ -188,9 +188,46 @@ def _kernel_manifest_info(manifest):
     }
 
 
+def _info_with_manifest_kernel(info):
+    """用 update.json 的 kernel 版本/构建号补全 Release 正文缺失的 dll_build。"""
+    out = dict(info or {})
+    if not isinstance(out, dict):
+        return out
+    manifest = out.get('update_manifest')
+    if not isinstance(manifest, dict):
+        manifest = _LAST_UPDATE_MANIFEST
+    if not isinstance(manifest, dict):
+        return out
+    try:
+        manifest_dll = int(manifest.get('latest_dll_build') or 0)
+    except (TypeError, ValueError):
+        manifest_dll = 0
+    kernel = manifest.get('kernel')
+    kernel_version = ''
+    if isinstance(kernel, dict):
+        kernel_version = str(kernel.get('version') or '').strip()
+        match = re.search(r'DLL(\d+)', kernel_version, re.I)
+        if match:
+            manifest_dll = max(manifest_dll, int(match.group(1)))
+    try:
+        current_dll = int(out.get('dll_build') or 0)
+    except (TypeError, ValueError):
+        current_dll = 0
+    if manifest_dll > current_dll:
+        out['dll_build'] = manifest_dll
+    if kernel_version:
+        parsed = re.sub(r'\.?DLL\d+$', '', kernel_version, flags=re.I).strip()
+        current_version = str(out.get('version') or out.get('tag') or '').lstrip('vV')
+        if parsed and is_newer(parsed, current_version):
+            out['version'] = parsed
+            out['tag'] = f'V{parsed}'
+    return out
+
+
 def _kernel_update_kind(info, current=CURRENT_VERSION, current_dll=EXECUTABLE_BUILD):
     if not isinstance(info, dict):
         return 'none'
+    info = _info_with_manifest_kernel(info)
     latest = str(info.get('version') or info.get('tag') or '').strip()
     if not latest:
         return 'none'
@@ -235,6 +272,7 @@ def select_update_channel(info_or_version=None, current_version=None,
         result['kind'] = 'kernel_patch'
         return result
     if isinstance(info, dict):
+        info = _info_with_manifest_kernel(info)
         kind = _kernel_update_kind(info, current_version or CURRENT_VERSION, current_dll)
         if kind != 'none':
             return {
@@ -305,6 +343,7 @@ def update_kind(info, current=CURRENT_VERSION, current_dll=EXECUTABLE_BUILD):
 
     if not isinstance(info, dict):
         return 'none'
+    info = _info_with_manifest_kernel(info)
     latest = str(info.get('version') or info.get('tag') or '').strip()
     if latest and is_newer(latest, current):
         return 'version'
