@@ -166,7 +166,11 @@ class VersionDisplay(QFrame):
 
 class VersionItemWidget(QWidget):
     version_selected = Signal(str)
-    TYPE_LABELS = {'release': '正式版', 'snapshot': '快照版', 'old_beta': '旧版 Beta', 'old_alpha': '旧版 Alpha'}
+    TYPE_LABELS = {
+        'release': '正式版', 'snapshot': '快照版',
+        'old_beta': '旧版 Beta', 'old_alpha': '旧版 Alpha',
+        'beta': '旧版 Beta', 'alpha': '旧版 Alpha', 'unknown': '正式版',
+    }
     LOADER_LABELS = {'fabric': 'Fabric', 'forge': 'Forge', 'neoforge': 'NeoForge', 'quilt': 'Quilt', 'optifine': 'OptiFine'}
     def __init__(self, version_id, version_type, is_favorited, loader='', parent=None):
         super().__init__(parent)
@@ -185,13 +189,27 @@ class VersionItemWidget(QWidget):
         if self.home_page is not None:
             try:
                 mc_dir = self.home_page.config.get_mc_dir()
-                return version_description(
+                text = str(version_description(
                     mc_dir, self.version_id, self.home_page.config,
                     self.version_type, self.loader,
-                )
+                ) or '').strip()
+                if text:
+                    if text.startswith('未知 '):
+                        text = '正式版 ' + text[3:]
+                    return text
             except Exception:
                 pass
-        return f'{self.TYPE_LABELS.get(str(self.version_type or "").lower(), "未知")} {self.version_id}'
+        key = str(self.version_type or '').strip().lower()
+        if key not in self.TYPE_LABELS:
+            if 'snapshot' in key:
+                key = 'snapshot'
+            elif 'beta' in key:
+                key = 'old_beta'
+            elif 'alpha' in key:
+                key = 'old_alpha'
+            else:
+                key = 'release'
+        return f'{self.TYPE_LABELS.get(key, "正式版")} {self.version_id}'
 
     def _init_ui(self):
         layout = QHBoxLayout(self)

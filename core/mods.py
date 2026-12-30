@@ -291,116 +291,155 @@ class ModrinthSource(BaseSource):
                 idents.append(candidate)
         if not idents:
             return []
-        params = {'limit': 100}
-        # Modrinth /version 接口支持 JSON 数组形式的 game_versions/loaders
-        # 过滤；请求时带上可以显著减少大项目的翻页数量。
-        if str(mc_version or '').strip():
-            params['game_versions'] = json.dumps([str(mc_version).strip()])
-        if str(loader or '').strip():
-            params['loaders'] = json.dumps([str(loader).strip().lower()])
-        data = None
-        last_error = None
-        ident = idents[0]
-        for candidate in idents:
-            try:
-                data = self._get_json(
-                    f'{MODRINTH_API}/project/{quote(candidate)}/version',
-                    params=dict(params, offset=0),
-                )
-                ident = candidate
-                break
-            except DownloadError as exc:
-                last_error = exc
-                continue
-        if data is None:
-            if last_error is not None:
-                raise last_error
-            return []
-        if not isinstance(data, list):
-            return []
-        if not data:
-            return []
-        all_versions = list(data)
-        # 大项目（如 Fabric API 1251 个版本）需要多次翻页。按 6 页一批并发，
-        # 避免顺序请求十几页时“正在加载文件列表”长时间停在 90%。
-        if len(data) >= 100:
-            def _fetch_pages(offsets):
-                def _fetch_page(offset):
-                    page_source = type(self)()
-                    try:
-                        page_source._preferred_target = getattr(
-                            self, '_preferred_target', ''
-                        )
-                        return offset, page_source._get_json(
-                            f'{MODRINTH_API}/project/{quote(ident)}/version',
-                            params=dict(params, offset=offset),
-                        )
-                    except Exception:
-                        return offset, None
-                    finally:
-                        try:
-                            page_source.http.close()
-                        except Exception:
-                            pass
-
-                if not offsets:
-                    return {}
-                with ThreadPoolExecutor(
-                    max_workers=min(6, len(offsets))
-                ) as pool:
-                    return dict(pool.map(_fetch_page, offsets))
-
-            offset = 100
-            page_limit = 5000
-            while offset < page_limit:
-                batch = list(range(
-                    offset, min(page_limit, offset + 600), 100
-                ))
-                pages_by_offset = _fetch_pages(batch)
-                missing = [
-                    item for item in batch
-                    if pages_by_offset.get(item) is None
-                ]
-                if missing:
-                    pages_by_offset.update(_fetch_pages(missing))
-                stop = False
-                for item in batch:
-                    page = pages_by_offset.get(item)
-                    if not isinstance(page, list) or not page:
-                        stop = True
-                        break
-                    all_versions.extend(page)
-                    if len(page) < 100:
-                        stop = True
-                        break
-                if stop:
-                    break
-                offset += 600
-        data = all_versions
-        files = []
         wanted_mc = str(mc_version or '').strip()
         wanted_loader = str(loader or '').strip().lower()
-        for version in data:
-            if not isinstance(version, dict):
-                continue
-            # 服务端/镜像偶尔忽略过滤参数，这里再按结果字段兜底过滤。
-            if wanted_mc and wanted_mc not in [
-                str(v).strip() for v in (version.get('game_versions') or [])
-            ]:
-                continue
-            if wanted_loader and wanted_loader not in [
-                str(v).strip().lower() for v in (version.get('loaders') or [])
-            ]:
-                continue
-            vfiles = version.get('files') or []
-            if not vfiles:
-                continue
-            primary = next((f for f in vfiles if f.get('primary')), vfiles[0])
-            if not isinstance(primary, dict):
-                continue
-            hashes = primary.get('hashes') or {}
-            files.append(ModFile(source=self.name, project_id=project.project_id, file_id=str(version.get('id') or ''), filename=primary.get('filename') or f'{project.slug}.jar', display_name=version.get('version_number') or primary.get('filename') or '', download_url=primary.get('url') or '', size=int(primary.get('size') or 0), date=_fmt_date(version.get('date_published') or ''), release_type=version.get('version_type') or 'release', game_versions=version.get('game_versions') or [], loaders=version.get('loaders') or [], sha1=hashes.get('sha1') or '', sha512=hashes.get('sha512') or '', dependencies=version.get('dependencies') or []))
-        files.sort(key=(lambda f: (f.date or '', _release_rank(f.release_type))), reverse=True)
+        base_params = {'limit': 100}
+
+        def _fetch_all(extra_params):
+            params = dict(base_params)
+            params.update(extra_params or {})
+            data = None
+            last_error = None
+            ident = idents[0]
+            for candidate in idents:
+                try:
+                    data = self._get_json(
+                        f'{MODRINTH_API}/project/{quote(candidate)}/version',
+                        params=dict(params, offset=0),
+                    )
+                    ident = candidate
+                    break
+                except DownloadError as exc:
+                    last_error = exc
+                    continue
+            if data is None:
+                if last_error is not None:
+                    raise last_error
+                return []
+            if not isinstance(data, list) or not data:
+                return []
+            all_versions = list(data)
+            # 大项目（如 Fabric API 1251 个版本）需要多次翻页。按 6 页一批并发，
+            # 避免顺序请求十几页时“正在加载文件列表”长时间停在 90%。
+            if len(data) >= 100:
+                def _fetch_pages(offsets):
+                    def _fetch_page(offset):
+                        page_source = type(self)()
+                        try:
+                            page_source._preferred_target = getattr(
+                                self, '_preferred_target', ''
+                            )
+                            return offset, page_source._get_json(
+                                f'{MODRINTH_API}/project/{quote(ident)}/version',
+                                params=dict(params, offset=offset),
+                            )
+                        except Exception:
+                            return offset, None
+                        finally:
+                            try:
+                                page_source.http.close()
+                            except Exception:
+                                pass
+
+                    if not offsets:
+                        return {}
+                    with ThreadPoolExecutor(
+                        max_workers=min(6, len(offsets))
+                    ) as pool:
+                        return dict(pool.map(_fetch_page, offsets))
+
+                offset = 100
+                page_limit = 5000
+                while offset < page_limit:
+                    batch = list(range(
+                        offset, min(page_limit, offset + 600), 100
+                    ))
+                    pages_by_offset = _fetch_pages(batch)
+                    missing = [
+                        item for item in batch
+                        if pages_by_offset.get(item) is None
+                    ]
+                    if missing:
+                        pages_by_offset.update(_fetch_pages(missing))
+                    stop = False
+                    for item in batch:
+                        page = pages_by_offset.get(item)
+                        if not isinstance(page, list) or not page:
+                            stop = True
+                            break
+                        all_versions.extend(page)
+                        if len(page) < 100:
+                            stop = True
+                            break
+                    if stop:
+                        break
+                    offset += 600
+            return all_versions
+
+        def _parse_files(versions, strict):
+            result = []
+            for version in versions:
+                if not isinstance(version, dict):
+                    continue
+                # 服务端/镜像偶尔忽略过滤参数，严格模式再按字段兜底过滤。
+                if strict and wanted_mc and wanted_mc not in [
+                    str(v).strip() for v in (version.get('game_versions') or [])
+                ]:
+                    continue
+                if strict and wanted_loader and wanted_loader not in [
+                    str(v).strip().lower() for v in (version.get('loaders') or [])
+                ]:
+                    continue
+                vfiles = version.get('files') or []
+                if not vfiles:
+                    continue
+                primary = next(
+                    (f for f in vfiles if isinstance(f, dict) and f.get('primary')),
+                    vfiles[0],
+                )
+                if not isinstance(primary, dict):
+                    continue
+                hashes = primary.get('hashes') or {}
+                result.append(ModFile(
+                    source=self.name,
+                    project_id=project.project_id,
+                    file_id=str(version.get('id') or ''),
+                    filename=primary.get('filename') or f'{project.slug}.jar',
+                    display_name=version.get('version_number') or primary.get('filename') or '',
+                    download_url=primary.get('url') or '',
+                    size=int(primary.get('size') or 0),
+                    date=_fmt_date(version.get('date_published') or ''),
+                    release_type=version.get('version_type') or 'release',
+                    game_versions=version.get('game_versions') or [],
+                    loaders=version.get('loaders') or [],
+                    sha1=hashes.get('sha1') or '',
+                    sha512=hashes.get('sha512') or '',
+                    dependencies=version.get('dependencies') or [],
+                ))
+            result.sort(
+                key=(lambda f: (f.date or '', _release_rank(f.release_type))),
+                reverse=True,
+            )
+            return result
+
+        filter_params = {}
+        if wanted_mc:
+            # Modrinth /version 接口支持 JSON 数组形式的 game_versions/loaders
+            # 过滤；请求时带上可以显著减少大项目的翻页数量。
+            filter_params['game_versions'] = json.dumps([wanted_mc])
+        if wanted_loader:
+            filter_params['loaders'] = json.dumps([wanted_loader])
+        data = _fetch_all(filter_params)
+        files = _parse_files(data, strict=bool(filter_params))
+        if not files and filter_params:
+            # 当前游戏版本/加载器没有精确匹配时，回退拉取全部版本，
+            # 让文件页仍能按其他版本分组展示并允许用户手动选择，
+            # 避免直接显示“没有可用文件/一个也不显示”。
+            try:
+                fallback_data = _fetch_all({})
+                files = _parse_files(fallback_data, strict=False)
+            except Exception:
+                files = []
         return files
 
     def get_project(self, project_id):

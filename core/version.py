@@ -442,9 +442,18 @@ class VersionManager:
                         if key in hint:
                             loader = key
                             break
-                vtype = str(data.get('type') or 'release')
-                if vtype.lower() == 'unknown':
-                    vtype = 'release'
+                vtype = str(data.get('type') or 'release').strip().lower()
+                if vtype not in ('release', 'snapshot', 'old_beta', 'old_alpha'):
+                    if 'snapshot' in vtype or vtype.startswith('snap'):
+                        vtype = 'snapshot'
+                    elif 'beta' in vtype:
+                        vtype = 'old_beta'
+                    elif 'alpha' in vtype:
+                        vtype = 'old_alpha'
+                    else:
+                        # 缺失/unknown/第三方安装器写入的自定义类型统一按正式版显示，
+                        # 避免启动页出现“未知版本”。
+                        vtype = 'release'
                 lower_name = name.lower()
                 modded = (
                     bool(loader)

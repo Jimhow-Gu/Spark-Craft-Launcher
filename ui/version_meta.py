@@ -15,6 +15,9 @@ TYPE_LABELS = {
     'snapshot': '快照版',
     'old_beta': '旧版 Beta',
     'old_alpha': '旧版 Alpha',
+    'beta': '旧版 Beta',
+    'alpha': '旧版 Alpha',
+    'unknown': '正式版',
 }
 LOADER_LABELS = {
     'fabric': 'Fabric',
@@ -158,10 +161,17 @@ def version_description(mc_dir, version_id, config=None, version_type='', loader
                     break
     if active_loader == 'forge' and loader_version.startswith(base + '-'):
         loader_version = loader_version[len(base) + 1:]
-    type_key = str(version_type or data.get('type') or '').lower()
-    if type_key in ('', 'unknown'):
-        type_key = 'release'
-    text = f'{TYPE_LABELS.get(type_key, "未知")} {base}'
+    type_key = str(version_type or data.get('type') or '').strip().lower()
+    if type_key not in TYPE_LABELS:
+        if 'snapshot' in type_key:
+            type_key = 'snapshot'
+        elif 'beta' in type_key:
+            type_key = 'old_beta'
+        elif 'alpha' in type_key:
+            type_key = 'old_alpha'
+        else:
+            type_key = 'release'
+    text = f'{TYPE_LABELS.get(type_key, "正式版")} {base or version_id}'
     if active_loader:
         loader_label = LOADER_LABELS.get(active_loader, active_loader)
         text += f', {loader_label} {loader_version}'.rstrip()

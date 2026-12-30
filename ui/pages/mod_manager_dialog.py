@@ -379,11 +379,15 @@ class ModUpdateDownloadWorker(QThread):
                     f'{info.get("name") or old_path.name}'
                 )
 
+                last_progress = [0.0]
                 def on_download(done_bytes, total_bytes, idx=index):
                     fraction = float(done_bytes) / float(total_bytes) if total_bytes else 0.0
-                    self.progress.emit(
-                        int((idx + max(0.0, min(1.0, fraction))) * 100 / total_items)
-                    )
+                    now = time.monotonic()
+                    if (total_bytes and done_bytes >= total_bytes) or now - last_progress[0] >= 0.1:
+                        last_progress[0] = now
+                        self.progress.emit(
+                            int((idx + max(0.0, min(1.0, fraction))) * 100 / total_items)
+                        )
 
                 ok = False
                 last_error = ''

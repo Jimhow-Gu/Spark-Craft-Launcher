@@ -5,15 +5,18 @@
 '''
 
 from __future__ import annotations
+import hashlib
 import html
 import json
 import logging
 import math
+import os
 import re
 import threading
 import time
 import weakref
 from collections import OrderedDict, deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
@@ -383,8 +386,14 @@ class DownloadWorker(QThread):
                     return
                 label = 'Modrinth 加速节点' if 'cdn.modrinth.com' in url or 'cdn-raw.modrinth.com' in url else '下载源'
                 self.status.emit(f'正在通过{label}下载 {self.dest.name}...')
+                last_emit = [0.0]
                 def progress(done, total):
-                    self.progress.emit(int(done), int(total))
+                    # 下载线程回调非常密集，节流到约 12fps，避免信号风暴
+                    # 让主界面进度条/文字更新一顿一顿。
+                    now = time.monotonic()
+                    if (total and done >= total) or now - last_emit[0] >= 0.08:
+                        last_emit[0] = now
+                        self.progress.emit(int(done), int(total))
                 try:
                     http.download(
                         url, self.dest,
@@ -462,55 +471,103 @@ class CategoriesWorker(QThread):
 
 
 class IconLoader(QObject):
+    """社区资源图标加载器：本地磁盘缓存优先，后台并发拉取，主线程解码。"""
     ready = Signal(str, QPixmap)
-    _fallback_ready = Signal(str, bytes)
-    _fallback_failed = Signal(str)
+    _icon_loaded = Signal(str, bytes)
+    _icon_failed = Signal(str)
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._manager = QNetworkAccessManager(self)
-        self._fallback_ready.connect(self._on_fallback_ready)
-        self._fallback_failed.connect(self._on_fallback_failed)
-        self._fallback_active = set()
-        try:
-            cache_dir = scl_dir() / 'icon_cache'
-            cache_dir.mkdir(parents=True, exist_ok=True)
-            cache = QNetworkDiskCache(self)
-            cache.setCacheDirectory(str(cache_dir))
-            cache.setMaximumCacheSize(125829120)
-            self._manager.setCache(cache)
-        except Exception:
-            pass
+        self._icon_loaded.connect(self._on_loaded)
+        self._icon_failed.connect(self._on_failed)
         self._cache = OrderedDict()
         self._queue = deque()
         self._queued = set()
         self._active = set()
-        self._replies = {}
-        self._max_active = 8
-        self._fallback_max = 4
-        self._cache_limit = 160
+        self._failed_urls = set()
+        self._lock = threading.Lock()
+        self._max_active = 10
+        self._cache_limit = 300
         self._enabled = True
+        self._executor = None
+        self._thread_local = threading.local()
+        self._disk_dir = None
+        try:
+            disk_dir = scl_dir() / 'icon_cache' / 'community_icons'
+            disk_dir.mkdir(parents=True, exist_ok=True)
+            self._disk_dir = disk_dir
+        except Exception:
+            self._disk_dir = None
+
+    def _disk_path(self, url):
+        if self._disk_dir is None or not url:
+            return None
+        digest = hashlib.sha1(str(url).encode('utf-8', 'ignore')).hexdigest()
+        return self._disk_dir / f'{digest}.img'
+
+    def _put_cache(self, url, pix):
+        if not url or pix is None or pix.isNull():
+            return
+        self._cache[url] = pix
+        self._cache.move_to_end(url)
+        while len(self._cache) > self._cache_limit:
+            self._cache.popitem(last=False)
 
     def set_enabled(self, enabled):
-        self._enabled = enabled
-        if enabled:
+        self._enabled = bool(enabled)
+        if self._enabled:
+            self._failed_urls.clear()
+            self._ensure_executor()
             self._process()
             return
-        self._queue.clear()
-        self._queued.clear()
+        with self._lock:
+            self._queue.clear()
+            self._queued.clear()
 
     def cached(self, url):
-        if url in self._cache:
+        if not url:
+            return None
+        pix = self._cache.get(url)
+        if pix is not None:
             self._cache.move_to_end(url)
-            return self._cache[url]
+            return pix
+        path = self._disk_path(url)
+        if path is not None:
+            try:
+                data = path.read_bytes()
+            except OSError:
+                data = b''
+            if data:
+                pix = QPixmap()
+                if pix.loadFromData(data) and not pix.isNull():
+                    scaled = pix.scaled(
+                        64, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                    )
+                    self._put_cache(url, scaled)
+                    return scaled
+        return None
 
     def request(self, url):
         if not url or not self._enabled:
             return
         if url in self._cache or url in self._queued or url in self._active:
             return
+        if url in self._failed_urls:
+            return
+        pix = self.cached(url)
+        if pix is not None:
+            self.ready.emit(url, pix)
+            return
         self._queue.append(url)
         self._queued.add(url)
         self._process()
+
+    def _ensure_executor(self):
+        if self._executor is None:
+            self._executor = ThreadPoolExecutor(
+                max_workers=self._max_active,
+                thread_name_prefix='scl-icon',
+            )
 
     def _process(self):
         while self._enabled and self._queue and len(self._active) < self._max_active:
@@ -519,111 +576,84 @@ class IconLoader(QObject):
             if url in self._cache or url in self._active:
                 continue
             self._active.add(url)
-            req = QNetworkRequest(QUrl(url))
-            req.setRawHeader(b'User-Agent', b'PMGL-Launcher/1.1')
             try:
-                req.setAttribute(QNetworkRequest.Attribute.CacheLoadControlAttribute, QNetworkRequest.CacheLoadControl.PreferCache)
-                req.setAttribute(QNetworkRequest.Attribute.CacheSaveControlAttribute, True)
-                req.setPriority(QNetworkRequest.Priority.HighPriority)
-                req.setTransferTimeout(6000)
+                self._ensure_executor()
+                self._executor.submit(self._fetch, url)
             except Exception:
-                pass
-            reply = self._manager.get(req)
-            try:
-                if not bool(ConfigManager().get('verify_ssl', True)):
-                    reply.sslErrors.connect(
-                        lambda _errors, r=reply: r.ignoreSslErrors()
-                    )
-            except Exception:
-                pass
-            self._replies[reply] = url
-            reply.finished.connect((lambda r=reply: self._on_finished(r)))
-            if self._enabled and self._queue:
-                pass
+                self._active.discard(url)
+                self._queue.appendleft(url)
+                self._queued.add(url)
+                break
 
-    def _on_finished(self, reply):
-        url = self._replies.pop(reply, None)
-        if url:
-            self._active.discard(url)
-        ok = False
-        try:
-            if reply.error() == QNetworkReply.NoError:
-                data = reply.readAll()
-                pix = QPixmap()
-                if pix.loadFromData(data) and not pix.isNull() and url:
-                    scaled = pix.scaled(64, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-                    self._cache[url] = scaled
-                    while len(self._cache) > self._cache_limit:
-                        self._cache.popitem(last=False)
-                    self.ready.emit(url, scaled)
-                    ok = True
-            if not ok and self._enabled and url:
-                self._start_fallback(url)
-        except RuntimeError:
-            pass
-        finally:
-            reply.deleteLater()
-            self._process()
+    def _http(self):
+        http = getattr(self._thread_local, 'http', None)
+        if http is None:
+            http = net.HttpClient(timeout=5, retries=1)
+            self._thread_local.http = http
+        return http
 
-    def _start_fallback(self, url):
-        if not url or not self._enabled or url in self._fallback_active:
-            return
-        # 图标 CDN 失败时不要无限开线程；社区页几十个图标同时回退会卡主界面。
-        if len(self._fallback_active) >= self._fallback_max:
-            return
-        self._fallback_active.add(url)
-        threading.Thread(target=self._fetch_fallback, args=(url,), daemon=True).start()
-
-    def _fetch_fallback(self, url):
+    def _fetch(self, url):
         data = b''
         try:
-            http = net.HttpClient(timeout=8, retries=1)
-            try:
-                response = http.get(url)
-                if response.status_code < 400:
-                    data = response.content or b''
-            finally:
-                http.close()
+            http = self._http()
+            response = http.get(url)
+            if getattr(response, 'status_code', 500) < 400:
+                content = response.content or b''
+                if 0 < len(content) <= 4 * 1024 * 1024:
+                    data = content
         except Exception:
             data = b''
         if data:
+            path = self._disk_path(url)
+            if path is not None:
+                try:
+                    tmp = path.with_name(path.name + '.tmp')
+                    tmp.write_bytes(data)
+                    os.replace(tmp, path)
+                except OSError:
+                    pass
             try:
-                self._fallback_ready.emit(url, data)
+                self._icon_loaded.emit(url, data)
             except RuntimeError:
                 pass
         else:
             try:
-                self._fallback_failed.emit(url)
+                self._icon_failed.emit(url)
             except RuntimeError:
                 pass
 
-    def _on_fallback_ready(self, url, data):
-        self._fallback_active.discard(url)
-        if not self._enabled:
-            return
+    def _on_loaded(self, url, data):
+        self._active.discard(url)
         pix = QPixmap()
-        if not pix.loadFromData(data) or pix.isNull():
-            return
-        scaled = pix.scaled(64, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        self._cache[url] = scaled
-        while len(self._cache) > self._cache_limit:
-            self._cache.popitem(last=False)
-        self.ready.emit(url, scaled)
+        if pix.loadFromData(data) and not pix.isNull():
+            scaled = pix.scaled(
+                64, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation
+            )
+            self._put_cache(url, scaled)
+            self._failed_urls.discard(url)
+            if self._enabled:
+                self.ready.emit(url, scaled)
+        else:
+            self._failed_urls.add(url)
+        self._process()
 
-    def _on_fallback_failed(self, url):
-        self._fallback_active.discard(url)
+    def _on_failed(self, url):
+        self._active.discard(url)
+        self._failed_urls.add(url)
+        self._process()
 
     def stop(self):
         self._enabled = False
-        self._queue.clear()
-        self._queued.clear()
-        for reply in list(self._replies.keys()):
+        with self._lock:
+            self._queue.clear()
+            self._queued.clear()
+        executor = self._executor
+        self._executor = None
+        if executor is not None:
             try:
-                reply.abort()
-                reply.deleteLater()
-            except RuntimeError:
-                continue
-        self._replies.clear()
+                executor.shutdown(wait=False, cancel_futures=True)
+            except Exception:
+                pass
         self._active.clear()
 
 
@@ -1158,7 +1188,7 @@ class FileRow(QWidget):
         self._refresh_title()
         box.addWidget(self.title)
         versions = ', '.join(mod_file.game_versions[:6])
-        meta = f'{mod_file.display_name or detail_title}  ·  {detail_title}  ·  {mod_file.release_type}  ·  {versions or "版本未知"}'
+        meta = f'{mod_file.display_name or detail_title}  ·  {detail_title}  ·  {mod_file.release_type}  ·  {versions or "未标注版本"}'
         if mod_file.date:
             meta += f'  ·  {mod_file.date}'
         if mod_file.size:
@@ -1635,7 +1665,7 @@ class ProjectFilesDialog(QDialog):
             text = str(value or '').strip()
             if text and text.lower() not in cls._LOADER_TOKENS:
                 return text
-        return '未知版本'
+        return '其他版本'
 
 
     def _file_supports_target(self, file):
@@ -1707,7 +1737,7 @@ class ProjectFilesDialog(QDialog):
         return len(self._LOADER_SECTION_ORDER)
 
     def _loader_section_title(self, loader_key, mc_key) -> str:
-        known = str(mc_key or '').strip() not in ('', '未知版本')
+        known = str(mc_key or '').strip() not in ('', '未知版本', '其他版本')
         if not loader_key:
             return f'Minecraft {mc_key}' if known else 'Minecraft'
         names = ' / '.join(
@@ -1756,20 +1786,31 @@ class ProjectFilesDialog(QDialog):
             pass
         # Modrinth 的数据包项目会同时返回 .jar（Mod）和 .zip（数据包）
         # 版本；按项目类型过滤，避免把 .jar 放进 world/datapacks。
-        filtered = []
+        type_filtered = []
         last_pump = time.monotonic()
         for file in files or []:
-            if (
-                self._file_matches_project_type(
-                    getattr(file, 'filename', ''), self.project_type
-                )
-                and self._file_matches_loader(file)
+            if self._file_matches_project_type(
+                getattr(file, 'filename', ''), self.project_type
             ):
-                filtered.append(file)
+                type_filtered.append(file)
             if time.monotonic() - last_pump >= 0.025:
                 pump_window_events(self)
                 last_pump = time.monotonic()
-        files = filtered
+        target_version = self._files_mc_version
+        loader_mismatch = False
+        if type_filtered and str(self._files_loader or '').strip():
+            matching_version_files = [
+                file for file in type_filtered
+                if not target_version
+                or target_version in self._mc_versions(file)
+            ]
+            check_files = matching_version_files or type_filtered
+            loader_mismatch = not any(
+                self._file_matches_loader(file) for file in check_files
+            )
+        # 始终保留所有版本/加载器文件，由分组和提示引导用户手动选择，
+        # 避免当前版本或加载器没有精确匹配时一个也不显示。
+        files = type_filtered
         self._files = files or []
         self.retry_btn.hide()
         self.download_btn.setEnabled(False)
@@ -1842,8 +1883,16 @@ class ProjectFilesDialog(QDialog):
         if not is_modpack and target_version and not compatible:
             self.warning_label.setText(f'此 Mod 与当前游戏版本 {target_version} 不适配。\n你仍然可以在下方选择其他游戏版本的 Mod 文件手动安装。')
             self.warning_label.show()
+        elif not is_modpack and loader_mismatch:
+            self.warning_label.setText(
+                f'当前加载器 {self._files_loader} 没有精确匹配的文件。\n'
+                f'你仍然可以在下方选择其他加载器版本的文件手动安装。'
+            )
+            self.warning_label.show()
         else:
             self.warning_label.hide()
+        if loader_mismatch:
+            compatible = False
         keys = list(groups.keys())
         # 先按加载器固定顺序，再按 Minecraft 版本倒序（稳定排序，互不覆盖）。
         keys.sort(key=lambda item: self._loader_section_rank(item[1]))
@@ -1901,6 +1950,17 @@ class ProjectFilesDialog(QDialog):
                 )
             self.groups_layout.addWidget(section)
         self.groups_layout.addStretch(1)
+        if self.project_type == 'mod':
+            preview_file = None
+            if preferred_key is not None and groups.get(preferred_key):
+                preview_file = groups[preferred_key][0]
+            elif keys and groups.get(keys[0]):
+                preview_file = groups[keys[0]][0]
+            if preview_file is not None:
+                try:
+                    self._show_dependencies(preview_file)
+                except Exception:
+                    logger.warning('自动显示前置模组失败', exc_info=True)
         self.download_btn.setEnabled(False)
         if is_modpack:
             self.status_label.setText(f'共 {len(files)} 个整合包版本；请选择文件后继续')
@@ -2043,7 +2103,18 @@ class ProjectFilesDialog(QDialog):
             self.dep_title.setText(f'前置与可选模组（{counts}）· 正在加载...')
             self._dep_generation += 1
             gen = self._dep_generation
-            worker = DependencyInfoWorker(gen, self.project.source, missing)
+            source_name = str(
+                getattr(self, '_source_name', '')
+                or getattr(self.project, 'source', '')
+                or 'Modrinth'
+            ).strip()
+            if source_name.lower() in ('all', '全部', '全部来源', ''):
+                source_name = str(
+                    getattr(self, 'preferred_source', '')
+                    or getattr(self.project, 'source', '')
+                    or 'Modrinth'
+                ).strip() or 'Modrinth'
+            worker = DependencyInfoWorker(gen, source_name, missing)
             worker.done.connect(self._on_dep_info)
             worker.finished.connect(worker.deleteLater)
             worker.finished.connect((lambda w=worker: self._dep_workers.discard(w)))
@@ -2197,6 +2268,11 @@ class ProjectFilesDialog(QDialog):
         if mod_file is None or not getattr(mod_file, 'download_url', ''):
             QMessageBox.warning(self, '无法下载', '该文件没有下载地址')
             return
+        try:
+            self._show_dependencies(mod_file)
+            QApplication.processEvents()
+        except Exception:
+            pass
         self._save_dialog_open = True
         try:
             dest = self._choose_save_file(mod_file)

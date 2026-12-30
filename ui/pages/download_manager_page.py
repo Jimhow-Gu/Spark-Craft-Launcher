@@ -356,10 +356,13 @@ class DownloadManagerPage(QWidget):
             snapshot = self.manager.snapshot()
             self.total_label.setText(f'{float(snapshot.get("percent", 0)):.2f} %')
             self.speed_label.setText(snapshot.get('speed') or '0 B/s')
-            remaining = str(snapshot.get('remaining', '') or '')
-            if remaining and remaining != '0':
+            remaining = str(snapshot.get('remaining', '') or '').strip()
+            if remaining and remaining not in ('0', '0 秒'):
+                # 有剩余时间时标题显示“剩余时间”，没有 ETA 才显示剩余步骤/文件数。
+                self.remaining_title.setText('剩余时间')
                 self.remaining_label.setText(remaining)
             else:
+                self.remaining_title.setText('剩余文件')
                 pending_steps = sum(
                     (1 for task in active for step in task.get('steps', [])
                      if step.get('state') in ('pending', 'active'))
@@ -373,6 +376,7 @@ class DownloadManagerPage(QWidget):
             )
         else:
             self.total_label.setText('0.00 %')
+        self.remaining_title.setText('剩余文件')
         self.speed_label.setText('0 B/s')
         self.remaining_label.setText('0')
 

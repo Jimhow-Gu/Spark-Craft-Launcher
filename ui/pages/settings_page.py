@@ -1502,7 +1502,7 @@ class SettingsPage(QWidget):
         if path and Path(path).is_file():
             self.config.set('java_path', path, auto_save=False)
             save_config_or_notify(self.config, self)
-            ver = '未知版本'
+            ver = ''
             try:
                 path_key = os.path.normcase(os.path.abspath(path))
                 for v, p in self._cached_java_list:
@@ -1511,9 +1511,16 @@ class SettingsPage(QWidget):
                         break
             except Exception:
                 pass
-            self.java_status.setText(
-                f'✅ 已选择: Java {launch.pretty_java_version(ver)}'
-            )
+            if not ver:
+                try:
+                    ver = launch.LaunchManager()._get_java_version(path) or ''
+                except Exception:
+                    ver = ''
+            if ver:
+                text = f'✅ 已选择: Java {launch.pretty_java_version(ver)}'
+            else:
+                text = '✅ 已选择自定义 Java'
+            self.java_status.setText(text)
             self.java_status.setStyleSheet('color: #4ade80; font-size: 12px;')
             self._sync_advanced_java()
             self.settings_changed.emit()

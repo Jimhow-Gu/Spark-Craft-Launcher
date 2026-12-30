@@ -1107,7 +1107,7 @@ class VersionPage(QWidget):
             data = json.loads((version_dir / f'{new_id}.json').read_text(encoding='utf-8'))
         except (OSError, ValueError):
             pass
-        version_type = str(data.get('type') or 'unknown')
+        version_type = str(data.get('type') or 'release')
         loader = version_core.detect_version_loader(new_id, data, version_dir)
         item = self._make_installed_item(new_id, version_type, loader)
         self._insert_installed_item(item, new_id)

@@ -123,6 +123,7 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 - 发布端与客户端：`scl_patcher.py` 支持 `build-hotfix`/`build-modules`/`verify`；`update.json` 升级 schema 2 三通道（hotfix > modules > kernel patch > full），待应用包写 `SCL/state/pending`；支持 `boot_ok`、`crash_count`、`backup`、`reject.list`、安全模式与三层版本显示（如 `DLL14.h1.c1`）；崩溃日志记录 kernel/modules/hotfix、异常类型、最后 15 帧与触发页。
 - 任务栏修复：无边框窗口补充 `WS_MINIMIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU` 原生样式位，`nativeEvent` 增加 `SC_RESTORE`，`showEvent` 仅在首次显示或从最小化恢复时置前。
 - 体积：exe 27,217,521 字节、zip 26,918,364 字节；DLL13→DLL14 补丁与 DLL12→DLL14 补丁位于 Release；`hotload.pyc` 717 字节（≤8 KB）。
+- 冷更新 m1（`modules-1.11.5-m1.zip`，min_kernel DLL14）：Mod 前置自动展示、无匹配版本保留所有文件、图标磁盘缓存并发拉取、Mod 下载进度节流、版本类型归一化与下载管理 ETA 标题修复；不更换内核 exe。
 
 ## DLL13 更新
 
