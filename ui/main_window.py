@@ -3166,8 +3166,8 @@ class MainWindow(QMainWindow):
         if manual:
             from ui.widgets.toast import show_toast
             show_toast(
-                f'发现新版本 V{version}，已切换为“立即更新”',
-                'update', self, 4500,
+                '检测到新版本，点击立即开始下载安装更新！',
+                'update', self, 15000, self._open_pending_update,
             )
             return
         QTimer.singleShot(1200, (lambda i=dict(info), k=kind: self._show_update_toast(i, k)))
@@ -3223,18 +3223,9 @@ class MainWindow(QMainWindow):
         self._update_notified_tag = tag
         self._pending_update_info = dict(info)
         self._pending_update_kind = kind
-        version = str(info.get('version') or info.get('tag') or '').strip()
-        if version[:1].lower() == 'v':
-            version = version[1:]
         from ui.widgets.toast import show_toast
-        if kind == 'dll':
-            text = '检测到修复了一些bug，点击下载更新！'
-        elif kind in ('hotfix', 'modules'):
-            text = '检测到热更新，点击下载更新！'
-        else:
-            text = f'当前检测到最新版本V{version}，点击下载更新！'
         show_toast(
-            text,
+            '检测到新版本，点击立即开始下载安装更新！',
             'update',
             self,
             15000,

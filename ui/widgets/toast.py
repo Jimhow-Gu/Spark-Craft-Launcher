@@ -323,9 +323,37 @@ class ToastManager(QObject):
         self._toasts.clear()
 
 
+_UPDATE_DETECTED_TEXT = '检测到新版本，点击立即开始下载安装更新！'
+
+
+def _normalize_update_toast(text, level, parent, on_click):
+    if level != 'update':
+        return text, on_click
+    raw = str(text or '')
+    if raw != _UPDATE_DETECTED_TEXT and (
+        '检测到' in raw or '发现新版本' in raw
+    ) and ('更新' in raw or '下载' in raw):
+        text = _UPDATE_DETECTED_TEXT
+        if on_click is None and parent is not None:
+            try:
+                window = parent.window() if hasattr(parent, 'window') else parent
+                callback = getattr(window, '_open_pending_update', None)
+                if callable(callback):
+                    on_click = callback
+            except Exception:
+                pass
+    return text, on_click
+
+
 def show_toast(text, level='info', parent=None, duration=None, on_click=None):
     '''在主窗口底部显示通知条；没有可用窗口时返回 False。'''
 
+    try:
+        text, on_click = _normalize_update_toast(
+            text, level, parent, on_click
+        )
+    except Exception:
+        pass
     return ToastManager.instance().show(text, level, parent, duration, on_click)
 
 def notify_network_failure(parent=None, action='下载文件', guidance=''):
