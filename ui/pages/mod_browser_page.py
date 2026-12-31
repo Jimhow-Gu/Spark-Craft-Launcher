@@ -12,6 +12,7 @@ import logging
 import math
 import os
 import re
+import shutil
 import threading
 import time
 import weakref
@@ -21,8 +22,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
 from urllib.parse import quote
-from PySide6.QtCore import (Qt, Signal, QThread, QTimer, QUrl, QPoint, QSize, QObject, QEvent, QEasingCurve)
-from PySide6.QtGui import (QColor, QDesktopServices, QFont, QIcon, QPainter, QPainterPath, QPalette, QPixmap)
+from PySide6.QtCore import (Qt, Signal, QThread, QTimer, QUrl, QPoint, QSize, QObject, QEvent, QEasingCurve, QCoreApplication)
+from PySide6.QtGui import (QColor, QDesktopServices, QFont, QIcon, QImageReader, QPainter, QPainterPath, QPalette, QPixmap)
 from PySide6.QtNetwork import (QNetworkAccessManager, QNetworkDiskCache, QNetworkReply, QNetworkRequest)
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QHeaderView, QAbstractItemView, QProgressBar, QSizePolicy, QRadioButton, QButtonGroup, QScrollArea, QToolButton, QDialogButtonBox, QStackedWidget)
 from ui.widgets.rounded_combo import RoundedComboBox
@@ -54,6 +55,38 @@ from ui.widgets.toast import notify_network_failure, show_toast
 from core import version as version_core
 PROJECT_TEMP = scl_dir() / 'temp_install'
 PROJECT_TEMP.mkdir(parents=True, exist_ok=True)
+
+
+def _ensure_webp_plugin():
+    """冷更新包自带 qwebp.dll 时，动态注册到 Qt 图片插件搜索路径。"""
+    try:
+        scl = scl_dir()
+        source = scl / 'modules' / 'qwebp.dll'
+        if not source.is_file():
+            return
+        plugin_root = scl / 'qt_plugins'
+        target_dir = plugin_root / 'imageformats'
+        target = target_dir / 'qwebp.dll'
+        try:
+            need_copy = (
+                not target.is_file()
+                or target.stat().st_size != source.stat().st_size
+            )
+        except OSError:
+            need_copy = True
+        if need_copy:
+            target_dir.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_name(target.name + '.tmp')
+            shutil.copy2(str(source), str(tmp))
+            os.replace(str(tmp), str(target))
+        QCoreApplication.addLibraryPath(str(plugin_root))
+        # 触发 Qt 插件扫描，让随后 QPixmap.loadFromData 能解码 webp 图标。
+        QImageReader.supportedImageFormats()
+    except Exception:
+        pass
+
+
+_ensure_webp_plugin()
 _ACTIVE_WORKERS: 'set' = set()
 _CATEGORY_CACHE: 'dict' = {}
 _CATEGORY_LOADING: 'set' = set()
@@ -336,7 +369,9 @@ class FilesWorker(QThread):
         source = None
         try:
             source = mods.get_source(self.source_name)
-            files = source.get_files(self.project, self.mc_version, self.loader)
+            # 始终拉取该项目的全部文件，由文件页本地分组：匹配当前版本/加载器
+            # 的分组展开，其他版本/加载器分组折叠但保持可见。
+            files = source.get_files(self.project, '', '')
             if not self._cancelled:
                 self.done.emit(files)
             return

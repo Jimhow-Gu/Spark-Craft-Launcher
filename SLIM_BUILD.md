@@ -124,6 +124,7 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 - 任务栏修复：无边框窗口补充 `WS_MINIMIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU` 原生样式位，`nativeEvent` 增加 `SC_RESTORE`，`showEvent` 仅在首次显示或从最小化恢复时置前。
 - 体积：exe 27,217,521 字节、zip 26,918,364 字节；DLL13→DLL14 补丁与 DLL12→DLL14 补丁位于 Release；`hotload.pyc` 717 字节（≤8 KB）。
 - 冷更新 m1（`modules-1.11.5-m1.zip`，min_kernel DLL14）：Mod 前置自动展示、无匹配版本保留所有文件、图标磁盘缓存并发拉取、Mod 下载进度节流、版本类型归一化与下载管理 ETA 标题修复；不更换内核 exe。
+- 冷更新 m2（`modules-1.11.5-m2.zip`）：文件列表拉取全部版本，匹配当前版本分组展开、不匹配版本折叠显示；冷更新包内附带 `qwebp.dll` 并在运行时注册 Qt 图片插件，修复精简内核缺少 WebP 解码导致多数 Modrinth 图标不显示；不更换内核 exe。
 
 ## DLL13 更新
 
