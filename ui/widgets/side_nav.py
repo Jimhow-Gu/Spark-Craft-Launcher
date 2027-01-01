@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Property, QRectF, QSize, Qt, QPropertyAnimation, QEasingCurve
+from PySide6.QtCore import (
+    Property, QRectF, QSize, Qt, QPropertyAnimation, QVariantAnimation,
+    QEasingCurve,
+)
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
-from PySide6.QtWidgets import QListWidget, QSizePolicy, QStyle, QStyledItemDelegate
+from PySide6.QtWidgets import (
+    QApplication, QListWidget, QSizePolicy, QStyle, QStyledItemDelegate,
+)
 
 from ui.design import ACCENT, MUTED_DARK, MUTED_LIGHT, ON_ACCENT, PRIMARY
 from ui.widgets.painted_icons import painted_icon
@@ -19,6 +24,7 @@ class SideNavDelegate(QStyledItemDelegate):
         self.collapsed = True
         self.light = False
         self._text_opacity = 0.0
+        self._content_opacity = 1.0
         self._scale = 1.0
 
     def set_scale(self, scale):
@@ -39,6 +45,19 @@ class SideNavDelegate(QStyledItemDelegate):
 
     textOpacity = Property(float, get_text_opacity, set_text_opacity)
 
+    def get_content_opacity(self):
+        return self._content_opacity
+
+    def set_content_opacity(self, value):
+        self._content_opacity = max(0.0, min(1.0, float(value)))
+        parent = self.parent()
+        if parent is not None:
+            parent.viewport().update()
+
+    contentOpacity = Property(
+        float, get_content_opacity, set_content_opacity
+    )
+
     def set_collapsed(self, collapsed: bool):
         self.collapsed = bool(collapsed)
 
@@ -52,11 +71,12 @@ class SideNavDelegate(QStyledItemDelegate):
         if index.data(NAV_HEADER_ROLE):
             if self.collapsed:
                 line_color = QColor(255, 255, 255, 24) if not self.light else QColor(0, 0, 0, 22)
+                painter.setOpacity(self._content_opacity)
                 painter.setPen(QPen(line_color, 1))
                 y = int(rect.center().y())
                 painter.drawLine(int(rect.left()) + 22, y, int(rect.right()) - 22, y)
             else:
-                painter.setOpacity(self._text_opacity)
+                painter.setOpacity(self._text_opacity * self._content_opacity)
                 painter.setPen(QColor(MUTED_LIGHT if self.light else MUTED_DARK))
                 font = QFont(option.font)
                 font.setPointSizeF(max(8.0, 9.0 * self._scale))
@@ -125,10 +145,12 @@ class SideNavDelegate(QStyledItemDelegate):
             icon = painted_icon(str(icon_name), size, icon_color, light_safe=True)
             pixmap = icon.pixmap(QSize(size, size))
             y = body.center().y() - size / 2.0
+            painter.setOpacity(self._content_opacity)
             painter.drawPixmap(int(round(icon_x)), int(round(y)), pixmap)
+            painter.setOpacity(1.0)
 
         if not self.collapsed:
-            painter.setOpacity(self._text_opacity)
+            painter.setOpacity(self._text_opacity * self._content_opacity)
             if selected:
                 painter.setPen(QColor(ON_ACCENT) if self.light else QColor(PRIMARY))
             else:
@@ -189,50 +211,105 @@ class SideNavList(QListWidget):
         self.viewport().update()
         super().leaveEvent(event)
 
-    def set_collapsed(self, collapsed: bool):
-        self._delegate.set_collapsed(collapsed)
-        self._delegate.set_text_opacity(0.0 if collapsed else 1.0)
-        self.viewport().update()
+    def _stop_content_animations(self):
+        for attr in ('_content_anim', '_text_anim'):
+            anim = getattr(self, attr, None)
+            if anim is not None:
+                try:
+                    anim.stop()
+                except RuntimeError:
+                    pass
+            setattr(self, attr, None)
 
-    def animate_expanded(self, expanded: bool, duration=190, animate=True):
-        animation = getattr(self, '_text_anim', None)
-        if animation is not None:
+    def _freeze_sidebar_spacer(self):
+        """侧栏展开是覆盖层效果：取消右侧页面逐帧重排，消除卡顿。"""
+        try:
+            window = self.window()
+        except RuntimeError:
+            return
+        if window is None:
+            return
+        anim = getattr(window, '_sidebar_spacer_anim', None)
+        if anim is not None:
             try:
-                animation.stop()
+                anim.stop()
             except RuntimeError:
                 pass
-            self._text_anim = None
-        if expanded:
-            self._delegate.set_collapsed(False)
-            if not animate:
-                self._delegate.set_text_opacity(1.0)
-                return
-            animation = QPropertyAnimation(
-                self._delegate, b'textOpacity', self
-            )
-            animation.setDuration(int(duration))
-            animation.setStartValue(self._delegate.get_text_opacity())
-            animation.setEndValue(1.0)
-            animation.setEasingCurve(QEasingCurve.OutCubic)
-            self._text_anim = animation
-            animation.start()
+            try:
+                window._sidebar_spacer_anim = None
+            except Exception:
+                pass
+        spacer = getattr(window, 'sidebar_spacer', None)
+        collapsed_width = int(getattr(window, '_sidebar_collapsed_width', 90))
+        if spacer is not None:
+            try:
+                if spacer.width() != collapsed_width:
+                    spacer.setFixedWidth(collapsed_width)
+            except RuntimeError:
+                pass
+
+    def _snap_collapsed(self, collapsed):
+        self._stop_content_animations()
+        self._delegate.set_collapsed(bool(collapsed))
+        self._delegate.set_content_opacity(1.0)
+        self.viewport().update()
+
+    def set_collapsed(self, collapsed: bool):
+        collapsed = bool(collapsed)
+        self._freeze_sidebar_spacer()
+        if self._delegate.collapsed == collapsed:
             return
+        animate = (
+            self.isVisible()
+            and QApplication.platformName() != 'offscreen'
+        )
         if not animate:
-            self._delegate.set_text_opacity(0.0)
-            self._delegate.set_collapsed(True)
+            self._snap_collapsed(collapsed)
             return
-        animation = QPropertyAnimation(
-            self._delegate, b'textOpacity', self
-        )
-        animation.setDuration(int(duration))
-        animation.setStartValue(self._delegate.get_text_opacity())
-        animation.setEndValue(0.0)
+        self._stop_content_animations()
+        start_opacity = float(self._delegate.get_content_opacity())
+        swapped = [False]
+        animation = QVariantAnimation(self)
+        animation.setDuration(150)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
         animation.setEasingCurve(QEasingCurve.OutCubic)
-        animation.finished.connect(
-            lambda: self._delegate.set_collapsed(True)
-        )
-        self._text_anim = animation
+
+        def apply(value):
+            t = max(0.0, min(1.0, float(value)))
+            if t < 0.5:
+                opacity = start_opacity * (1.0 - t / 0.5)
+            else:
+                if not swapped[0]:
+                    # 先让旧文本和图标淡出，再切换状态并淡入新状态。
+                    self._delegate.set_collapsed(collapsed)
+                    swapped[0] = True
+                opacity = (t - 0.5) / 0.5
+            self._delegate.set_content_opacity(opacity)
+
+        def finished():
+            self._content_anim = None
+            self._delegate.set_collapsed(collapsed)
+            self._delegate.set_content_opacity(1.0)
+            self.viewport().update()
+
+        animation.valueChanged.connect(apply)
+        animation.finished.connect(finished)
+        self._content_anim = animation
         animation.start()
+
+    def animate_expanded(self, expanded: bool, duration=190, animate=True):
+        if not animate:
+            self._snap_collapsed(not bool(expanded))
+            return
+        self.set_collapsed(not bool(expanded))
+
+    def is_transitioning(self):
+        anim = getattr(self, '_content_anim', None)
+        try:
+            return anim is not None and anim.state() == QVariantAnimation.Running
+        except RuntimeError:
+            return False
 
     def set_light(self, light: bool):
         self._delegate.set_light(light)

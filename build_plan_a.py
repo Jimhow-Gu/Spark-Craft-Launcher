@@ -21,7 +21,7 @@ SPEC = ROOT / "SparkCraft_Slim.spec"
 DIST = ROOT / "dist_plan_a"
 WORK = ROOT / "build_plan_a"
 EXE = DIST / "Spark Craft Launcher.exe"
-IMAGE_PLUGINS = ("qgif.dll", "qico.dll", "qjpeg.dll")
+IMAGE_PLUGINS = ("qgif.dll", "qico.dll", "qjpeg.dll", "qwebp.dll")
 try:
     from build_slim import KEY_MARKERS
 except Exception:

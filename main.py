@@ -673,6 +673,16 @@ def main():
         hotload.mark_boot_ok()
     except Exception:
         pass
+    try:
+        def _start_cape_translation_download():
+            try:
+                from core import cape_translations
+                cape_translations.start_startup_cape_translation_download()
+            except Exception:
+                pass
+        QTimer.singleShot(1200, _start_cape_translation_download)
+    except Exception:
+        pass
     activation_state['window'] = window
     if activation_server is not None and activation_server.consume_pending():
         QTimer.singleShot(0, activate_existing_window)

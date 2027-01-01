@@ -68,9 +68,13 @@ class CapeTranslationParsingTests(unittest.TestCase):
                 {'alias': 'Another Cape', 'name': '另一披风'},
             ]
         })
+        # 现在只按英文披风名匹配，不再用 id 匹配。
         self.assertEqual(
             translations.lookup('12345678123456789abcdef012345678', ''),
-            '新披风',
+            '',
+        )
+        self.assertEqual(
+            translations.lookup('wrong-id', 'New Cape'), '新披风'
         )
         self.assertEqual(translations.lookup('', 'another cape'), '另一披风')
 
@@ -79,7 +83,7 @@ class CapeTranslationParsingTests(unittest.TestCase):
 
     def test_fetch_uses_remote_json_and_falls_back_on_failure(self):
         payload = {
-            'uuid_names': {'e22327fef7324090': '樱花披风'},
+            'names': {'Cherry Blossom': '樱花披风'},
             'alias_names': {'Snowman': '雪傀儡披风'},
         }
 
@@ -107,7 +111,7 @@ class CapeTranslationParsingTests(unittest.TestCase):
             cache = Path(tmp) / 'cape_translations.json'
             with patch('core.cape_translations.HttpClient', _Client):
                 result = fetch_cape_translations(cache_path=cache)
-            self.assertEqual(result.lookup('e22327fef7324090'), '樱花披风')
+            self.assertEqual(result.lookup('', 'Cherry Blossom'), '樱花披风')
             self.assertEqual(result.lookup('', 'snowman'), '雪傀儡披风')
             self.assertTrue(cache.is_file())
             self.assertIn('_=', created[0].calls[0])
@@ -122,7 +126,7 @@ class CapeTranslationParsingTests(unittest.TestCase):
             with patch('core.cape_translations.HttpClient', _Broken):
                 cached = fetch_cape_translations(cache_path=cache)
             self.assertTrue(cached)
-            self.assertEqual(cached.lookup('e22327fef7324090'), '樱花披风')
+            self.assertEqual(cached.lookup('', 'cherry blossom'), '樱花披风')
             self.assertEqual(cached.lookup('', 'snowman'), '雪傀儡披风')
 
             # 没有旧缓存且下载失败时才回退英文原名。
@@ -134,7 +138,7 @@ class CapeTranslationParsingTests(unittest.TestCase):
 
             # 每次成功刷新都会覆盖缓存为最新内容。
             payload_latest = {
-                'uuid_names': {'e22327fef7324090': '樱花披风（新）'},
+                'names': {'Cherry Blossom': '樱花披风（新）'},
                 'alias_names': {'Pounce': '扑跃披风'},
             }
             with patch('core.cape_translations.HttpClient', _Client):
@@ -144,7 +148,7 @@ class CapeTranslationParsingTests(unittest.TestCase):
                     lambda self, url, headers=None, timeout=None: payload_latest,
                 ):
                     result2 = fetch_cape_translations(cache_path=cache)
-            self.assertEqual(result2.lookup('e22327fef7324090'), '樱花披风（新）')
+            self.assertEqual(result2.lookup('', 'Cherry Blossom'), '樱花披风（新）')
             self.assertEqual(
                 fetch_cape_translations.__globals__['load_cached_cape_translations'](
                     cache
@@ -194,19 +198,22 @@ class AuthCapeListTests(unittest.TestCase):
             ['Moonlight Trail', 'Snowman', 'Pounce'],
         )
 
-    def test_fetch_failure_uses_original_english_names(self):
-        with patch('core.auth.fetch_cape_translations', return_value=CapeTranslations()):
+    def test_no_cached_translation_uses_original_english_names(self):
+        with patch(
+            'core.auth.load_cached_cape_translations',
+            return_value=CapeTranslations(),
+        ):
             capes = self._auth().get_minecraft_capes()
         self.assertEqual(
             [cape['name'] for cape in capes],
             ['Moonlight Trail', 'Snowman', 'Pounce'],
         )
 
-    def test_translation_file_is_fetched_every_refresh_even_if_mc_fails(self):
-        calls = []
+    def test_refresh_uses_cached_translations_without_network_download(self):
+        loaded = []
 
-        def fake_fetch():
-            calls.append('fetch')
+        def fake_load():
+            loaded.append('cached')
             return CapeTranslations(alias_names={'snowman': '雪傀儡披风'})
 
         auth = object.__new__(AuthManager)
@@ -218,19 +225,25 @@ class AuthCapeListTests(unittest.TestCase):
             )
 
         auth._minecraft_authorized_request = fail_request
-        with patch('core.auth.fetch_cape_translations', side_effect=fake_fetch):
+        with patch(
+            'core.auth.load_cached_cape_translations', side_effect=fake_load
+        ), patch('core.auth.fetch_cape_translations') as fetch:
             with self.assertRaises(RuntimeError):
                 auth.get_minecraft_capes()
-        self.assertEqual(calls, ['fetch'])
+        self.assertEqual(loaded, ['cached'])
+        self.assertFalse(fetch.called)
 
-        # 正常刷新两次也会下载两次，不使用进程级缓存。
+        # 刷新两次都不会重新下载翻译文件。
         auth._minecraft_authorized_request = (
             lambda method, url, payload=None, timeout=30: self._Resp()
         )
-        with patch('core.auth.fetch_cape_translations', side_effect=fake_fetch):
+        with patch(
+            'core.auth.load_cached_cape_translations', side_effect=fake_load
+        ), patch('core.auth.fetch_cape_translations') as fetch:
             auth.get_minecraft_capes()
             auth.get_minecraft_capes()
-        self.assertEqual(calls, ['fetch', 'fetch', 'fetch'])
+        self.assertEqual(loaded, ['cached', 'cached', 'cached'])
+        self.assertFalse(fetch.called)
 
     def test_ssl_and_network_errors_are_friendly(self):
         from core.auth import friendly_auth_error
@@ -368,7 +381,7 @@ class CapeRefreshFlowTests(unittest.TestCase):
     def test_refresh_keeps_worker_alive_and_does_not_open_dialog(self):
         account = self._account()
         AccountPage._refresh_cape_list(account)
-        self.assertEqual(account.ms_status_label.text, '正在刷新披风列表...')
+        self.assertEqual(account.ms_status_label.text, '正在刷新...')
         self.assertEqual(len(_CapeWorker.instances), 1)
         worker = _CapeWorker.instances[0]
         self.assertTrue(worker.started)
@@ -403,7 +416,7 @@ class CapeRefreshFlowTests(unittest.TestCase):
         worker.running = False
         worker.error.emit('网络不可用')
         self.assertEqual(
-            account.ms_status_label.text, '刷新失败！原因：网络不可用'
+            account.ms_status_label.text, '失败！原因：网络不可用'
         )
         self.assertIs(account._cape_worker, worker)
         worker.finished.emit()
@@ -422,7 +435,7 @@ class CapeRefreshFlowTests(unittest.TestCase):
             "SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED]')))"
         )
         text = account.ms_status_label.text
-        self.assertTrue(text.startswith('刷新失败！原因：'))
+        self.assertTrue(text.startswith('失败！原因：'))
         self.assertIn('证书校验失败', text)
         self.assertNotIn('HTTPSConnectionPool', text)
         self.assertNotIn('SSLCertVerificationError', text)
@@ -453,6 +466,177 @@ class CapeRefreshFlowTests(unittest.TestCase):
             self.assertTrue(dialog.list.uniformItemSizes())
         finally:
             dialog.deleteLater()
+
+
+class _CapeApplyWorkerFake:
+    instances = []
+
+    def __init__(self, cape_id, cape_name=''):
+        self.cape_id = cape_id
+        self.cape_name = cape_name
+        self.success = _Signal()
+        self.error = _Signal()
+        self.finished = _Signal()
+        self.running = False
+        self.started = False
+        self.deleted = False
+        _CapeApplyWorkerFake.instances.append(self)
+
+    def start(self):
+        self.started = True
+        self.running = True
+
+    def isRunning(self):
+        return self.running
+
+    def deleteLater(self):
+        self.deleted = True
+
+
+class CapeSwitchFlowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        _CapeApplyWorkerFake.instances = []
+        patcher = patch.object(
+            account_mod, 'show_toast',
+            lambda text, level='info', parent=None, *a, **k: None,
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        p = patch.object(
+            account_mod, 'CapeApplyWorker', _CapeApplyWorkerFake
+        )
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _account(self):
+        account = types.SimpleNamespace(
+            config=_Config(login_type='microsoft', microsoft_account={
+                'uuid': 'player-uuid', 'name': 'Player'}),
+            ms_status_label=_Label(),
+            _cape_worker=None,
+            _cape_apply_worker=None,
+            _cape_apply_target=None,
+            _refresh_account_info=lambda: None,
+        )
+        for name in (
+            '_cape_account_key', '_load_cached_capes', '_store_cached_capes',
+            '_set_cape_status', '_apply_cape', '_on_cape_apply_worker_finished',
+            '_on_cape_applied', '_on_cape_apply_error',
+        ):
+            setattr(
+                account, name,
+                types.MethodType(getattr(AccountPage, name), account),
+            )
+        return account
+
+    def test_switch_cape_status_and_repeated_click_guard(self):
+        account = self._account()
+        cape = {'id': 'cape-1', 'alias': 'Snowman', 'name': '雪傀儡披风'}
+        AccountPage._apply_cape(account, cape)
+        self.assertEqual(account.ms_status_label.text, '正在切换披风...')
+        self.assertEqual(len(_CapeApplyWorkerFake.instances), 1)
+        worker = _CapeApplyWorkerFake.instances[0]
+        self.assertTrue(worker.started)
+
+        AccountPage._apply_cape(account, cape)
+        self.assertEqual(
+            account.ms_status_label.text, '当前正在切换披风...'
+        )
+        self.assertEqual(len(_CapeApplyWorkerFake.instances), 1)
+
+        worker.running = False
+        worker.success.emit('雪傀儡披风')
+        self.assertEqual(account.ms_status_label.text, '切换成功！')
+        worker.finished.emit()
+        self.assertIsNone(account._cape_apply_worker)
+
+        AccountPage._apply_cape(account, cape)
+        worker = _CapeApplyWorkerFake.instances[1]
+        worker.running = False
+        worker.error.emit(
+            "连接 Minecraft 服务失败：HTTPSConnectionPool(host="
+            "'api.minecraftservices.com', port=443): Caused by SSLError("
+            "'[SSL: CERTIFICATE_VERIFY_FAILED]')"
+        )
+        text = account.ms_status_label.text
+        self.assertTrue(text.startswith('切换失败！原因：'))
+        self.assertIn('证书校验失败', text)
+        worker.finished.emit()
+        self.assertIsNone(account._cape_apply_worker)
+
+
+class StartupCapeDownloadTests(unittest.TestCase):
+    def setUp(self):
+        from core import cape_translations
+        cape_translations.reset_startup_download_state()
+        self.addCleanup(cape_translations.reset_startup_download_state)
+
+    def test_startup_download_only_once_and_pauses_before_resume(self):
+        import tempfile
+        import time
+        from core import cape_translations
+
+        calls = []
+
+        class _Client:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def get_json(self, url, headers=None, timeout=None):
+                calls.append(url)
+                return {'Snowman': '雪傀儡披风'}
+
+            def close(self):
+                pass
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / 'cape_translations.json'
+            with patch.object(cape_translations, 'HttpClient', _Client):
+                cape_translations.pause_cape_translation_download()
+                self.assertTrue(
+                    cape_translations.start_startup_cape_translation_download(
+                        cache_path=cache, urls=('https://example.invalid/capes.json',)
+                    )
+                )
+                self.assertFalse(
+                    cape_translations.start_startup_cape_translation_download(
+                        cache_path=cache, urls=('https://example.invalid/capes.json',)
+                    )
+                )
+                time.sleep(0.15)
+                self.assertEqual(calls, [])
+                self.assertTrue(
+                    cape_translations.is_cape_translation_download_paused()
+                )
+                cape_translations.resume_cape_translation_download()
+                self.assertTrue(
+                    cape_translations.wait_startup_download(timeout=3.0)
+                )
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(
+                    cape_translations.load_cached_cape_translations(
+                        cache
+                    ).lookup(alias='snowman'),
+                    '雪傀儡披风',
+                )
+
+    def test_update_failure_resumes_translation_once(self):
+        from core import cape_translations
+        from core.update import UpdateDownloadWorker
+        cape_translations.pause_cape_translation_download()
+        self.assertTrue(cape_translations.is_cape_translation_download_paused())
+        worker = UpdateDownloadWorker({})
+        received = []
+        worker.failed.connect(lambda message: received.append(message))
+        worker._emit_failed('更新下载已取消')
+        self.assertEqual(received, ['更新下载已取消'])
+        self.assertFalse(
+            cape_translations.is_cape_translation_download_paused()
+        )
 
 
 class NetworkTlsAndRetryTests(unittest.TestCase):

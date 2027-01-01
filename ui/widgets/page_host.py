@@ -6,6 +6,14 @@ from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 from core import hotload
 
+try:
+    from PySide6.QtWidgets import QApplication as _QApp
+    from ui.widgets.tab_animation import install_tab_animations as _install_tabs
+    if _QApp.instance() is not None:
+        _install_tabs(_QApp.instance())
+except Exception:
+    pass
+
 
 class ErrorCard(QWidget):
     retry_requested = Signal()
@@ -43,6 +51,12 @@ class PageHost(QWidget):
 
     def __init__(self, mod_spec, ctx=None, parent=None, builder=None):
         super().__init__(parent)
+        try:
+            from PySide6.QtWidgets import QApplication as _QApp
+            if _QApp.instance() is not None:
+                _install_tabs(_QApp.instance())
+        except Exception:
+            pass
         self.setStyleSheet('background:transparent;')
         self._spec = mod_spec
         self._ctx = ctx if isinstance(ctx, dict) else {}

@@ -2611,15 +2611,29 @@ class AccountPage(QWidget):
         raw = cached.get('capes')
         if not isinstance(raw, list):
             return None
+        translations = None
+        try:
+            from core.cape_translations import load_cached_cape_translations
+            translations = load_cached_cape_translations()
+        except Exception:
+            translations = None
         result = []
         for item in raw:
             if not isinstance(item, dict):
                 continue
             row = dict(item)
+            alias = str(
+                row.get('english_name') or row.get('alias') or ''
+            ).strip()
+            if translations:
+                try:
+                    translated = str(translations.lookup(alias=alias) or '').strip()
+                except Exception:
+                    translated = ''
+                if translated:
+                    row['name'] = translated
             if not row.get('name'):
-                row['name'] = str(
-                    row.get('english_name') or row.get('alias') or '披风'
-                )
+                row['name'] = alias or '披风'
             result.append(row)
         return result
 
@@ -2691,7 +2705,7 @@ class AccountPage(QWidget):
         if str(self.config.get('login_type', 'offline')) != 'microsoft':
             if refresh_mode:
                 self._set_cape_status(
-                    '刷新失败！原因：请先登录正版账号', 'error', toast=True
+                    '失败！原因：请先登录正版账号', 'error', toast=True
                 )
             else:
                 QMessageBox.information(
@@ -2706,7 +2720,7 @@ class AccountPage(QWidget):
         self._cape_fetch_mode = 'refresh' if refresh_mode else 'choose'
         self._cape_fetch_pending_open = bool(open_dialog)
         if refresh_mode:
-            self._set_cape_status('正在刷新披风列表...', 'info', toast=True)
+            self._set_cape_status('正在刷新...', 'info', toast=True)
         else:
             self._set_cape_status('正在从 Minecraft 官方获取披风列表...', 'info')
         worker = CapeListWorker()
@@ -2753,6 +2767,7 @@ class AccountPage(QWidget):
 
     def _apply_cape(self, cape: dict):
         if self._cape_apply_worker is not None and self._cape_apply_worker.isRunning():
+            self._set_cape_status('当前正在切换披风...', 'info', toast=True)
             return
         self._cape_apply_target = dict(cape)
         self._set_cape_status('正在切换披风...', 'info')
@@ -2784,13 +2799,13 @@ class AccountPage(QWidget):
                     else 'INACTIVE'
                 )
             self._store_cached_capes(cached)
-        self._set_cape_status(f'披风已切换：{name}', 'success', toast=True)
+        self._set_cape_status('切换成功！', 'success', toast=True)
         self._refresh_account_info()
 
     def _on_cape_apply_error(self, message: str):
         reason = friendly_auth_error(message)
         self._set_cape_status(
-            f'披风切换失败！原因：{reason}', 'error', toast=True
+            f'切换失败！原因：{reason}', 'error', toast=True
         )
 
     def _on_cape_error(self, message: str):
@@ -2799,9 +2814,9 @@ class AccountPage(QWidget):
         self._cape_fetch_pending_open = False
         reason = friendly_auth_error(message)
         reason = str(reason or '未知错误').strip() or '未知错误'
-        if mode == 'refresh' or pending_open:
+        if mode == 'refresh':
             self._set_cape_status(
-                f'刷新失败！原因：{reason}', 'error', toast=True
+                f'失败！原因：{reason}', 'error', toast=True
             )
         else:
             self._set_cape_status(

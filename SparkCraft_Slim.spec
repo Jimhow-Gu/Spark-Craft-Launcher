@@ -69,6 +69,7 @@ excludes = [
     "_brotli",
     # requests.help 才会用到 chardet；启动器不调用它。
     "chardet",
+    "winsound",
     "pip",
     "pydoc",
     "pydoc_data",
@@ -117,7 +118,7 @@ _drop_names = {
     # 未被 Python/Qt 使用的 OpenSSL 3 运行库则移除。
     "opengl32sw.dll", "libssl-3-x64.dll", "libcrypto-3-x64.dll",
     "qdirect2d.dll", "qminimal.dll", "qoffscreen.dll",
-    "qicns.dll", "qtga.dll", "qtiff.dll", "qwbmp.dll", "qwebp.dll",
+    "qicns.dll", "qtga.dll", "qtiff.dll", "qwbmp.dll",
     "qcertonlybackend.dll",
     # Windows 默认使用 Schannel；OpenSSL TLS 插件未使用。
     "qopensslbackend.dll",
@@ -136,6 +137,7 @@ _drop_names = {
     "pywintypes310.dll",
     "win32evtlog.pyd",
     "_bz2.pyd",
+    "winsound.pyd",
     "avcodec-61.dll", "avformat-61.dll", "avutil-59.dll",
     "swscale-8.dll", "swresample-5.dll",
 }

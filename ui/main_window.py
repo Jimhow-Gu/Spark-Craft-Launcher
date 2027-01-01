@@ -163,6 +163,11 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         try:
+            from ui.widgets.tab_animation import install_tab_animations
+            install_tab_animations(QApplication.instance())
+        except Exception:
+            pass
+        try:
             from core.thread_guard import install_thread_guard
             install_thread_guard(QApplication.instance())
         except Exception:
@@ -654,57 +659,85 @@ class MainWindow(QMainWindow):
         self._set_sidebar_expanded(False)
 
     def _animate_sidebar_spacer(self, target_width: int, animate: bool=True, duration: int=190):
-        current = self.sidebar_spacer.width()
+        # 侧栏展开采用覆盖层方式，固定右侧内容的左边距，避免每一帧都
+        # 触发整页 reflow/重绘（页面刚加载完或复杂列表时会明显卡一下）。
         if self._sidebar_spacer_anim is not None:
             try:
                 self._sidebar_spacer_anim.stop()
             except RuntimeError:
                 pass
             self._sidebar_spacer_anim = None
-        if not animate or not self.isVisible():
-            self.sidebar_spacer.setFixedWidth(int(target_width))
-            return
-        animation = QVariantAnimation(self)
-        animation.setDuration(int(duration))
-        animation.setStartValue(current)
-        animation.setEndValue(int(target_width))
-        animation.setEasingCurve(QEasingCurve.OutCubic)
-        last_frame = [0.0]
-        final_width = int(target_width)
-
-        def apply_width(value):
-            now = time.monotonic()
-            # 页面内容重排比侧栏绘制贵得多；内容位移限制在约 45fps，
-            # 侧栏本身仍按 60fps 动画，避免跟随重排拖慢整个展开过程。
-            if int(value) != final_width and now - last_frame[0] < 1.0 / 45.0:
-                return
-            last_frame[0] = now
-            self.sidebar_spacer.setFixedWidth(int(value))
-            self.body.update()
-            self.left_panel.update()
-
-        def finish_width():
-            self.sidebar_spacer.setFixedWidth(final_width)
-            self.body.update()
-            self.left_panel.update()
-
-        animation.valueChanged.connect(apply_width)
-        animation.finished.connect(finish_width)
-        self._sidebar_spacer_anim = animation
-        animation.start()
+        self.sidebar_spacer.setFixedWidth(self._sidebar_collapsed_width)
 
     def _set_version_label(self, expanded: bool, animate: bool=True):
         self.status_label.setFixedWidth(
             self._sidebar_expanded_width if expanded
             else self._sidebar_collapsed_width
         )
-        if expanded:
-            # 展开侧栏显示完整三层版本：DLL<内核>.h<热更>.c<冷更>。
-            self.status_label.setFont(ui_font(8.5))
-            self.status_label.setText(hotload.version_label())
-        else:
-            self.status_label.setFont(ui_font(9))
-            self.status_label.setText(f'V{CURRENT_VERSION}')
+
+        def apply_text():
+            if expanded:
+                # 展开侧栏显示完整三层版本：DLL<内核>.h<热更>.c<冷更>。
+                self.status_label.setFont(ui_font(8.5))
+                self.status_label.setText(hotload.version_label())
+            else:
+                self.status_label.setFont(ui_font(9))
+                self.status_label.setText(f'V{CURRENT_VERSION}')
+
+        anim = getattr(self, '_status_label_anim', None)
+        if anim is not None:
+            try:
+                anim.stop()
+            except RuntimeError:
+                pass
+            self._status_label_anim = None
+        try:
+            effect = getattr(self, '_status_label_effect', None)
+            if effect is not None:
+                self.status_label.setGraphicsEffect(None)
+                self._status_label_effect = None
+        except RuntimeError:
+            pass
+        if not animate or not self.isVisible():
+            apply_text()
+            return
+        try:
+            effect = QGraphicsOpacityEffect(self.status_label)
+            effect.setOpacity(1.0)
+            self.status_label.setGraphicsEffect(effect)
+            animation = QVariantAnimation(self)
+            animation.setDuration(150)
+            animation.setStartValue(0.0)
+            animation.setEndValue(1.0)
+            animation.setEasingCurve(QEasingCurve.OutCubic)
+            swapped = [False]
+
+            def apply(value):
+                t = max(0.0, min(1.0, float(value)))
+                if t < 0.5:
+                    effect.setOpacity(1.0 - t / 0.5)
+                else:
+                    if not swapped[0]:
+                        apply_text()
+                        swapped[0] = True
+                    effect.setOpacity((t - 0.5) / 0.5)
+
+            def finish():
+                self._status_label_anim = None
+                self._status_label_effect = None
+                try:
+                    if self.status_label.graphicsEffect() is effect:
+                        self.status_label.setGraphicsEffect(None)
+                except RuntimeError:
+                    pass
+
+            animation.valueChanged.connect(apply)
+            animation.finished.connect(finish)
+            self._status_label_anim = animation
+            self._status_label_effect = effect
+            animation.start()
+        except Exception:
+            apply_text()
 
     def _set_sidebar_expanded(self, expanded: bool, animate: bool=True):
         expanded = bool(expanded)
@@ -3482,6 +3515,13 @@ class MainWindow(QMainWindow):
         except RuntimeError:
             pass
         if current:
+            if self._update_downloading:
+                # 线程未发出 done/failed 就退出时，恢复启动期翻译下载。
+                try:
+                    from core.cape_translations import resume_cape_translation_download
+                    resume_cape_translation_download()
+                except Exception:
+                    pass
             self._update_downloading = False
             self._sync_update_button()
 

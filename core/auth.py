@@ -27,7 +27,9 @@ except ImportError:
 import minecraft_launcher_lib
 from core.config import ConfigManager
 from core.net import (HttpClient, is_network_error, network_available, ssl_verify_value)
-from core.cape_translations import fetch_cape_translations, normalize_cape_uuid
+from core.cape_translations import (
+    fetch_cape_translations, load_cached_cape_translations, normalize_cape_uuid,
+)
 from core.paths import scl_dir
 from core.secret import protect_secret, unprotect_secret
 logger = logging.getLogger('Auth')
@@ -398,10 +400,9 @@ class AuthManager:
         译名获取失败或某条披风没有译名时，保留 MC 返回的英文 alias。
         '''
 
-        # 每次刷新披风都重新下载一次 GitHub 翻译文件；即使 MC 接口失败也已
-        # 尝试更新翻译，下一次成功刷新时拿到的是触发时的最新文件。
+        # 翻译文件只在启动器启动后下载一次；刷新披风直接使用本地缓存。
         if translations is None:
-            translations = fetch_cape_translations()
+            translations = load_cached_cape_translations()
         resp = self._minecraft_authorized_request('get', MINECRAFT_PROFILE_URL)
         if resp.status_code == 401:
             raise AuthError('正版账号登录已过期，请重新登录后再试')
@@ -421,7 +422,8 @@ class AuthManager:
             alias = str(item.get('alias') or '').strip()
             translated = ''
             try:
-                translated = str(translations.lookup(cape_id, alias) or '').strip()
+                # 直接按披风英文名匹配中文译名，不再依赖披风 id。
+                translated = str(translations.lookup(alias=alias) or '').strip()
             except Exception:
                 translated = ''
             name = translated or alias or normalize_cape_uuid(cape_id) or '未知披风'

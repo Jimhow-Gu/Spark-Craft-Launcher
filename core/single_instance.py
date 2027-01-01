@@ -162,8 +162,9 @@ def play_activation_sound() -> None:
     if sys.platform != 'win32':
         return
     try:
-        import winsound
-        winsound.MessageBeep(winsound.MB_ICONASTERISK)
+        import ctypes
+        # MB_ICONASTERISK；直接调用 user32，避免把 winsound.pyd 打进安装包。
+        ctypes.windll.user32.MessageBeep(0x00000040)
     except Exception:
         pass
 

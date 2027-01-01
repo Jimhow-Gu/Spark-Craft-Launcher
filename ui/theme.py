@@ -304,7 +304,7 @@ class ThemeManager(QObject):
         self._chunk_timer.setSingleShot(True)
         self._chunk_timer.timeout.connect(self._process_theme_chunk)
         self._tree_timer = QTimer(self)
-        self._tree_timer.setInterval(0)
+        self._tree_timer.setInterval(12)
         self._tree_timer.timeout.connect(self._process_tree_chunk)
         self._tree_widgets = []
         self._tree_index = 0
@@ -420,6 +420,10 @@ class ThemeManager(QObject):
             widgets = [widget] + list(widget.findChildren(QWidget))
         except RuntimeError:
             return
+        # 同一页面连续触发（例如 currentChanged + 页面初始化动作）时
+        # 不要重复遍历/重置队列，避免页面刚显示的一瞬间集中卡顿。
+        if self._tree_widgets and self._tree_widgets[0] is widget:
+            return
         self._tree_widgets = widgets
         self._tree_index = 0
         self._tree_light = self._light
@@ -431,7 +435,7 @@ class ThemeManager(QObject):
         if not widgets:
             self._tree_timer.stop()
             return
-        deadline = time.perf_counter() + 0.005
+        deadline = time.perf_counter() + 0.004
         index = self._tree_index
         light = self._tree_light
         while index < len(widgets) and time.perf_counter() < deadline:

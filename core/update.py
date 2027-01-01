@@ -838,6 +838,11 @@ class CheckUpdateWorker(QThread):
 
     def run(self):
         try:
+            from core import cape_translations
+            cape_translations.start_startup_cape_translation_download()
+        except Exception:
+            pass
+        try:
             info = fetch_latest_release()
         except Exception as exc:
             self.done.emit(None, _friendly_update_error(exc), self.manual)
@@ -875,6 +880,27 @@ class UpdateDownloadWorker(QThread):
 
     def cancel(self):
         self._cancelled = True
+
+    @staticmethod
+    def _pause_cape_translation_download():
+        try:
+            from core import cape_translations
+            cape_translations.pause_cape_translation_download()
+        except Exception:
+            pass
+
+    @staticmethod
+    def _resume_cape_translation_download():
+        try:
+            from core import cape_translations
+            cape_translations.resume_cape_translation_download()
+        except Exception:
+            pass
+
+    def _emit_failed(self, message):
+        # 用户取消/下载失败后，继续此前因更新暂停的披风翻译下载。
+        self._resume_cape_translation_download()
+        self.failed.emit(str(message or ''))
 
     def _try_channel_update(self, http, update_dir):
         """优先尝试 hotfix / modules 三通道热更，不改 exe。"""
@@ -1043,6 +1069,7 @@ class UpdateDownloadWorker(QThread):
         return False
 
     def run(self):
+        self._pause_cape_translation_download()
         name = str(self.info.get('asset_name') or 'Spark Craft Launcher-update.exe')
         candidates = _download_candidates(self.info)
         update_dir = scl_dir() / 'update' / 'downloads'
@@ -1058,17 +1085,17 @@ class UpdateDownloadWorker(QThread):
                 if self._try_channel_update(http, update_dir):
                     return
             except DownloadCancelled:
-                self.failed.emit('更新下载已取消')
+                self._emit_failed('更新下载已取消')
                 return
             except Exception as exc:
-                self.failed.emit(str(exc) or '热更包下载失败')
+                self._emit_failed(str(exc) or '热更包下载失败')
                 return
             # 再尝试 exe 增量补丁；补丁不可用/下载失败/应用失败均静默回落全量。
             try:
                 if self._try_patch_update(http, update_dir):
                     return
             except DownloadCancelled:
-                self.failed.emit('更新下载已取消')
+                self._emit_failed('更新下载已取消')
                 return
             except Exception as exc:
                 write_update_log(
@@ -1076,17 +1103,17 @@ class UpdateDownloadWorker(QThread):
                     f'fallback full'
                 )
             if not candidates:
-                self.failed.emit('该 Release 没有可下载的 exe/zip 附件')
+                self._emit_failed('该 Release 没有可下载的 exe/zip 附件')
                 return
             if self._cancelled:
-                self.failed.emit('更新下载已取消')
+                self._emit_failed('更新下载已取消')
                 return
             if len(candidates) > 2:
                 self.status.emit('正在测试更新源速度...')
                 candidates = _probe_update_candidates(candidates)
             for index, (candidate, headers) in enumerate(candidates):
                 if self._cancelled:
-                    self.failed.emit('更新下载已取消')
+                    self._emit_failed('更新下载已取消')
                     return
                 if index == 0:
                     self.status.emit('正在通过镜像更新源下载...')
@@ -1120,7 +1147,7 @@ class UpdateDownloadWorker(QThread):
                     self.done.emit(str(dest))
                     return
                 except DownloadCancelled:
-                    self.failed.emit('更新下载已取消')
+                    self._emit_failed('更新下载已取消')
                     return
                 except Exception as exc:
                     last_error = exc
@@ -1132,7 +1159,7 @@ class UpdateDownloadWorker(QThread):
         finally:
             http.close()
         detail = _friendly_update_error(last_error)
-        self.failed.emit(
+        self._emit_failed(
             f'更新下载失败：{detail}\n'
             f'已尝试 {len(candidates)} 个更新源，请检查网络或稍后重试。'
         )

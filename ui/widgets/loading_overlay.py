@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QElapsedTimer, QEvent, Qt, QTimer, QVariantAnimation, QEasingCurve, Signal
+from PySide6.QtCore import (
+    QEasingCurve, QElapsedTimer, QEvent, QPropertyAnimation, Qt, QTimer,
+    QVariantAnimation, Signal,
+)
 from PySide6.QtGui import QColor, QMovie, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
+    QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -337,6 +341,8 @@ class LoadingOverlay(QWidget):
         outer.addStretch(1)
 
         self._display_percent = 0.0
+        self._finish_effect = None
+        self._finish_anim = None
         self._progress_anim = QVariantAnimation(self)
         self._progress_anim.setDuration(220)
         self._progress_anim.setEasingCurve(QEasingCurve.OutCubic)
@@ -424,7 +430,26 @@ class LoadingOverlay(QWidget):
             )
 
     # ---------- 状态 ----------
+    def _clear_finish_fade(self):
+        anim = self._finish_anim
+        effect = self._finish_effect
+        self._finish_anim = None
+        self._finish_effect = None
+        if anim is not None:
+            try:
+                anim.stop()
+                anim.deleteLater()
+            except RuntimeError:
+                pass
+        if effect is not None:
+            try:
+                if self.card.graphicsEffect() is effect:
+                    self.card.setGraphicsEffect(None)
+            except RuntimeError:
+                pass
+
     def start(self, text='正在加载', percent=0, *, auto=False, auto_max=90):
+        self._clear_finish_fade()
         self._mode = 'loading'
         self._reason = ''
         self._label_text = str(text or '正在加载').strip() or '正在加载'
@@ -525,8 +550,27 @@ class LoadingOverlay(QWidget):
             self.raise_()
         except RuntimeError:
             pass
-        self._animate_progress(100, 220)
-        QTimer.singleShot(300, self._hide_after_finish)
+        self._animate_progress(100, 160)
+        QTimer.singleShot(80, self._fade_out_after_finish)
+
+    def _fade_out_after_finish(self):
+        if self._mode != 'finishing':
+            return
+        try:
+            effect = QGraphicsOpacityEffect(self.card)
+            effect.setOpacity(1.0)
+            self.card.setGraphicsEffect(effect)
+            anim = QPropertyAnimation(effect, b'opacity', self)
+            anim.setDuration(130)
+            anim.setStartValue(1.0)
+            anim.setEndValue(0.0)
+            anim.setEasingCurve(QEasingCurve.OutCubic)
+            anim.finished.connect(self._hide_after_finish)
+            self._finish_effect = effect
+            self._finish_anim = anim
+            anim.start()
+        except Exception:
+            self._hide_after_finish()
 
     def _hide_after_finish(self):
         if self._mode != 'finishing':
@@ -536,6 +580,7 @@ class LoadingOverlay(QWidget):
         self.image_label.stop()
         self._display_percent = 100.0
         self.status_label.setText('正在加载 - 100%')
+        self._clear_finish_fade()
         self.hide()
         self.hidden.emit()
 
@@ -562,6 +607,7 @@ class LoadingOverlay(QWidget):
 
     def stop(self):
         self._mode = 'idle'
+        self._clear_finish_fade()
         self.retry_btn.hide()
         self.card.setFixedSize(250, 176)
         self._auto_timer.stop()

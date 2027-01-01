@@ -9,6 +9,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| V1.11.5 DLL15 正式 onefile | 27,490,191 字节 | `33124d787c9b786dbc5a6cf70d9cf9c0cb698251e65a4cbf5992946e5ac95f96` |
+| V1.11.5 DLL15 正式 zip | 27,190,949 字节 | `0cd1adf54ed2d52f2b86a6480bd49f7dce0841ed14febb76f31ec1589cd6ab2c` |
 | V1.11.5 DLL14 正式 onefile | 27,217,521 字节 | `b80a75a4fbbc4299f6337fa498c361229b029b618a76e7d53b8bf22171d968ba` |
 | V1.11.5 DLL14 正式 zip | 26,918,364 字节 | `3769a1aa1a3f8256774b10e5e6c1283d22b5903e33219624f1d4c2ab171eb4bd` |
 | V1.11.5 DLL13 正式 onefile | 27,501,034 字节 | `1f911e98bdf0d7f337e3e94c9ad243fc00b7738e525fddc51c1ff76c37918258` |
@@ -69,7 +71,9 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL14`
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL15`
+- DLL15 起：披风译名按英文名直接匹配中文（不再依赖 UUID/id），翻译文件改为平铺英文名映射；刷新披风状态为“正在刷新... / 刷新成功！ / 失败！原因：xxx”，切换披风状态为“正在切换披风... / 切换成功！ / 切换失败！原因：xxx”，切换中再次点击提示“当前正在切换披风...”；披风译名仅在启动后后台下载一次，更新启动器下载期间暂停、取消或失败后恢复，刷新/切换只读本地缓存；所有 QTabWidget/QTabBar 页签加入栏位交叉淡入与页面淡入过渡，PillTabButton 选中色 160ms 过渡；侧边栏收起/展开文本与图标 150ms 淡出淡入，侧栏覆盖层固定右侧间距不再逐帧重排页面；主题分片应用改为 12ms/4ms 预算并跳过重复队列，加载遮罩完成后卡片淡出，缓解页面加载与侧栏操作瞬时卡顿；重新内置 qwebp.dll 修复 Mod 图标，改用 ctypes MessageBeep 去掉 winsound 控制体积；正式 exe 27,490,191 字节（≤27,501,034 基线）、zip 27,190,949 字节，DLL14/13/12→DLL15 三个增量补丁位于 Release。
+- 构建号（历史）：`SCLREL1.11.5.R20261219.RP1.DLL14`
 - DLL14 起：V2 热更/冷更加载器 `core/hotload.py`（纯标准库 + 硬编码 Ed25519 manifest 公钥，白名单 Finder 只处理 L2 `SCL/hotfix` 与 L1 `SCL/modules`，失败静默回落 exe 内置）；API `install/dispatch/wire/build/replace_widget/rebuild_ui/safe_mode`；页面注册表 `PAGES` 覆盖 13 个页面，`PageHost` 异常回退与 `ErrorCard`，主窗口失败显示最小安全界面；QSS/中文文案/图标外置到 `SCL/theme`、`SCL/i18n`、`SCL/assets`，默认资源包首启动离线释放，原版 `Loading_small.gif` 继续作为加载图标（缺失时程序化旋转动画降级）；`scl_patcher.py` 新增 `build-hotfix`/`build-modules`/`verify`（Ed25519 签名、fingerprint、哈希/版本闸/体积门禁）；`update.json` 三通道 hotfix > modules > kernel patch > full，下载落地 `SCL/state/pending` 下次启动应用，支持 `boot_ok`/`crash_count`/`reject.list`/`backup` 回滚与安全模式；任务栏原生样式位 `WS_MINIMIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU`、`SC_RESTORE`、条件 `raise_/activateWindow`；正式 exe 27,217,521 字节（较基线 DLL13 净减 283,513 字节），新增 `core/hotload.pyc` 门禁 ≤8 KB、modules zip ≤600 KB、hotfix zip ≤100 KB。
 - 构建号（历史）：`SCLREL1.11.5.R20261219.RP1.DLL13`
 - DLL13 起：P0 缺陷修复（版本扫描单目录 OSError 跳过与版本目录不可读提示、jar 元数据 8MB 上限、配置保存失败一次性 toast）；P1 路线 A exe 增量补丁（`core/patch.py` 纯标准库 SCLPEXE1 + `scl_patcher.py` 发布工具，`update.json` 取 Release 附件并回退固定路径，`UpdateDownloadWorker` 优先下载补丁并校验 old/new sha256，失败静默回落全量，产出 `SCL/update/Spark Craft Launcher.exe.new` 复用现有替换流程）；P3 缺陷修复（文件名过滤/保留名/UTF-8 200 字节截断、Modrinth `game_versions`/`loaders` 过滤、网络错误中文摘要、版本列表省略标签、QPainter save/restore 体检、Java 1.21.12/1.22 档位、重命名 UTF-8 长度限制）。P2 保留现有视频/音乐所需的 QtMultimedia 与图片格式插件，仅剔除未使用的 update_dialog 隐藏导入与 sparkler.ico 资源。
@@ -114,6 +118,15 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 - 构建入口：`python build_plan_a.py`（当前正式发布，Plan A）；`python build_slim.py` / `python build_onedir.py` 仅保留内部/回滚构建
 - 安装包默认目录：`%LOCALAPPDATA%\Programs\SparkCraftLauncher`
 - 不使用 UPX，不删除静态图片解码插件。
+
+## DLL15 更新
+
+- 披风翻译：`core/cape_translations.py` 改为英文披风名直接匹配中文名，不再用 UUID/id 确认；`data/cape_translations.json` 转为平铺英文名→中文名映射并保留 schema/updated 元数据；Minecraft 返回列表无译名时回退英文原名。
+- 披风状态与刷新：刷新只读本地缓存与缓存披风列表，状态依次显示“正在刷新...”“刷新成功！”“失败！原因：xxx”；切换显示“正在切换披风...”“切换成功！”“切换失败！原因：xxx”，切换进行中重复点击提示“当前正在切换披风...”；切换成功同步本地缓存状态。
+- 启动期翻译下载：`start_startup_cape_translation_download()` 保证每次启动只下载一次；`main.py` 启动后延迟触发，`CheckUpdateWorker` 兜底触发；`UpdateDownloadWorker` 在更新下载期间暂停翻译下载，取消/失败/异常退出后恢复；刷新与切换不再联网下载翻译。
+- TAB 动画：新增 `ui/widgets/tab_animation.py`，通过全局事件过滤器为所有 QTabWidget/QTabBar 挂载页签栏交叉淡入与页面淡入；`PillTabButton` 选中背景/文字颜色 160ms 过渡；兼容页面自带 TAB 淡入逻辑不重复叠加。
+- 侧栏与流畅度：`SideNavDelegate` 增加内容透明度属性，收起/展开 150ms 先淡出旧状态再切换淡入新状态；侧栏展开保持右侧内容间距不变（覆盖层），避免整页 reflow；`MainWindow` 展开版本号三层文本淡入；`ThemeManager` 分片改为 12ms 间隔 + 4ms 预算并跳过重复队列；`LoadingOverlay.finish()` 进度完成后卡片淡出再隐藏。
+- 体积与兼容：恢复内置 `qwebp.dll`，`winsound` 改用 `ctypes.windll.user32.MessageBeep` 后剔除；exe 27,490,191 字节、zip 27,190,949 字节；`update.json` 目标 DLL15，提供 DLL14/13/12→DLL15 补丁，清空 modules/hotfix 下载地址确保旧内核直接走内核补丁；既有 m3 模块包仍兼容 DLL15。
 
 ## DLL14 更新
 

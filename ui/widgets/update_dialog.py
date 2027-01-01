@@ -285,6 +285,13 @@ class UpdateDialog(QDialog):
             if not worker.wait(2500):
                 worker.terminate()
                 worker.wait(500)
+                # 极端情况下线程被强制终止，收不到 failed 信号，这里手动恢复
+                # 被更新下载暂停的启动期披风翻译下载。
+                try:
+                    from core.cape_translations import resume_cape_translation_download
+                    resume_cape_translation_download()
+                except Exception:
+                    pass
 
     def reject(self):
         # 关闭弹窗代表稍后更新，不在这里替换客户端。

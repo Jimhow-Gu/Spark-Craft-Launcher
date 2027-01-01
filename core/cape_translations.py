@@ -1,8 +1,8 @@
 """从 GitHub 获取披风中文译名；失败时由调用方回退到 MC 原始英文名。
 
-远程文件位于仓库的 ``data/cape_translations.json``，支持按披风 UUID
-前 16 位或英文 alias 两种方式匹配。文件不可达、解析失败或缺少某项时
-不会使用本地写死的旧译名，而是保留 Minecraft 返回的英文 alias。
+翻译文件直接使用“披风英文名 -> 中文名”的映射，不再依赖披风 UUID/id。
+只在启动器启动后下载一次（更新启动器期间暂停，取消更新后继续）；
+刷新/切换披风仅读取本地缓存，不重复联网下载。
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,35 +31,39 @@ CAPE_TRANSLATION_URLS = (
     f'https://cdn.jsdelivr.net/gh/{REPO}@main/data/cape_translations.json',
 )
 
+_startup_lock = threading.Lock()
+_startup_thread = None
+_startup_started = False
+_startup_pause_event = threading.Event()
+_startup_pause_event.set()
+
 
 def normalize_cape_uuid(cape_id: str) -> str:
     return re.sub(r'[^0-9a-f]', '', str(cape_id or '').lower())
+
+
+def _normalize_alias(alias: str) -> str:
+    return ' '.join(str(alias or '').strip().lower().split())
 
 
 @dataclass
 class CapeTranslations:
     uuid_names: dict[str, str] = field(default_factory=dict)
     alias_names: dict[str, str] = field(default_factory=dict)
+    name_names: dict[str, str] = field(default_factory=dict)
 
     def lookup(self, cape_id: str = '', alias: str = '') -> str:
-        normalized = normalize_cape_uuid(cape_id)
-        if normalized:
-            prefix = normalized[:16]
-            name = self.uuid_names.get(prefix)
-            if not name and len(normalized) > 16:
-                for key, value in self.uuid_names.items():
-                    if key and key in normalized:
-                        name = value
-                        break
-            if name:
-                return str(name).strip()
-        key = str(alias or '').strip().lower()
-        if key:
-            return str(self.alias_names.get(key, '') or '').strip()
+        # 直接按披风英文名匹配，不再用 UUID/id 确认。
+        key = _normalize_alias(alias)
+        if not key:
+            return ''
+        name = self.name_names.get(key) or self.alias_names.get(key)
+        if name:
+            return str(name).strip()
         return ''
 
     def __bool__(self):
-        return bool(self.uuid_names or self.alias_names)
+        return bool(self.name_names or self.alias_names or self.uuid_names)
 
 
 def _clean_name(value) -> str:
@@ -67,7 +72,7 @@ def _clean_name(value) -> str:
 
 
 def parse_cape_translations(payload) -> CapeTranslations:
-    """解析远程 JSON；兼容 uuid_names/alias_names 与 capes 列表格式。"""
+    """解析翻译 JSON；支持英文名映射、names/alias_names 与旧 capes 格式。"""
 
     result = CapeTranslations()
     if not isinstance(payload, dict):
@@ -81,21 +86,28 @@ def parse_cape_translations(payload) -> CapeTranslations:
 
     def add_alias(key, value):
         name = _clean_name(value)
-        alias = str(key or '').strip().lower()
+        alias = _normalize_alias(key)
         if alias and name:
+            result.name_names[alias] = name
             result.alias_names[alias] = name
 
-    for section in ('uuid_names', 'uuids', 'uuid', 'uuid_map'):
+    for section in ('names', 'translations', 'english_names', 'name_map'):
         mapping = payload.get(section)
         if isinstance(mapping, dict):
             for key, value in mapping.items():
-                add_uuid(key, value)
+                add_alias(key, value)
 
     for section in ('alias_names', 'aliases', 'alias', 'alias_map'):
         mapping = payload.get(section)
         if isinstance(mapping, dict):
             for key, value in mapping.items():
                 add_alias(key, value)
+
+    for section in ('uuid_names', 'uuids', 'uuid', 'uuid_map'):
+        mapping = payload.get(section)
+        if isinstance(mapping, dict):
+            for key, value in mapping.items():
+                add_uuid(key, value)
 
     for section in ('capes', 'items', 'list'):
         entries = payload.get(section)
@@ -105,36 +117,48 @@ def parse_cape_translations(payload) -> CapeTranslations:
             if not isinstance(item, dict):
                 continue
             name = _clean_name(
-                item.get('name')
-                or item.get('zh')
+                item.get('zh')
                 or item.get('translation')
                 or item.get('translated_name')
                 or item.get('chinese')
+                or item.get('name')
             )
             if not name:
                 continue
+            alias = (
+                item.get('alias')
+                or item.get('english_name')
+                or item.get('en')
+                or item.get('name_en')
+                or ''
+            )
             cape_uuid = (
                 item.get('id') or item.get('uuid') or item.get('cape_id') or ''
             )
-            alias = (
-                item.get('alias') or item.get('english_name') or item.get('en') or ''
-            )
-            if str(cape_uuid or '').strip():
-                add_uuid(cape_uuid, name)
             if str(alias or '').strip():
                 add_alias(alias, name)
+            if str(cape_uuid or '').strip():
+                add_uuid(cape_uuid, name)
 
-    # 兼容直接使用“alias -> 中文名”的平铺映射。
-    if not result:
-        for key, value in payload.items():
-            if key in {'schema', 'updated', 'version', 'name', 'description'}:
-                continue
-            if not isinstance(value, str):
-                continue
-            if re.fullmatch(r'[0-9a-fA-F-]{32,36}', str(key or '').strip()):
-                add_uuid(key, value)
-            else:
-                add_alias(key, value)
+    # 支持顶层直接使用“英文名 -> 中文名”的平铺映射。
+    skip_keys = {
+        'schema', 'updated', 'version', 'name', 'description', 'names',
+        'translations', 'english_names', 'name_map', 'alias_names',
+        'aliases', 'alias', 'alias_map', 'uuid_names', 'uuids',
+        'uuid', 'uuid_map', 'capes', 'items', 'list',
+    }
+    for key, value in payload.items():
+        if key in skip_keys:
+            continue
+        if not isinstance(value, str):
+            continue
+        text_key = str(key or '').strip()
+        if not text_key:
+            continue
+        if re.fullmatch(r'[0-9a-fA-F-]{32,36}', text_key):
+            add_uuid(text_key, value)
+        else:
+            add_alias(text_key, value)
     return result
 
 
@@ -166,10 +190,15 @@ def save_cached_cape_translations(translations, cache_path=None) -> bool:
     target = Path(cache_path) if cache_path is not None else cape_translation_cache_path()
     if target is None:
         return False
+    aliases = {}
+    for key, value in getattr(translations, 'name_names', {}).items():
+        aliases[str(key)] = value
+    for key, value in getattr(translations, 'alias_names', {}).items():
+        aliases.setdefault(str(key), value)
     payload = {
-        'schema': 1,
-        'uuid_names': dict(translations.uuid_names),
-        'alias_names': dict(translations.alias_names),
+        'schema': 2,
+        'updated': time.strftime('%Y-%m-%d'),
+        'alias_names': aliases,
     }
     tmp = target.with_name(target.name + '.tmp')
     try:
@@ -189,14 +218,22 @@ def save_cached_cape_translations(translations, cache_path=None) -> bool:
         return False
 
 
-def fetch_cape_translations(timeout=3.0, urls=None, cache_path=None) -> CapeTranslations:
-    """每次从 GitHub 重新下载译名；全部失败时回退上一次成功缓存。"""
+def _wait_if_paused(pause_event):
+    if pause_event is None:
+        return
+    while not pause_event.is_set():
+        time.sleep(0.05)
+
+
+def fetch_cape_translations(timeout=3.0, urls=None, cache_path=None,
+                            pause_event=None) -> CapeTranslations:
+    """下载一次披风译名；启动更新期间可通过 pause_event 暂停。"""
 
     candidates = tuple(urls or CAPE_TRANSLATION_URLS)
     if not candidates:
         return load_cached_cape_translations(cache_path)
+    _wait_if_paused(pause_event)
     client = HttpClient(timeout=max(1.0, float(timeout)), retries=1)
-    # 每次刷新都强制绕过 HTTP/CDN 缓存，确保拿到 GitHub 上的最新翻译文件。
     stamp = time.time_ns()
     headers = {
         'Cache-Control': 'no-cache, no-store, max-age=0',
@@ -204,6 +241,7 @@ def fetch_cape_translations(timeout=3.0, urls=None, cache_path=None) -> CapeTran
     }
     try:
         for url in candidates:
+            _wait_if_paused(pause_event)
             try:
                 separator = '&' if '?' in url else '?'
                 fresh_url = f'{url}{separator}_={stamp}'
@@ -212,6 +250,7 @@ def fetch_cape_translations(timeout=3.0, urls=None, cache_path=None) -> CapeTran
                     headers=headers,
                     timeout=max(1.0, float(timeout)),
                 )
+                _wait_if_paused(pause_event)
                 parsed = parse_cape_translations(payload)
                 if parsed:
                     save_cached_cape_translations(parsed, cache_path)
@@ -231,9 +270,84 @@ def fetch_cape_translations(timeout=3.0, urls=None, cache_path=None) -> CapeTran
     return CapeTranslations()
 
 
+def start_startup_cape_translation_download(cache_path=None, timeout=3.0, urls=None):
+    """启动器启动后仅在后端下载一次披风翻译文件；不会随刷新重复下载。"""
+
+    global _startup_thread, _startup_started
+    with _startup_lock:
+        if _startup_started:
+            return False
+        _startup_started = True
+
+    def _run():
+        try:
+            result = fetch_cape_translations(
+                timeout=timeout,
+                urls=urls,
+                cache_path=cache_path,
+                pause_event=_startup_pause_event,
+            )
+            if result:
+                logger.info('披风翻译文件已更新')
+        except Exception as exc:
+            logger.debug('启动时下载披风翻译失败: %s', exc)
+
+    thread = threading.Thread(
+        target=_run, name='SCL-CapeTranslations', daemon=True
+    )
+    _startup_thread = thread
+    thread.start()
+    return True
+
+
+def start_startup_download(*args, **kwargs):
+    return start_startup_cape_translation_download(*args, **kwargs)
+
+
+def pause_startup_download():
+    _startup_pause_event.clear()
+
+
+def resume_startup_download():
+    _startup_pause_event.set()
+
+
+def pause_cape_translation_download():
+    pause_startup_download()
+
+
+def resume_cape_translation_download():
+    resume_startup_download()
+
+
+def is_cape_translation_download_paused() -> bool:
+    return not _startup_pause_event.is_set()
+
+
+def wait_startup_download(timeout=None):
+    thread = _startup_thread
+    if thread is not None:
+        thread.join(timeout=timeout)
+        return not thread.is_alive()
+    return True
+
+
+def reset_startup_download_state():
+    global _startup_thread, _startup_started
+    with _startup_lock:
+        _startup_started = False
+        _startup_thread = None
+    _startup_pause_event.set()
+
+
 __all__ = [
     'CAPE_TRANSLATIONS_URL', 'CAPE_TRANSLATION_URLS', 'CapeTranslations',
     'cape_translation_cache_path', 'fetch_cape_translations',
     'load_cached_cape_translations', 'normalize_cape_uuid',
     'parse_cape_translations', 'save_cached_cape_translations',
+    'start_startup_cape_translation_download', 'start_startup_download',
+    'pause_startup_download', 'resume_startup_download',
+    'pause_cape_translation_download', 'resume_cape_translation_download',
+    'is_cape_translation_download_paused', 'wait_startup_download',
+    'reset_startup_download_state',
 ]

@@ -7,7 +7,9 @@ Qt 在 Windows 10 的某些样式/主题组合下，会让可选中 QPushButton 
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtCore import (
+    Property, QEasingCurve, QRectF, QSize, Qt, QVariantAnimation,
+)
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPalette
 from PySide6.QtWidgets import QApplication, QPushButton
 
@@ -33,7 +35,50 @@ class PillTabButton(QPushButton):
         except Exception:
             self._light = False
         self._hovered = False
-        self.toggled.connect(lambda _checked: self.update())
+        self._selection = 1.0 if self.isChecked() else 0.0
+        self._selection_anim = None
+        self.toggled.connect(self._animate_selection)
+
+    def get_selection(self):
+        return float(self._selection)
+
+    def set_selection(self, value):
+        try:
+            self._selection = max(0.0, min(1.0, float(value)))
+        except (TypeError, ValueError):
+            self._selection = 0.0
+        self.update()
+
+    selection = Property(float, get_selection, set_selection)
+
+    def _animate_selection(self, checked):
+        target = 1.0 if checked else 0.0
+        anim = self._selection_anim
+        if anim is not None:
+            try:
+                anim.stop()
+            except RuntimeError:
+                pass
+            self._selection_anim = None
+        try:
+            visible = self.isVisible()
+        except RuntimeError:
+            visible = False
+        if not visible:
+            self.set_selection(target)
+            return
+        anim = QVariantAnimation(self)
+        anim.setDuration(160)
+        anim.setStartValue(float(self._selection))
+        anim.setEndValue(target)
+        anim.setEasingCurve(QEasingCurve.OutCubic)
+        anim.valueChanged.connect(self.set_selection)
+        anim.finished.connect(
+            lambda a=anim: setattr(self, '_selection_anim', None)
+            if self._selection_anim is a else None
+        )
+        self._selection_anim = anim
+        anim.start()
 
     def set_light(self, light):
         light = bool(light)
@@ -66,19 +111,31 @@ class PillTabButton(QPushButton):
         radius = height / 2.0
         checked = self.isChecked()
         light = bool(getattr(self, '_light', False))
-        if checked:
-            background = QColor('#90D9D9')
-            foreground = QColor('#122828')
-        elif getattr(self, '_hovered', False):
-            background = QColor(0, 0, 0, 16) if light else QColor(255, 255, 255, 22)
-            foreground = QColor(27, 27, 27) if light else QColor(240, 240, 240)
+        selection = max(0.0, min(1.0, float(self._selection)))
+        if getattr(self, '_hovered', False) and not checked:
+            off_bg = QColor(0, 0, 0, 16) if light else QColor(255, 255, 255, 22)
+            off_fg = QColor(27, 27, 27) if light else QColor(240, 240, 240)
         else:
-            background = None
-            foreground = (
+            off_bg = QColor(0, 0, 0, 0) if light else QColor(255, 255, 255, 0)
+            off_fg = (
                 QColor(27, 27, 27, 170) if light
                 else QColor(255, 255, 255, 170)
             )
-        if background is not None:
+        on_bg = QColor('#90D9D9')
+        on_fg = QColor('#122828')
+        background = QColor(
+            int(off_bg.red() + (on_bg.red() - off_bg.red()) * selection),
+            int(off_bg.green() + (on_bg.green() - off_bg.green()) * selection),
+            int(off_bg.blue() + (on_bg.blue() - off_bg.blue()) * selection),
+            int(off_bg.alpha() + (on_bg.alpha() - off_bg.alpha()) * selection),
+        )
+        foreground = QColor(
+            int(off_fg.red() + (on_fg.red() - off_fg.red()) * selection),
+            int(off_fg.green() + (on_fg.green() - off_fg.green()) * selection),
+            int(off_fg.blue() + (on_fg.blue() - off_fg.blue()) * selection),
+            int(off_fg.alpha() + (on_fg.alpha() - off_fg.alpha()) * selection),
+        )
+        if background.alpha() > 0:
             painter.setPen(Qt.NoPen)
             painter.setBrush(background)
             painter.drawRoundedRect(rect, radius, radius)
