@@ -36,12 +36,21 @@ class CapeTranslationParsingTests(unittest.TestCase):
         )
         self.assertEqual(
             translations.lookup('aab5a23c7495fc70', 'Snowman'),
-            '雪傀儡披风',
+            '雪人披风',
         )
-        # Snow Golem 是 Snowman 的新别名，Moonlight Trail / Pounce 也已补齐。
+        # Snow Golem、Moonlight Trail、Pounce 与新增冬季披风均已收录。
         self.assertEqual(
             translations.lookup('51349abf1d3e4c5e', 'Snow Golem'),
             '雪傀儡披风',
+        )
+        self.assertEqual(
+            translations.lookup('', 'Winter Wings'), '冬翼披风'
+        )
+        self.assertEqual(
+            translations.lookup('', 'Cold Shoulder'), '冷肩披风'
+        )
+        self.assertEqual(
+            translations.lookup('', 'Avalanche'), '雪崩披风'
         )
         self.assertEqual(
             translations.lookup('77f67f8f9b474964', 'Moonlight Trail'),
