@@ -129,6 +129,7 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 - 保留侧栏文字与图标 150ms 淡出/淡入效果；新增回归测试确保展开后文字透明度为 1.0。
 - 体积：exe 27,491,473 字节、zip 27,192,337 字节；提供 DLL15/14/13/12→DLL16 补丁；`update.json` 目标 DLL16，旧内核直接走内核补丁。
 - 冷更新 m4（`modules-1.11.5-m4.zip`，min_kernel/max_kernel DLL16，5,745 字节）：侧栏收起/展开时仅导航文本淡出/淡入，左侧图标保持常亮不参与透明度动画；不更换内核 exe。
+- 冷更新 m5（`modules-1.11.5-m5.zip`，min_kernel/max_kernel DLL16，累计包含 `core.memory`、`ui.widgets.side_nav` 与 `ui.pages.settings_page`）：设置页首次构建改为事件循环分片调度（每步让出事件循环，按耗时 2–12ms 间隔继续），侧栏收起定时器/收展动画/拖拽窗口期间暂停构建，消除首次打开设置时侧栏动画与背景视频的严重卡顿；保留 m4 侧栏图标常亮修复；`core.memory` 在 Windows 优先用 kernel32 查询内存，`SettingsPage` 不再同步导入 psutil（省去首次约 15ms 阻塞）。
 
 ## DLL15 更新
 

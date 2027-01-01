@@ -68,6 +68,9 @@ class SettingsPage(QWidget):
         self._initializing = True
         self._build_started = False
         self._build_timer_elapsed = False
+        self._build_gen = None
+        self._build_done = False
+        self._build_step_pending = False
         self._loading_overlay = LoadingOverlay(self)
         self._loading_overlay.attach_to(self)
         self._loading_overlay.start_auto('正在加载设置')
@@ -109,7 +112,7 @@ class SettingsPage(QWidget):
         self._build_ui_deferred()
 
     def _build_ui_deferred(self):
-        if self._build_started:
+        if self._build_done or self._build_gen is not None:
             return
         if self.parentWidget() is not None and not self.isVisible():
             # 用户在设置页首帧出现前已经切走：不要在后台构建隐藏的
@@ -117,20 +120,106 @@ class SettingsPage(QWidget):
             return
         self._build_started = True
         try:
+            self._build_gen = self._build_generator()
+        except Exception as exc:
+            self._finish_build_error(exc)
+            return
+        self._schedule_build_step(0)
+
+    def _build_generator(self):
+        """把设置页初始化拆成可让出事件循环的步骤。"""
+        if type(self)._init_ui is SettingsPage._init_ui:
+            yield from self._init_ui_steps()
+        else:
+            # 兼容测试/子类中同步覆盖的 _init_ui。
             self._init_ui()
+        yield
+        if type(self)._load_settings is SettingsPage._load_settings:
+            yield from self._load_settings_steps()
+        else:
             self._load_settings()
-        except Exception:
-            self._initializing = False
-            self._suppress_settings_emit = False
+
+    @staticmethod
+    def _is_ui_animating(window):
+        """侧栏收展动画/收起定时器或窗口拖拽期间暂停构建，保证动画与视频帧。"""
+        if window is None:
+            return False
+        try:
+            timer = getattr(window, '_sidebar_collapse_timer', None)
+            if timer is not None and timer.isActive():
+                return True
+            anim = getattr(window, '_sidebar_anim', None)
+            if anim is not None:
+                try:
+                    from PySide6.QtCore import QAbstractAnimation
+                    if anim.state() != QAbstractAnimation.Stopped:
+                        return True
+                except Exception:
+                    return True
+            if int(getattr(window, '_window_interaction_count', 0) or 0) > 0:
+                return True
+        except RuntimeError:
+            return False
+        return False
+
+    def _schedule_build_step(self, delay=0):
+        if self._build_gen is None or self._build_done:
+            return
+        if getattr(self, '_build_step_pending', False):
+            return
+        self._build_step_pending = True
+        QTimer.singleShot(max(0, int(delay)), self._run_build_step)
+
+    def _run_build_step(self):
+        self._build_step_pending = False
+        gen = self._build_gen
+        if gen is None or self._build_done:
+            return
+        try:
             try:
-                self._loading_overlay.stop()
-            except RuntimeError:
-                pass
-            raise
+                if self.parentWidget() is not None and not self.isVisible():
+                    return
+                window = self.window()
+                if self._is_ui_animating(window):
+                    self._schedule_build_step(24)
+                    return
+                started = time.perf_counter()
+                try:
+                    next(gen)
+                except StopIteration:
+                    self._finish_build_success()
+                    return
+                elapsed_ms = (time.perf_counter() - started) * 1000.0
+                delay = 12 if elapsed_ms >= 14 else (6 if elapsed_ms >= 6 else 2)
+                self._schedule_build_step(delay)
+            except Exception as exc:
+                self._finish_build_error(exc)
+        except RuntimeError:
+            # 页面对象已被销毁（例如快速切换/退出）。
+            return
+
+    def _finish_build_success(self):
+        self._build_gen = None
+        self._build_done = True
         try:
             self._loading_overlay.finish()
         except RuntimeError:
             pass
+
+    def _finish_build_error(self, exc):
+        self._build_gen = None
+        self._build_done = True
+        self._initializing = False
+        self._suppress_settings_emit = False
+        try:
+            self._loading_overlay.stop()
+        except RuntimeError:
+            pass
+        import logging
+        logging.getLogger('SettingsPage').error(
+            '设置页构建失败: %s', exc,
+            exc_info=(type(exc), exc, exc.__traceback__),
+        )
 
     def _refresh_settings_tab_icons(self, *_args):
         names = getattr(self, '_settings_tab_icon_names', None)
@@ -157,13 +246,18 @@ class SettingsPage(QWidget):
         pump_window_events(self)
 
     def _init_ui(self):
+        """兼容同步调用：完整执行设置页 UI 构建步骤。"""
+        for _ in self._init_ui_steps():
+            pass
+
+    def _load_settings(self):
+        """兼容同步调用：完整执行设置值回填步骤。"""
+        for _ in self._load_settings_steps():
+            pass
+
+    def _init_ui_steps(self):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        scroll.setStyleSheet('\n            QScrollArea { background: transparent; border: none; }\n            QScrollBar:vertical { background: #2a2a2a; width: 12px; border-radius: 6px; }\n            QScrollBar::handle:vertical { background: #555; border-radius: 6px; min-height: 20px; }\n            QScrollBar::handle:vertical:hover { background: #777; }\n            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }\n        ')
         content = QWidget()
         layout = QVBoxLayout(content)
         layout.setContentsMargins(40, 30, 40, 30)
@@ -172,7 +266,61 @@ class SettingsPage(QWidget):
         title.setFont(ui_font(24, QFont.DemiBold))
         title.setStyleSheet('color: palette(text);')
         layout.addWidget(title)
-        self._yield_ui()
+        yield
+        def make_page():
+            page_scroll = QScrollArea()
+            page_scroll.setWidgetResizable(True)
+            page_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            page_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            page_scroll.setStyleSheet('QScrollArea { background:transparent; border:none; }')
+            page_content = QWidget()
+            page_layout = QVBoxLayout(page_content)
+            page_layout.setContentsMargins(0, 24, 40, 30)
+            page_layout.setSpacing(16)
+            page_scroll.setWidget(page_content)
+            return page_scroll, page_layout
+
+        self.startup_scroll, startup_layout = make_page()
+        self.personal_scroll, personal_layout = make_page()
+        self.other_scroll, other_layout = make_page()
+        self.settings_tabs = QTabWidget()
+        self.settings_tabs.setDocumentMode(False)
+        self.settings_tabs.setStyleSheet(
+            'QTabWidget { border:none; background:transparent; }'
+            'QTabWidget::pane { border:none; background:transparent; top:0px; }'
+            'QTabWidget::tab-bar { border:none; background:transparent; left:0px; }'
+            'QTabBar { border:none; background:transparent; }'
+            'QTabBar::tab { background:rgba(255,255,255,0.16); color:#f0f0f0;'
+            ' border:1px solid rgba(255,255,255,0.24); padding:8px 22px; margin-right:6px; margin-bottom:0px;'
+            ' border-radius:8px; font-size:11pt; }'
+            'QTabBar::tab:selected { background:#88DDDD; color:white; border-color:#88DDDD; }'
+            'QTabBar::tab:hover { background:rgba(255,255,255,0.24); }'
+        )
+        self.settings_tabs.addTab(self.startup_scroll, '启动')
+        self.settings_tabs.setTabIcon(0, painted_icon('play', 16, '#aab4c0'))
+        self.settings_tabs.addTab(self.personal_scroll, '个性化')
+        self.settings_tabs.setTabIcon(1, painted_icon('shirt', 16, '#aab4c0'))
+        self.settings_tabs.addTab(self.other_scroll, '其他')
+        self.settings_tabs.setTabIcon(2, painted_icon('grid', 16, '#aab4c0'))
+        self._settings_tab_icon_names = ['play', 'shirt', 'grid']
+        self.settings_tabs.currentChanged.connect(self._refresh_settings_tab_icons)
+        self._refresh_settings_tab_icons()
+        yield
+
+        header = QWidget()
+        header_layout = QHBoxLayout(header)
+        header_layout.setContentsMargins(40, 24, 40, 8)
+        header_layout.addWidget(title)
+        header_layout.addStretch(1)
+        main_layout.addWidget(header)
+        yield
+        tab_host = QWidget()
+        tab_host_layout = QVBoxLayout(tab_host)
+        tab_host_layout.setContentsMargins(40, 0, 0, 0)
+        tab_host_layout.setSpacing(0)
+        tab_host_layout.addWidget(self.settings_tabs)
+        main_layout.addWidget(tab_host, 1)
+        yield
         theme_group = self._create_group('主题')
         theme_layout = theme_group.layout()
         theme_row = QHBoxLayout()
@@ -209,7 +357,7 @@ class SettingsPage(QWidget):
         theme_row.addStretch(1)
         theme_layout.addLayout(theme_row)
         layout.addWidget(theme_group)
-        self._yield_ui()
+        yield
 
         nav_group = self._create_group('默认导航页')
         nav_layout = nav_group.layout()
@@ -230,7 +378,7 @@ class SettingsPage(QWidget):
         nav_row.addStretch(1)
         nav_layout.addLayout(nav_row)
         layout.addWidget(nav_group)
-        self._yield_ui()
+        yield
 
         home_group = self._create_group('主页')
         home_layout = home_group.layout()
@@ -245,7 +393,7 @@ class SettingsPage(QWidget):
         )
         home_layout.addWidget(self.home_settings_widget)
         layout.addWidget(home_group)
-        self._yield_ui()
+        yield
 
         java_group = self._create_group('Java 列表')
         java_group_layout = java_group.layout()
@@ -270,7 +418,7 @@ class SettingsPage(QWidget):
         self.java_status.setWordWrap(True)
         java_group_layout.addWidget(self.java_status)
         layout.addWidget(java_group)
-        self._yield_ui()
+        yield
         mem_group = self._create_group('内存分配')
         mem_group_layout = mem_group.layout()
         self.mem_mode_group = QButtonGroup()
@@ -318,7 +466,7 @@ class SettingsPage(QWidget):
         self.memory_usage_bar = MemoryUsageBar()
         mem_group_layout.addWidget(self.memory_usage_bar)
         layout.addWidget(mem_group)
-        self._yield_ui()
+        yield
         thread_group = self._create_group('最大线程数')
         thread_layout = thread_group.layout()
         thread_tip = QLabel('最大线程数：默认 64，和 PCL 一致。这是并发上限，不是固定开启 64 个线程；实际并发会按任务数量自动调整。')
@@ -364,7 +512,7 @@ class SettingsPage(QWidget):
         thread_layout.addWidget(speed_tip)
         self._threads_warned = False
         layout.addWidget(thread_group)
-        self._yield_ui()
+        yield
         launch_group = self._create_group('启动选项')
         launch_layout = launch_group.layout()
         def add_launch_row(label, widget):
@@ -431,7 +579,7 @@ class SettingsPage(QWidget):
         self.custom_size_widget.hide()
         launch_layout.addWidget(self.custom_size_widget)
         layout.addWidget(launch_group)
-        self._yield_ui()
+        yield
         advanced_group = CollapsibleSection('高级选项', expanded=False)
         self.advanced_panel = AdvancedOptionsPanel(self._get_advanced_value, self._set_advanced_value, show_java=True)
         advanced_group.content_layout.addWidget(self.advanced_panel)
@@ -440,7 +588,7 @@ class SettingsPage(QWidget):
         adv_note.setStyleSheet('QLabel { background: rgba(136,221,221,0.18); color: #A8E6E6; padding: 7px 10px; border-radius: 4px; font-size: 12px; }')
         advanced_group.content_layout.addWidget(adv_note)
         layout.addWidget(advanced_group)
-        self._yield_ui()
+        yield
         title_group = self._create_group('标题栏')
         title_layout = title_group.layout()
         self.title_mode_group = QButtonGroup(self)
@@ -519,7 +667,7 @@ class SettingsPage(QWidget):
         image_row.addWidget(choose_title_image_btn)
         title_layout.addWidget(self.title_image_widget)
         layout.addWidget(title_group)
-        self._yield_ui()
+        yield
         bg_group = self._create_group('背景图片')
         bg_layout = bg_group.layout()
         self.bg_count_label = QLabel('背景图片/视频（0 个）')
@@ -621,7 +769,7 @@ class SettingsPage(QWidget):
         bg_btn_row.addStretch(1)
         bg_layout.addLayout(bg_btn_row)
         layout.addWidget(bg_group)
-        self._yield_ui()
+        yield
         music_group = self._create_group('背景音乐')
         music_layout = music_group.layout()
         self.music_count_label = QLabel('音乐文件（0 首）')
@@ -677,7 +825,7 @@ class SettingsPage(QWidget):
                 media_group.hide()
         except Exception:
             pass
-        self._yield_ui()
+        yield
         community_group = self._create_group('社区资源')
         community_layout = community_group.layout()
         source_row = QHBoxLayout()
@@ -713,7 +861,7 @@ class SettingsPage(QWidget):
         manage_row.addWidget(self.mod_manage_combo, 1)
         community_layout.addLayout(manage_row)
         layout.addWidget(community_group)
-        self._yield_ui()
+        yield
         mirror_group = self._create_group('下载镜像')
         mirror_layout = mirror_group.layout()
         source_options = [('优先使用官方源，在加载缓慢时换用镜像源', 'auto'), ('优先使用 BMCLAPI 镜像源', 'bmclapi'), ('仅使用官方源', 'official')]
@@ -744,7 +892,7 @@ class SettingsPage(QWidget):
         version_row.addWidget(self.version_source_combo, 1)
         mirror_layout.addLayout(version_row)
         layout.addWidget(mirror_group)
-        self._yield_ui()
+        yield
         lang_group = self._create_group('语言设置')
         lang_layout = QHBoxLayout()
         self.chinese_checkbox = ThemedCheckBox('启动时自动设置游戏语言为简体中文')
@@ -753,7 +901,7 @@ class SettingsPage(QWidget):
         lang_layout.addStretch(1)
         lang_group.layout().addLayout(lang_layout)
         layout.addWidget(lang_group)
-        self._yield_ui()
+        yield
         log_group = self._create_group('日志')
         log_layout = QVBoxLayout()
         log_desc = QLabel(f'所有启动器、安装器和游戏输出日志统一保存在：\n{LOG_DIR}')
@@ -774,7 +922,7 @@ class SettingsPage(QWidget):
         log_layout.addLayout(log_btn_row)
         log_group.layout().addLayout(log_layout)
         layout.addWidget(log_group)
-        self._yield_ui()
+        yield
         reset_group = self._create_group('恢复默认设置')
         reset_layout = QVBoxLayout()
         reset_hint = QLabel('将启动器设置恢复为默认值；账号、登录凭据、游戏目录和本地背景文件会保留。')
@@ -790,7 +938,7 @@ class SettingsPage(QWidget):
         reset_layout.addLayout(reset_row)
         reset_group.layout().addLayout(reset_layout)
         layout.addWidget(reset_group)
-        self._yield_ui()
+        yield
 
         self.offline_skin = OfflineSkinSettings(self)
         self.offline_skin_section = CollapsibleSection('离线皮肤', expanded=False)
@@ -807,77 +955,27 @@ class SettingsPage(QWidget):
         )
         self.version_settings_btn.clicked.connect(self._open_selected_version_settings)
 
-        def make_page():
-            page_scroll = QScrollArea()
-            page_scroll.setWidgetResizable(True)
-            page_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-            page_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-            page_scroll.setStyleSheet('QScrollArea { background:transparent; border:none; }')
-            page_content = QWidget()
-            page_layout = QVBoxLayout(page_content)
-            page_layout.setContentsMargins(0, 24, 40, 30)
-            page_layout.setSpacing(16)
-            page_scroll.setWidget(page_content)
-            return page_scroll, page_layout
-
-        self.startup_scroll, startup_layout = make_page()
-        self.personal_scroll, personal_layout = make_page()
-        self.other_scroll, other_layout = make_page()
-        self.settings_tabs = QTabWidget()
-        self.settings_tabs.setDocumentMode(False)
-        self.settings_tabs.setStyleSheet(
-            'QTabWidget { border:none; background:transparent; }'
-            'QTabWidget::pane { border:none; background:transparent; top:0px; }'
-            'QTabWidget::tab-bar { border:none; background:transparent; left:0px; }'
-            'QTabBar { border:none; background:transparent; }'
-            'QTabBar::tab { background:rgba(255,255,255,0.16); color:#f0f0f0;'
-            ' border:1px solid rgba(255,255,255,0.24); padding:8px 22px; margin-right:6px; margin-bottom:0px;'
-            ' border-radius:8px; font-size:11pt; }'
-            'QTabBar::tab:selected { background:#88DDDD; color:white; border-color:#88DDDD; }'
-            'QTabBar::tab:hover { background:rgba(255,255,255,0.24); }'
-        )
-        self.settings_tabs.addTab(self.startup_scroll, '启动')
-        self.settings_tabs.setTabIcon(0, painted_icon('play', 16, '#aab4c0'))
-        self.settings_tabs.addTab(self.personal_scroll, '个性化')
-        self.settings_tabs.setTabIcon(1, painted_icon('shirt', 16, '#aab4c0'))
-        self.settings_tabs.addTab(self.other_scroll, '其他')
-        self.settings_tabs.setTabIcon(2, painted_icon('grid', 16, '#aab4c0'))
-        self._settings_tab_icon_names = ['play', 'shirt', 'grid']
-        self.settings_tabs.currentChanged.connect(self._refresh_settings_tab_icons)
-        self._refresh_settings_tab_icons()
-        self._yield_ui()
 
         while layout.count():
             item = layout.takeAt(0)
             widget = item.widget()
             if widget is not None and widget is not title:
                 widget.setParent(None)
-        title.setFont(ui_font(24, QFont.DemiBold))
+            yield
         title.setStyleSheet('color:#f0f0f0;')
-        header = QWidget()
-        header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(40, 24, 40, 8)
-        header_layout.addWidget(title)
-        header_layout.addStretch(1)
-
         for group in (launch_group, mem_group, self.offline_skin_section, advanced_group):
             startup_layout.addWidget(group)
+            yield
         startup_layout.addStretch(1)
         startup_layout.addWidget(self.version_settings_btn, 0, Qt.AlignHCenter)
         for group in (theme_group, nav_group, home_group, bg_group, music_group, media_group, title_group):
             personal_layout.addWidget(group)
+            yield
         personal_layout.addStretch(1)
         for group in (java_group, thread_group, community_group, mirror_group, lang_group, log_group, reset_group):
             other_layout.addWidget(group)
+            yield
         other_layout.addStretch(1)
-        main_layout.addWidget(header)
-        tab_host = QWidget()
-        tab_host_layout = QVBoxLayout(tab_host)
-        tab_host_layout.setContentsMargins(40, 0, 0, 0)
-        tab_host_layout.setSpacing(0)
-        tab_host_layout.addWidget(self.settings_tabs)
-        main_layout.addWidget(tab_host, 1)
-        scroll.deleteLater()
         content.deleteLater()
         self.settings_tabs.currentChanged.connect(self._animate_settings_tab_switch)
         self._update_version_settings_button()
@@ -998,6 +1096,9 @@ class SettingsPage(QWidget):
         ):
             # 上次因切走而推迟的首次构建，重新显示后立即补上。
             QTimer.singleShot(30, self._build_ui_deferred)
+        elif getattr(self, '_build_gen', None) is not None and not getattr(self, '_build_done', False):
+            # 构建途中切走再切回：继续未完成的分片构建。
+            self._schedule_build_step(0)
         self._update_version_settings_button()
         # Java 扫描会遍历安装目录并运行 java -version。等设置页切换
         # 动画和首帧稳定后再在后台检测，避免和侧栏/视频抢资源。
@@ -1088,11 +1189,12 @@ class SettingsPage(QWidget):
         if not hasattr(self, 'memory_usage_label'):
             return
         try:
-            import psutil
-            mem = psutil.virtual_memory()
-            total_mb = mem.total / 1048576
-            used_mb = mem.used / 1048576
-            percent = int(mem.percent) if mem.percent is not None else 0
+            # 走 core.memory 的 Windows 原生查询，避免首次打开设置时同步
+            # 导入 psutil（约 15ms 主线程阻塞，会卡住侧栏/背景视频）。
+            from core.memory import memory_info_gb
+            total_gb, available_gb = memory_info_gb()
+            total_mb = max(0.0, float(total_gb) * 1024.0)
+            used_mb = max(0.0, total_mb - float(available_gb) * 1024.0)
             self.memory_usage_label.setText(
                 f'已使用内存 {self._format_mem(used_mb)} / {self._format_mem(total_mb)}'
             )
@@ -1590,9 +1692,9 @@ class SettingsPage(QWidget):
         except Exception:
             pass
 
-    def _load_settings(self):
+    def _load_settings_steps(self):
         self._refresh_dir_list()
-        self._yield_ui()
+        yield
         theme = str(self.config.get('theme', 'dark') or 'dark')
         if theme not in self.theme_buttons:
             theme = 'system'
@@ -1608,7 +1710,7 @@ class SettingsPage(QWidget):
             button.setChecked(key == default_nav)
             button.blockSignals(False)
         self.home_settings_widget.reload_from_config()
-        self._yield_ui()
+        yield
         java_list = self.launch_mgr.peek_cached_java_list()
         if java_list is None:
             self.java_combo.blockSignals(True)
@@ -1634,7 +1736,7 @@ class SettingsPage(QWidget):
         self.memory_optimize_check.setChecked(optimize)
         self.memory_optimize_check.blockSignals(False)
         self._update_mem_label()
-        self._yield_ui()
+        yield
         threads = int(self.config.get('download_threads', 64) or 64)
         threads = max(1, min(256, threads))
         self.thread_slider.blockSignals(True)
@@ -1677,7 +1779,7 @@ class SettingsPage(QWidget):
         self.game_height_spin.setValue(int(self.config.get('game_window_height', 480) or 480))
         self.game_height_spin.blockSignals(False)
         self.custom_size_widget.setVisible(self.game_window_size_combo.currentData() == 'custom')
-        self._yield_ui()
+        yield
         self.chinese_checkbox.blockSignals(True)
         auto_chinese = self.config.get('auto_set_chinese', True)
         self.chinese_checkbox.setChecked(auto_chinese)
@@ -1704,7 +1806,7 @@ class SettingsPage(QWidget):
             self.settings_tabs.currentIndex() == 1
         ):
             self._load_personal_tab_data()
-        self._yield_ui()
+        yield
         self._load_community_ui()
         self._update_version_settings_button()
 

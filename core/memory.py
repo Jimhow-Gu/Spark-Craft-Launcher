@@ -10,14 +10,12 @@ MOD_LOADERS = {'forge', 'neoforge', 'fabric', 'quilt', 'cleanroom'}
 
 
 def memory_info_gb():
-    '''返回 (总物理内存 GB, 可用物理内存 GB)。'''
+    '''返回 (总物理内存 GB, 可用物理内存 GB)。
 
-    try:
-        import psutil
-        mem = psutil.virtual_memory()
-        return mem.total / 1073741824.0, mem.available / 1073741824.0
-    except Exception:
-        pass
+    Windows 优先直接调用 kernel32，避免首次打开设置页时同步导入 psutil
+    造成约 15ms 主线程阻塞；非 Windows 或调用失败再回退 psutil。
+    '''
+
     try:
         class MEMORYSTATUSEX(ctypes.Structure):
             _fields_ = [
@@ -35,6 +33,12 @@ def memory_info_gb():
         status.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
             return status.ullTotalPhys / 1073741824.0, status.ullAvailPhys / 1073741824.0
+    except Exception:
+        pass
+    try:
+        import psutil
+        mem = psutil.virtual_memory()
+        return mem.total / 1073741824.0, mem.available / 1073741824.0
     except Exception:
         pass
     return 8.0, 4.0

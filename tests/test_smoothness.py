@@ -313,6 +313,48 @@ class SmoothnessTests(unittest.TestCase):
         stack.close()
         stack.deleteLater()
 
+    def test_settings_build_pauses_during_sidebar_animation(self):
+        import time
+        from ui.pages.settings_page import SettingsPage
+
+        class _LazySettings(SettingsPage):
+            built = False
+
+            def _init_ui(self):
+                type(self).built = True
+
+            def _load_settings(self):
+                pass
+
+        class _SidebarTimer:
+            active = True
+
+            def isActive(self):
+                return self.active
+
+        stack = QStackedWidget()
+        other = QWidget()
+        stack.addWidget(other)
+        page = _LazySettings(None)
+        stack.addWidget(page)
+        stack._sidebar_collapse_timer = _SidebarTimer()
+        stack.setCurrentWidget(page)
+        stack.show()
+        deadline = time.monotonic() + 0.34
+        while time.monotonic() < deadline:
+            self.app.processEvents()
+            time.sleep(0.01)
+        self.assertFalse(_LazySettings.built)
+        stack._sidebar_collapse_timer.active = False
+        deadline = time.monotonic() + 0.3
+        while not _LazySettings.built and time.monotonic() < deadline:
+            self.app.processEvents()
+            time.sleep(0.01)
+        self.assertTrue(_LazySettings.built)
+        page.shutdown()
+        stack.close()
+        stack.deleteLater()
+
     def test_large_homepage_image_decode_is_bounded(self):
         image = QImage(2400, 1200, QImage.Format_RGB32)
         image.fill(QColor('#336699'))
