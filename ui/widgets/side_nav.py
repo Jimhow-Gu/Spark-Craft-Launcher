@@ -72,7 +72,7 @@ class SideNavDelegate(QStyledItemDelegate):
         if index.data(NAV_HEADER_ROLE):
             if self.collapsed:
                 line_color = QColor(255, 255, 255, 24) if not self.light else QColor(0, 0, 0, 22)
-                painter.setOpacity(self._content_opacity)
+                painter.setOpacity(1.0)
                 painter.setPen(QPen(line_color, 1))
                 y = int(rect.center().y())
                 painter.drawLine(int(rect.left()) + 22, y, int(rect.right()) - 22, y)
@@ -146,7 +146,8 @@ class SideNavDelegate(QStyledItemDelegate):
             icon = painted_icon(str(icon_name), size, icon_color, light_safe=True)
             pixmap = icon.pixmap(QSize(size, size))
             y = body.center().y() - size / 2.0
-            painter.setOpacity(self._content_opacity)
+            # 左侧图标保持常亮，不参与文本的淡出/淡入动画。
+            painter.setOpacity(1.0)
             painter.drawPixmap(int(round(icon_x)), int(round(y)), pixmap)
             painter.setOpacity(1.0)
 
@@ -160,6 +161,7 @@ class SideNavDelegate(QStyledItemDelegate):
                 text_rect, Qt.AlignLeft | Qt.AlignVCenter, text
             )
         elif selected:
+            painter.setOpacity(1.0)
             painter.setPen(Qt.NoPen)
             painter.setBrush(QColor(ACCENT) if self.light else QColor(PRIMARY))
             painter.drawRoundedRect(

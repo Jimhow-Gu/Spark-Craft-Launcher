@@ -443,6 +443,69 @@ class UiPolishTests(unittest.TestCase):
         self.assertEqual(nav._delegate.get_text_opacity(), 1.0)
         nav.deleteLater()
 
+    def test_side_nav_only_text_fades_icons_stay_opaque(self):
+        from PySide6.QtWidgets import QListWidgetItem, QStyle, QStyleOptionViewItem
+        from ui.widgets.side_nav import (
+            NAV_ICON_ROLE, SideNavDelegate, SideNavList,
+        )
+
+        class _FakePainter:
+            def __init__(self):
+                self.opacity = 1.0
+                self.icon_opacities = []
+                self.text_opacities = []
+
+            def save(self):
+                pass
+
+            def restore(self):
+                pass
+
+            def setRenderHint(self, *args):
+                pass
+
+            def setOpacity(self, value):
+                self.opacity = float(value)
+
+            def setPen(self, *args):
+                pass
+
+            def setBrush(self, *args):
+                pass
+
+            def setFont(self, *args):
+                pass
+
+            def drawRoundedRect(self, *args):
+                pass
+
+            def drawLine(self, *args):
+                pass
+
+            def drawPixmap(self, *args):
+                self.icon_opacities.append(self.opacity)
+
+            def drawText(self, *args):
+                self.text_opacities.append(self.opacity)
+
+        nav = SideNavList()
+        nav.addItem(QListWidgetItem('通用'))
+        delegate = nav._delegate
+        delegate.set_collapsed(False)
+        delegate.set_content_opacity(0.25)
+        option = QStyleOptionViewItem()
+        option.rect = nav.visualItemRect(nav.item(0))
+        option.state = option.state | QStyle.State_Enabled
+        index = nav.model().index(0, 0)
+        item = nav.item(0)
+        item.setData(NAV_ICON_ROLE, 'home')
+        painter = _FakePainter()
+        delegate.paint(painter, option, index)
+        self.assertEqual(painter.icon_opacities, [1.0])
+        self.assertTrue(painter.text_opacities)
+        self.assertTrue(all(op < 1.0 for op in painter.text_opacities))
+        nav.deleteLater()
+
     def test_custom_widgets_emit_no_qpainter_state_warnings(self):
         from ui.widgets.side_nav import NAV_ICON_ROLE, SideNavList
         from ui.widgets.version_browser import VersionBrowserView
