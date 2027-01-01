@@ -23,7 +23,7 @@ class SideNavDelegate(QStyledItemDelegate):
         super().__init__(parent)
         self.collapsed = True
         self.light = False
-        self._text_opacity = 0.0
+        self._text_opacity = 1.0
         self._content_opacity = 1.0
         self._scale = 1.0
 
@@ -60,6 +60,7 @@ class SideNavDelegate(QStyledItemDelegate):
 
     def set_collapsed(self, collapsed: bool):
         self.collapsed = bool(collapsed)
+        self._text_opacity = 1.0
 
     def set_light(self, light: bool):
         self.light = bool(light)
@@ -76,7 +77,7 @@ class SideNavDelegate(QStyledItemDelegate):
                 y = int(rect.center().y())
                 painter.drawLine(int(rect.left()) + 22, y, int(rect.right()) - 22, y)
             else:
-                painter.setOpacity(self._text_opacity * self._content_opacity)
+                painter.setOpacity(self._content_opacity)
                 painter.setPen(QColor(MUTED_LIGHT if self.light else MUTED_DARK))
                 font = QFont(option.font)
                 font.setPointSizeF(max(8.0, 9.0 * self._scale))
@@ -150,7 +151,7 @@ class SideNavDelegate(QStyledItemDelegate):
             painter.setOpacity(1.0)
 
         if not self.collapsed:
-            painter.setOpacity(self._text_opacity * self._content_opacity)
+            painter.setOpacity(self._content_opacity)
             if selected:
                 painter.setPen(QColor(ON_ACCENT) if self.light else QColor(PRIMARY))
             else:
@@ -251,6 +252,7 @@ class SideNavList(QListWidget):
     def _snap_collapsed(self, collapsed):
         self._stop_content_animations()
         self._delegate.set_collapsed(bool(collapsed))
+        self._delegate.set_text_opacity(1.0)
         self._delegate.set_content_opacity(1.0)
         self.viewport().update()
 
@@ -290,6 +292,7 @@ class SideNavList(QListWidget):
         def finished():
             self._content_anim = None
             self._delegate.set_collapsed(collapsed)
+            self._delegate.set_text_opacity(1.0)
             self._delegate.set_content_opacity(1.0)
             self.viewport().update()
 

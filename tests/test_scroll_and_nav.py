@@ -177,10 +177,9 @@ class ActivationHelperTests(unittest.TestCase):
         from core import single_instance as si
         if sys.platform != 'win32':
             self.skipTest('Windows only')
-        import winsound
-        with patch('winsound.MessageBeep') as beep:
+        with patch('ctypes.windll.user32.MessageBeep') as beep:
             si.play_activation_sound()
-        beep.assert_called_once_with(winsound.MB_ICONASTERISK)
+        beep.assert_called_once_with(0x00000040)
 
 
 if __name__ == '__main__':

@@ -9,6 +9,8 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 
 | 产物 | 大小 | SHA256 |
 |---|---:|---|
+| V1.11.5 DLL16 正式 onefile | 27,491,473 字节 | `c93fc3d72f5713fb718aa93363a3417b0a36ba66d86a482e3481ff0bdfa33d0d` |
+| V1.11.5 DLL16 正式 zip | 27,192,337 字节 | `8d7b9ffbe4016d7cf6cec990d6952703aa81536c14566b747f0860dc7cf849a4` |
 | V1.11.5 DLL15 正式 onefile | 27,490,191 字节 | `33124d787c9b786dbc5a6cf70d9cf9c0cb698251e65a4cbf5992946e5ac95f96` |
 | V1.11.5 DLL15 正式 zip | 27,190,949 字节 | `0cd1adf54ed2d52f2b86a6480bd49f7dce0841ed14febb76f31ec1589cd6ab2c` |
 | V1.11.5 DLL14 正式 onefile | 27,217,521 字节 | `b80a75a4fbbc4299f6337fa498c361229b029b618a76e7d53b8bf22171d968ba` |
@@ -71,7 +73,9 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 | DLL40 onefile（历史基线） | 29,882,773 字节 | `89c75da5a249e5a34d31e18fb1f46630a8bd9a3097b67fff7fa13ed3188895e8` |
 | DLL39 onefile（历史基线） | 36,662,822 字节 | `289383100f2209b5d2105e1aa25d5f5e76c80ac5a0e24cf4bc2d66379f73455c` |
 
-- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL15`
+- 构建号：`SCLREL1.11.5.R20261219.RP1.DLL16`
+- DLL16 修复：修复侧边栏展开后文字全部不可见——`SideNavDelegate` 文字绘制不再乘以初始为 0 的旧 `_text_opacity` 属性，改用内容淡入透明度并在状态复位时同步归 1；保留展开/收起 150ms 淡出淡入。正式 exe 27,491,473 字节、zip 27,192,337 字节；提供 DLL15/14/13/12→DLL16 四个增量补丁。
+- 构建号（历史）：`SCLREL1.11.5.R20261219.RP1.DLL15`
 - DLL15 起：披风译名按英文名直接匹配中文（不再依赖 UUID/id），翻译文件改为平铺英文名映射；刷新披风状态为“正在刷新... / 刷新成功！ / 失败！原因：xxx”，切换披风状态为“正在切换披风... / 切换成功！ / 切换失败！原因：xxx”，切换中再次点击提示“当前正在切换披风...”；披风译名仅在启动后后台下载一次，更新启动器下载期间暂停、取消或失败后恢复，刷新/切换只读本地缓存；所有 QTabWidget/QTabBar 页签加入栏位交叉淡入与页面淡入过渡，PillTabButton 选中色 160ms 过渡；侧边栏收起/展开文本与图标 150ms 淡出淡入，侧栏覆盖层固定右侧间距不再逐帧重排页面；主题分片应用改为 12ms/4ms 预算并跳过重复队列，加载遮罩完成后卡片淡出，缓解页面加载与侧栏操作瞬时卡顿；重新内置 qwebp.dll 修复 Mod 图标，改用 ctypes MessageBeep 去掉 winsound 控制体积；正式 exe 27,490,191 字节（≤27,501,034 基线）、zip 27,190,949 字节，DLL14/13/12→DLL15 三个增量补丁位于 Release。
 - 构建号（历史）：`SCLREL1.11.5.R20261219.RP1.DLL14`
 - DLL14 起：V2 热更/冷更加载器 `core/hotload.py`（纯标准库 + 硬编码 Ed25519 manifest 公钥，白名单 Finder 只处理 L2 `SCL/hotfix` 与 L1 `SCL/modules`，失败静默回落 exe 内置）；API `install/dispatch/wire/build/replace_widget/rebuild_ui/safe_mode`；页面注册表 `PAGES` 覆盖 13 个页面，`PageHost` 异常回退与 `ErrorCard`，主窗口失败显示最小安全界面；QSS/中文文案/图标外置到 `SCL/theme`、`SCL/i18n`、`SCL/assets`，默认资源包首启动离线释放，原版 `Loading_small.gif` 继续作为加载图标（缺失时程序化旋转动画降级）；`scl_patcher.py` 新增 `build-hotfix`/`build-modules`/`verify`（Ed25519 签名、fingerprint、哈希/版本闸/体积门禁）；`update.json` 三通道 hotfix > modules > kernel patch > full，下载落地 `SCL/state/pending` 下次启动应用，支持 `boot_ok`/`crash_count`/`reject.list`/`backup` 回滚与安全模式；任务栏原生样式位 `WS_MINIMIZEBOX|WS_MAXIMIZEBOX|WS_SYSMENU`、`SC_RESTORE`、条件 `raise_/activateWindow`；正式 exe 27,217,521 字节（较基线 DLL13 净减 283,513 字节），新增 `core/hotload.pyc` 门禁 ≤8 KB、modules zip ≤600 KB、hotfix zip ≤100 KB。
@@ -118,6 +122,12 @@ V1.11.5 为当前正式发布，采用 Plan A 单文件（系统 Windows Media F
 - 构建入口：`python build_plan_a.py`（当前正式发布，Plan A）；`python build_slim.py` / `python build_onedir.py` 仅保留内部/回滚构建
 - 安装包默认目录：`%LOCALAPPDATA%\Programs\SparkCraftLauncher`
 - 不使用 UPX，不删除静态图片解码插件。
+
+## DLL16 更新
+
+- 修复侧边栏展开/收起后导航文字全部消失：`SideNavDelegate.paint` 的文字透明度不再乘以未初始化的 `_text_opacity`（原初始为 0），统一使用内容淡入透明度；`set_collapsed`/动画结束/恢复默认时同步重置透明度为 1.0。
+- 保留侧栏文字与图标 150ms 淡出/淡入效果；新增回归测试确保展开后文字透明度为 1.0。
+- 体积：exe 27,491,473 字节、zip 27,192,337 字节；提供 DLL15/14/13/12→DLL16 补丁；`update.json` 目标 DLL16，旧内核直接走内核补丁。
 
 ## DLL15 更新
 

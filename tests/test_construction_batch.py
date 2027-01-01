@@ -426,6 +426,23 @@ class UiPolishTests(unittest.TestCase):
         self.assertTrue(label.text().endswith('…'))
         label.deleteLater()
 
+    def test_side_nav_text_opacity_is_visible_after_expand(self):
+        from ui.widgets.side_nav import SideNavDelegate, SideNavList
+
+        delegate = SideNavDelegate()
+        self.assertEqual(delegate.get_text_opacity(), 1.0)
+        nav = SideNavList()
+        nav.resize(190, 220)
+        nav.set_collapsed(False)
+        self.assertFalse(nav._delegate.collapsed)
+        self.assertEqual(nav._delegate.get_content_opacity(), 1.0)
+        self.assertEqual(nav._delegate.get_text_opacity(), 1.0)
+        nav.set_collapsed(True)
+        nav.set_collapsed(False)
+        self.assertEqual(nav._delegate.get_content_opacity(), 1.0)
+        self.assertEqual(nav._delegate.get_text_opacity(), 1.0)
+        nav.deleteLater()
+
     def test_custom_widgets_emit_no_qpainter_state_warnings(self):
         from ui.widgets.side_nav import NAV_ICON_ROLE, SideNavList
         from ui.widgets.version_browser import VersionBrowserView
