@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
-from PySide6.QtWidgets import QApplication, QSizePolicy
+from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
 
 from ui.pages.mod_browser_page import (
     CollapsibleSection,
@@ -120,6 +120,132 @@ class LoaderSectionTests(unittest.TestCase):
         self.assertTrue(dialog.download_btn.enabled)
         self.assertIs(dialog.selected_file(), mod_file)
         section.deleteLater()
+
+    def test_major_version_helpers_merge_prereleases_and_snapshots(self):
+        dialog = self._dialog()
+        self.assertEqual(
+            dialog._base_mc_version('26.4-snapshot-6'), '26.4'
+        )
+        self.assertEqual(
+            dialog._base_mc_version('26.4-beta2'), '26.4'
+        )
+        self.assertEqual(
+            dialog._group_mc_version('26.4-snapshot-6'), '26.4'
+        )
+        self.assertEqual(dialog._group_mc_version('25w46a'), '1.21')
+        self.assertEqual(dialog._major_mc_version('26.4.1'), '26.4')
+        self.assertEqual(dialog._major_mc_version('1.21.11'), '1.21')
+        self.assertEqual(dialog._major_mc_version('1.11.2'), '远古版')
+        self.assertEqual(dialog._major_mc_version('25w46a'), '1.21')
+
+    def test_embedded_dialog_no_top_level_flash_and_major_version_filter(self):
+        import tempfile
+        from unittest.mock import patch
+        from PySide6.QtCore import QEvent, QObject, QThread, Signal
+        from ui.pages import mod_browser_page as mod_page
+
+        class _DummyFilesWorker(QThread):
+            done = Signal(object)
+            error = Signal(str)
+
+            def __init__(self, *args, **kwargs):
+                super().__init__()
+
+            def run(self):
+                pass
+
+            def cancel(self):
+                pass
+
+        shown = []
+
+        class _ShowFilter(QObject):
+            def eventFilter(self, obj, event):
+                if (
+                    event.type() == QEvent.Show
+                    and isinstance(obj, QWidget)
+                    and obj.isWindow()
+                ):
+                    shown.append(type(obj).__name__)
+                return False
+
+        parent = QWidget()
+        parent.resize(900, 600)
+        parent.show()
+        self.app.processEvents()
+        show_filter = _ShowFilter()
+        self.app.installEventFilter(show_filter)
+        project = SimpleNamespace(
+            source='Modrinth', project_id='p', slug='fabric-api',
+            title='Fabric API', translated_title='Fabric API',
+            english_title='Fabric API', description='desc',
+            project_type='mod', icon_url='', website_url='',
+        )
+        dialog = None
+        try:
+            with tempfile.TemporaryDirectory() as tmp, patch.object(
+                mod_page, 'FilesWorker', _DummyFilesWorker
+            ):
+                dialog = ProjectFilesDialog(
+                    project, '26.4-snapshot-6', 'fabric', tmp, 'mod',
+                    parent, embedded=True,
+                )
+                self.app.processEvents()
+                self.assertNotIn('QPushButton', shown)
+
+                def fake_file(name, versions, loaders):
+                    return SimpleNamespace(
+                        filename=name, release_type='release',
+                        display_name=name, game_versions=versions,
+                        loaders=loaders, date='2026-01-01', size=100,
+                        download_url='https://example.invalid/x',
+                        dependencies=[], sha1='', sha512='',
+                    )
+
+                files = [
+                    fake_file('a.jar', ['26.4-snapshot-6'], ['fabric']),
+                    fake_file('b.jar', ['26.4'], ['fabric']),
+                    fake_file('c.jar', ['26.4.1'], ['fabric']),
+                    fake_file('d.jar', ['26.4-beta'], ['neoforge']),
+                    fake_file('e.jar', ['1.21.4'], ['fabric']),
+                    fake_file('f.jar', ['1.11.2'], ['fabric']),
+                ]
+                dialog._on_files(files)
+                self.assertEqual(
+                    list(dialog._version_chip_buttons),
+                    ['全部', '26.4', '1.21', '远古版'],
+                )
+                self.assertEqual(dialog._version_filter, '26.4')
+                titles = [s._toggle.text() for s, _k, _b in dialog._group_sections]
+                merged = [
+                    s for s, _k, _b in dialog._group_sections
+                    if 'Fabric 26.4' in s._toggle.text()
+                    and '26.4.1' not in s._toggle.text()
+                ]
+                self.assertEqual(len(merged), 1)
+                self.assertIn('2 个文件', merged[0]._toggle.text())
+                self.assertFalse(
+                    any('snapshot' in t.lower() for t in titles)
+                )
+                visible = {
+                    k for s, k, _b in dialog._group_sections
+                    if not s.isHidden()
+                }
+                self.assertEqual(visible, {'26.4.1', '26.4'})
+                dialog._version_chip_buttons['1.21'].setChecked(True)
+                visible_121 = {
+                    k for s, k, _b in dialog._group_sections
+                    if not s.isHidden()
+                }
+                self.assertEqual(visible_121, {'1.21.4'})
+        finally:
+            self.app.removeEventFilter(show_filter)
+            if dialog is not None:
+                dialog.cleanup()
+                dialog.deleteLater()
+            parent.close()
+            parent.deleteLater()
+            self.app.processEvents()
 
     def test_section_light_refreshes_toggle_and_arrow(self):
         section = CollapsibleSection('Fabric 26.3')

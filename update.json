@@ -64,12 +64,12 @@
     ]
   },
   "modules": {
-    "version": "1.11.5-m5",
+    "version": "1.11.5-m6",
     "min_kernel": "DLL16",
     "max_kernel": "DLL16",
-    "url": "https://github.com/Jimhow-Gu/Spark-Craft-Launcher/releases/download/V1.11.5/modules-1.11.5-m5.zip",
-    "sha256": "74d573c7322d30201ad98f19ee0793b60916ab4ec6e01348e7aed751e19c5fde",
-    "size": 41508
+    "url": "https://github.com/Jimhow-Gu/Spark-Craft-Launcher/releases/download/V1.11.5/modules-1.11.5-m6.zip",
+    "sha256": "810b343799972033b2e9ab26656ee4bf50afcd9653f07746409faf10cf4a3368",
+    "size": 98041
   },
   "hotfix": {
     "version": "h1",

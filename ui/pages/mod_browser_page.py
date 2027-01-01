@@ -1430,6 +1430,10 @@ class ProjectFilesDialog(QDialog):
         self._file_rows = []
         self._selected_row = None
         self._light = False
+        self._group_sections = []
+        self._version_filter = '全部'
+        self._version_chip_buttons = {}
+        self._version_chip_group = None
         self._install_dir_override = None
         self._selected_destination = None
         self._save_dialog_open = False
@@ -1502,14 +1506,14 @@ class ProjectFilesDialog(QDialog):
         self.source_btn = QPushButton(f'转到 {source_name}')
         self.source_btn.setStyleSheet(source_style)
         self.source_btn.clicked.connect(self._open_source)
-        self.mcmod_btn = QPushButton('转到 MC 百科')
+        self.mcmod_btn = QPushButton('转到 MC 百科', self)
         self.mcmod_btn.setStyleSheet(
             'QPushButton { background:transparent; color:#e8e8e8; border:1px solid rgba(255,255,255,0.30);'
             ' border-radius:6px; padding:6px 12px; }'
             'QPushButton:hover { background:rgba(255,255,255,0.10); }'
         )
         self.mcmod_btn.clicked.connect(self._open_mcmod)
-        self.mcmod_btn.setVisible(is_mod)
+        self.mcmod_btn.setVisible(False)
         self.copy_name_btn = QPushButton('复制名称')
         self.copy_name_btn.setStyleSheet(
             'QPushButton { background:transparent; color:#e8e8e8; border:1px solid rgba(255,255,255,0.30);'
@@ -1522,6 +1526,7 @@ class ProjectFilesDialog(QDialog):
             action_row.addWidget(self.mcmod_btn, 1)
         action_row.addWidget(self.copy_name_btn, 1)
         layout.addLayout(action_row)
+        self.mcmod_btn.setVisible(is_mod)
         self.warning_label = QLabel('')
         self.warning_label.setWordWrap(True)
         self.warning_label.setStyleSheet('\n            QLabel { background: rgba(255,180,80,0.18); color: #ffcc80;\n                     border-left: 3px solid #f0a030; padding: 7px 10px;\n                     font-size: 12px; }\n        ')
@@ -1545,6 +1550,27 @@ class ProjectFilesDialog(QDialog):
         self.status_label = QLabel('正在加载版本列表...')
         self.status_label.setStyleSheet('color: #f0a030; font-size: 12px;')
         layout.addWidget(self.status_label)
+        # 大版本筛选条：仅展示大版本（如 26.4 / 1.21 / 远古版），
+        # 测试版和快照版本归入对应大版本，不再单独分类。
+        self.version_bar_scroll = QScrollArea()
+        self.version_bar_scroll.setWidgetResizable(True)
+        self.version_bar_scroll.setFixedHeight(40)
+        self.version_bar_scroll.setFrameShape(QFrame.NoFrame)
+        self.version_bar_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.version_bar_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.version_bar_scroll.setStyleSheet(
+            'QScrollArea { background: transparent; border: none; }'
+            'QScrollArea > QWidget > QWidget { background: transparent; }'
+        )
+        self.version_bar_host = QWidget()
+        self.version_bar_host.setStyleSheet('background: transparent;')
+        self.version_chips_layout = QHBoxLayout(self.version_bar_host)
+        self.version_chips_layout.setContentsMargins(0, 2, 0, 2)
+        self.version_chips_layout.setSpacing(5)
+        self.version_chips_layout.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.version_bar_scroll.setWidget(self.version_bar_host)
+        self.version_bar_scroll.hide()
+        layout.addWidget(self.version_bar_scroll)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setStyleSheet('\n            QScrollArea { background: rgba(10,12,18,0.35); border:1px solid rgba(255,255,255,0.12);\n                          border-radius: 8px; }\n            QScrollBar:vertical { background: #2a2a2a; width: 10px; border-radius: 5px; }\n            QScrollBar::handle:vertical { background: #555; border-radius: 5px; min-height: 20px; }\n        ')
@@ -1659,6 +1685,155 @@ class ProjectFilesDialog(QDialog):
                 widget = layout.itemAt(index).widget()
                 if hasattr(widget, 'apply_light'):
                     widget.apply_light(light)
+        chip_style = self._version_chip_style()
+        for button in getattr(self, '_version_chip_buttons', {}).values():
+            try:
+                button.setStyleSheet(chip_style)
+            except RuntimeError:
+                pass
+
+    @classmethod
+    def _base_mc_version(cls, value) -> str:
+        """去掉 beta/pre/rc/snapshot 等后缀，得到用于分组的 MC 版本。"""
+        text = str(value or '').strip()
+        if not text:
+            return ''
+        match = _PRERELEASE_RE.search(text)
+        if match:
+            base = text[:match.start()].rstrip('._-')
+            if base:
+                return base
+        return text
+
+    @classmethod
+    def _group_mc_version(cls, value) -> str:
+        """实际分组显示用版本：正式版保留小版本号，快照/测试版归并到大版本。"""
+        base = cls._base_mc_version(value)
+        if not base:
+            return ''
+        if re.match(r'^\d+\.\d+', base):
+            return base
+        snapshot = re.match(r'^(\d{2})w\d{2}', base, re.I)
+        if snapshot:
+            major = cls._major_mc_version(base)
+            if major not in ('远古版', '其他版本'):
+                return major
+        return base
+
+    @classmethod
+    def _major_mc_version(cls, value) -> str:
+        """提取大版本筛选标签：26.4.1 -> 26.4，1.21.11 -> 1.21。"""
+        base = cls._base_mc_version(value)
+        if not base:
+            return '其他版本'
+        match = re.match(r'^(\d+)\.(\d+)', base)
+        if match:
+            major = int(match.group(1))
+            minor = int(match.group(2))
+            if major == 1 and minor < 12:
+                return '远古版'
+            return f'{major}.{minor}'
+        snapshot = re.match(r'^(\d{2})w\d{2}', base, re.I)
+        if snapshot:
+            year = int(snapshot.group(1))
+            mapping = {
+                17: '1.12', 18: '1.13', 19: '1.15', 20: '1.16',
+                21: '1.18', 22: '1.19', 23: '1.20', 24: '1.21',
+                25: '1.21', 26: '26.1',
+            }
+            if year in mapping:
+                return mapping[year]
+            if year < 17:
+                return '远古版'
+        if base in ('未知版本', '其他版本'):
+            return '其他版本'
+        return '其他版本'
+
+    def _version_chip_style(self):
+        if getattr(self, '_light', False):
+            return (
+                'QPushButton { background: rgba(0,0,0,0.035); color: #334155;'
+                ' border: 1px solid rgba(0,0,0,0.12); border-radius: 13px;'
+                ' padding: 4px 10px; font-size: 11px; }'
+                'QPushButton:hover { background: rgba(47,111,111,0.12); }'
+                'QPushButton:checked { background: #2F6F6F; color: #ffffff;'
+                ' border-color: #2F6F6F; font-weight: 700; }'
+            )
+        return (
+            'QPushButton { background: rgba(255,255,255,0.06);'
+            ' color: rgba(255,255,255,0.78); border: 1px solid rgba(255,255,255,0.14);'
+            ' border-radius: 13px; padding: 4px 10px; font-size: 11px; }'
+            'QPushButton:hover { background: rgba(136,221,221,0.16); }'
+            'QPushButton:checked { background: #88DDDD; color: #102020;'
+            ' border-color: #88DDDD; font-weight: 700; }'
+        )
+
+    def _clear_version_chips(self):
+        group = getattr(self, '_version_chip_group', None)
+        if group is not None:
+            for button in list(group.buttons()):
+                try:
+                    group.removeButton(button)
+                except Exception:
+                    pass
+            try:
+                group.deleteLater()
+            except RuntimeError:
+                pass
+        while self.version_chips_layout.count():
+            item = self.version_chips_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+        self._version_chip_buttons = {}
+        self._version_chip_group = None
+        self._version_filter = '全部'
+
+    def _set_version_chips(self, labels, selected='全部'):
+        self._clear_version_chips()
+        self._version_chip_group = QButtonGroup(self)
+        self._version_chip_group.setExclusive(True)
+        style = self._version_chip_style()
+        for label in labels:
+            button = QPushButton(str(label), self.version_bar_host)
+            button.setCheckable(True)
+            button.setCursor(Qt.PointingHandCursor)
+            button.setFixedHeight(26)
+            button.setMinimumWidth(0)
+            button.setFocusPolicy(Qt.NoFocus)
+            button.setStyleSheet(style)
+            button.toggled.connect(
+                lambda checked, name=str(label):
+                self._on_version_chip_toggled(name, checked)
+            )
+            self._version_chip_group.addButton(button)
+            self.version_chips_layout.addWidget(button)
+            self._version_chip_buttons[str(label)] = button
+        self._version_filter = (
+            selected if selected in self._version_chip_buttons else '全部'
+        )
+        button = self._version_chip_buttons.get(self._version_filter)
+        if button is not None:
+            button.blockSignals(True)
+            button.setChecked(True)
+            button.blockSignals(False)
+        self.version_bar_scroll.setVisible(bool(labels))
+
+    def _on_version_chip_toggled(self, label, checked):
+        if not checked:
+            return
+        self._version_filter = str(label or '全部')
+        self._apply_version_filter()
+
+    def _apply_version_filter(self):
+        selected = str(getattr(self, '_version_filter', '全部') or '全部')
+        for section, mc_key, bucket in getattr(self, '_group_sections', []):
+            try:
+                section.setVisible(selected == '全部' or bucket == selected)
+            except RuntimeError:
+                pass
+        self._reset_file_scroll()
 
     def _combo_style(self):
         return '\n            QComboBox {\n                background: rgba(255,255,255,0.06);\n                border: 1px solid rgba(255,255,255,0.12);\n                border-radius: 6px; color: #f0f0f0; padding: 4px 8px;\n            }\n            QComboBox::drop-down { border: none; }\n            \n        '
@@ -1858,6 +2033,12 @@ class ProjectFilesDialog(QDialog):
                 widget.deleteLater()
         self._file_rows.clear()
         self._selected_row = None
+        self._group_sections = []
+        self._clear_version_chips()
+        try:
+            self.version_bar_scroll.hide()
+        except (AttributeError, RuntimeError):
+            pass
         self._reset_file_scroll()
         is_modpack = self.project_type == 'modpack'
         target_version = self._files_mc_version
@@ -1890,13 +2071,18 @@ class ProjectFilesDialog(QDialog):
                 if not compatible and target_version in versions:
                     compatible = True
                 if target_version and target_version in versions:
-                    # 快照/正式版必须完整匹配，不能再把 26.4-snapshot-10
-                    # 截成 26.4 后误判为兼容。
-                    mc_key = target_version
+                    # 兼容性仍用完整版本精确判断；展示分组时再去掉测试版/
+                    # 快照后缀，归入同一大版本系列，避免单独分类。
+                    raw_mc_key = target_version
                 elif versions:
-                    mc_key = sorted(versions, key=_mc_version_sort_key)[-1]
+                    raw_mc_key = sorted(versions, key=_mc_version_sort_key)[-1]
                 else:
-                    mc_key = self._mc_fallback_label(file)
+                    raw_mc_key = self._mc_fallback_label(file)
+                mc_key = (
+                    self._group_mc_version(raw_mc_key)
+                    if raw_mc_key not in ('未知版本', '其他版本')
+                    else raw_mc_key
+                ) or raw_mc_key
                 # 同一个 Minecraft 版本下，Fabric / Forge / NeoForge 的文件
                 # 分成各自的小板块，标题写成「Fabric 26.3」这样的形式。
                 loader_key = self._file_loader_key(file)
@@ -1932,10 +2118,13 @@ class ProjectFilesDialog(QDialog):
         # 先按加载器固定顺序，再按 Minecraft 版本倒序（稳定排序，互不覆盖）。
         keys.sort(key=lambda item: self._loader_section_rank(item[1]))
         keys.sort(key=lambda item: _mc_version_sort_key(item[0]), reverse=True)
+        target_group = (
+            self._group_mc_version(target_version) if target_version else ''
+        )
         preferred_key = None
-        if target_version:
+        if target_group:
             for item in keys:
-                if item[0] != target_version:
+                if item[0] != target_group:
                     continue
                 if preferred_key is None:
                     preferred_key = item
@@ -1958,9 +2147,9 @@ class ProjectFilesDialog(QDialog):
             group_files.sort(key=(lambda f: f.date or ''), reverse=True)
             group_files.sort(key=(lambda f: self._release_order(f.release_type)))
             highlighted = bool(
-                target_version and mc_key == target_version and not snapshot_target
+                target_group and mc_key == target_group and not snapshot_target
             )
-            expanded = bool(target_version and mc_key == target_version)
+            expanded = bool(target_group and mc_key == target_group)
             section = CollapsibleSection(
                 self._loader_section_title(loader_key, mc_key),
                 f'{len(group_files)} 个文件'
@@ -1984,7 +2173,31 @@ class ProjectFilesDialog(QDialog):
                     )
                 )
             self.groups_layout.addWidget(section)
+            self._group_sections.append(
+                (section, mc_key, self._major_mc_version(mc_key))
+            )
         self.groups_layout.addStretch(1)
+        # 顶部大版本筛选条：按可用文件的实际大版本动态生成。
+        bucket_set = set()
+        for _section, _mc_key, bucket in self._group_sections:
+            bucket_set.add(bucket)
+        normal_buckets = sorted(
+            (b for b in bucket_set if b not in ('远古版', '其他版本')),
+            key=_mc_version_sort_key,
+            reverse=True,
+        )
+        ordered_buckets = ['全部'] + normal_buckets
+        for extra in ('远古版', '其他版本'):
+            if extra in bucket_set:
+                ordered_buckets.append(extra)
+        target_bucket = (
+            self._major_mc_version(target_version) if target_version else ''
+        )
+        selected_bucket = (
+            target_bucket if target_bucket in bucket_set else '全部'
+        )
+        self._set_version_chips(ordered_buckets, selected_bucket)
+        self._apply_version_filter()
         if self.project_type == 'mod':
             preview_file = None
             if preferred_key is not None and groups.get(preferred_key):
@@ -2040,6 +2253,10 @@ class ProjectFilesDialog(QDialog):
         else:
             reason = '加载失败，请点击重试'
         self.warning_label.hide()
+        try:
+            self.version_bar_scroll.hide()
+        except (AttributeError, RuntimeError):
+            pass
         self.status_label.setText('')
         try:
             self._load_timeout.stop()
