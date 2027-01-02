@@ -13,8 +13,12 @@ from PySide6.QtCore import (Qt, Signal, QTimer, QUrl, QEasingCurve, QPropertyAni
 from PySide6.QtGui import QFont, QDesktopServices, QPalette, QPixmap
 from ui.widgets.frameless_dialog import FramelessInputDialog
 from ui.version_meta import (
-    LOADER_LABELS, default_icon_value, detect_installed_loader, display_name,
-    version_data, version_description, version_icon, version_settings,
+    LOADER_LABELS, detect_installed_loader, display_name,
+    version_data, version_description, version_settings,
+)
+from core.version_icon import (
+    LOADER_ICON_KEYS, default_icon_value, is_imported_pack,
+    pack_icon_path, resolve_version_icon as version_icon,
 )
 from ui.widgets.rounded_combo import RoundedComboBox
 from core.app_font import ui_font
@@ -1446,7 +1450,7 @@ class GameSettingsPage(QWidget):
         except RuntimeError:
             pass
 
-    _BUILTIN_ICON_VALUES = ('release', 'snapshot', 'fabric', 'forge', 'neoforge', 'optifine', '__custom__')
+    _BUILTIN_ICON_VALUES = ('release', 'snapshot', 'fabric', 'forge', 'neoforge', 'optifine', 'pack', '__custom__')
 
     def _prune_custom_icon_items(self, keep=''):
         '''去掉历史遗留的自定义图片项，只保留当前选中项。'''
@@ -1459,14 +1463,37 @@ class GameSettingsPage(QWidget):
                 continue
             self.icon_combo.removeItem(index)
 
+    def _sync_pack_icon_option(self, has_pack_icon):
+        index = self.icon_combo.findData('pack')
+        if has_pack_icon:
+            if index < 0:
+                self.icon_combo.insertItem(0, '整合包图标', 'pack')
+        elif index >= 0:
+            self.icon_combo.removeItem(index)
+
     def _load_personalization(self):
         settings = version_settings(self.config, self.version_id)
+        mc_dir = self.config.get_mc_dir()
+        has_pack_icon = pack_icon_path(mc_dir, self.version_id) is not None
+        category = str(settings.get('category') or 'auto').strip().lower()
+        prefer_pack = bool(
+            has_pack_icon
+            and (
+                is_imported_pack(mc_dir, self.version_id, self.config)
+                or category == 'modpack'
+            )
+        )
         icon_value = str(settings.get('icon') or '')
         if not icon_value or icon_value in ('auto', 'custom'):
-            icon_value = default_icon_value(
-                self.config.get_mc_dir(), self.version_id, self.config
+            icon_value = (
+                'pack' if prefer_pack
+                else default_icon_value(mc_dir, self.version_id, self.config)
             )
+        elif prefer_pack and icon_value.lower() in LOADER_ICON_KEYS:
+            # 导入整合包自带图标优先于加载器兜底图标。
+            icon_value = 'pack'
         self.icon_combo.blockSignals(True)
+        self._sync_pack_icon_option(has_pack_icon)
         self._prune_custom_icon_items(icon_value)
         index = self.icon_combo.findData(icon_value)
         if index < 0 and Path(icon_value).is_file():

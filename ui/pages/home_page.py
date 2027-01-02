@@ -18,7 +18,8 @@ from ui.widgets.animated_list import AnimatedListView
 from core.app_font import ui_font
 from ui.widgets.painted_icons import painted_icon, set_button_icon
 from ui.widgets.launch_progress_button import LaunchProgressButton
-from ui.version_meta import version_description, version_icon, display_name as version_display_name
+from ui.version_meta import version_description, display_name as version_display_name
+from core.version_icon import resolve_version_icon as version_icon
 from ui.widgets.back_button import BackButton
 from ui.widgets.window_pump import pump_window_events
 from core.config import ConfigManager

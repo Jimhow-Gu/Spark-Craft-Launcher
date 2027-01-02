@@ -54,8 +54,9 @@ from core.version_files import (
 from core.paths import scl_dir
 from ui.widgets.toast import notify_network_failure
 from ui.version_meta import (
-    display_name as version_display_name, version_icon as version_meta_icon,
+    display_name as version_display_name,
 )
+from core.version_icon import resolve_version_icon as version_meta_icon
 from ui.widgets.loading_overlay import LoadingOverlay
 from ui.widgets.smooth_progress import SmoothProgressBar
 from .mod_browser_page import ModBrowserPage

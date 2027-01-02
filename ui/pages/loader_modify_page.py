@@ -46,9 +46,9 @@ from ui.pages.version_detail_page import LoadVersionsWorker
 from ui.version_meta import (
     display_name,
     loader_supported,
-    version_icon,
     version_tuple,
 )
+from core.version_icon import resolve_version_icon as version_icon
 from ui.widgets.dark_dialog import DarkQuestionDialog
 from ui.widgets.loading_overlay import LoadingOverlay
 from ui.widgets.painted_icons import painted_icon, set_button_icon

@@ -187,104 +187,24 @@ def _is_valid_image(path):
 
 
 def version_icon(mc_dir, version_id, config=None, version_type='', loader=''):
-    settings = version_settings(config, version_id) if config is not None else {}
-    icon_value = str(settings.get('icon') or 'auto')
-    if icon_value and icon_value not in ('auto', 'custom'):
-        candidate = Path(icon_value)
-        if candidate.is_file():
-            return candidate
-        filename = ICON_FILES.get(icon_value.lower())
-        if filename:
-            path = _asset_path(filename)
-            if path.is_file():
-                return path
-    version_dir = Path(mc_dir) / 'versions' / str(version_id)
-    pack_meta = _read_json(version_dir / 'pmgl_pack.json')
-    icon_name = str(pack_meta.get('icon') or '').strip()
-    if icon_name:
-        candidate = version_dir / icon_name
-        try:
-            candidate.resolve().relative_to(version_dir.resolve())
-        except (OSError, ValueError):
-            candidate = None
-        if (
-            candidate is not None and candidate.is_file()
-            and _is_valid_image(candidate)
-        ):
-            return candidate
-    for relative in (
-        'icon.png', 'icon.jpg', 'icon.jpeg', 'icon.webp',
-        'pack.png', 'pack.jpg', 'pack.jpeg',
-        'logo.png', 'logo.jpg', 'logo.jpeg',
-        'thumbnail.png', 'thumbnail.jpg', 'loading/logo.png',
-    ):
-        path = version_dir / relative
-        if path.is_file():
-            return path
-    data = _read_json(version_dir / f'{version_id}.json')
-    active_loader = str(loader or '').lower()
-    if not active_loader:
-        try:
-            active_loader = version_core.detect_version_loader(version_id, data, version_dir)
-        except Exception:
-            active_loader = ''
-    if not active_loader:
-        hint = f"{data.get('inheritsFrom') or ''} {data.get('jar') or ''}".lower()
-        for key in ('neoforge', 'forge', 'fabric', 'quilt', 'optifine'):
-            if key in hint:
-                active_loader = key
-                break
-    filename = ICON_FILES.get(active_loader)
-    if not filename:
-        vtype = str(version_type or data.get('type') or '').lower()
-        try:
-            from core.version_classifier import classify_version
-            kind = classify_version({
-                'id': version_id,
-                'type': vtype,
-                'releaseTime': data.get('releaseTime') or '',
-            })
-        except Exception:
-            kind = ''
-        if kind in ('fool', 'old', 'preview'):
-            filename = ICON_FILES[kind]
-        else:
-            filename = (
-                'Snapshoot.png' if vtype == 'snapshot' else 'Release.png'
-            )
-    path = _asset_path(filename)
-    return path if path.is_file() else None
+    try:
+        from core.version_icon import resolve_version_icon
+        return resolve_version_icon(
+            mc_dir, version_id, config,
+            version_type=version_type, loader=loader,
+        )
+    except Exception:
+        return None
 
 
 def default_icon_value(mc_dir, version_id, config=None):
     '''未设置图标时，应根据版本类型默认选中的图标项。'''
 
-    settings = version_settings(config, version_id) if config is not None else {}
-    category = str(settings.get('category') or '').lower()
-    version_dir = Path(mc_dir) / 'versions' / str(version_id)
-    data = _read_json(version_dir / f'{version_id}.json')
-    active_loader = ''
     try:
-        active_loader = version_core.detect_version_loader(version_id, data, version_dir)
+        from core.version_icon import default_icon_value as _default
+        return _default(mc_dir, version_id, config)
     except Exception:
-        active_loader = ''
-    if active_loader in ICON_FILES:
-        return active_loader
-    if category == 'modpack':
         return 'release'
-    version_type = str(data.get('type') or 'release').lower()
-    try:
-        from core.version_classifier import classify_version
-        kind = classify_version({
-            'id': version_id,
-            'type': version_type,
-            'releaseTime': data.get('releaseTime') or '',
-        })
-    except Exception:
-        kind = ''
-    if kind in ('fool', 'old'):
-        return kind
-    return 'snapshot' if version_type == 'snapshot' else 'release'
 
 
 def detect_installed_loader(mc_dir, version_id):

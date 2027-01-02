@@ -302,6 +302,7 @@ def _inspect_modrinth(path, zf, entry, names):
         summary=str(index.get('summary') or ''),
         file_count=len(files) + _count_entries(names, prefixes),
         overrides=prefixes, files=files, icon_prefixes=[''] + prefixes,
+        extra={'icon_key': str(index.get('icon') or index.get('logo') or '')},
     )
 
 
@@ -429,7 +430,10 @@ def _mcbbs_info(path, data, names, root=''):
         file_count=max(len(files), _count_entries(names, prefixes)),
         author=str(data.get('author') or ''),
         overrides=prefixes, files=files, icon_prefixes=[root] + prefixes,
-        extra={'file_api': str(data.get('fileApi') or '')},
+        extra={
+            'file_api': str(data.get('fileApi') or ''),
+            'icon_key': str(data.get('icon') or data.get('logo') or ''),
+        },
     )
 
 
@@ -486,6 +490,7 @@ def _inspect_hmcl_pack(path, zf, entry, names):
         file_count=_count_entries(names, [prefix]),
         author=str(data.get('author') or ''),
         overrides=[prefix], icon_prefixes=[root, prefix],
+        extra={'icon_key': str(data.get('icon') or data.get('logo') or '')},
     )
 
 
@@ -538,6 +543,7 @@ def _inspect_manifest_pack(path, zf, entry, names):
             file_count=len(files) + _count_entries(names, prefixes),
             author=str(manifest.get('author') or ''), overrides=prefixes,
             files=files, icon_prefixes=[''] + prefixes,
+            extra={'icon_key': str(manifest.get('icon') or manifest.get('logo') or '')},
         )
     # HMCL / MCBBS：manifestType = minecraftModpack，files[].path + downloads
     files = []
@@ -576,7 +582,10 @@ def _inspect_manifest_pack(path, zf, entry, names):
         file_count=len(files) + _count_entries(names, prefixes),
         author=str(manifest.get('author') or ''),
         overrides=prefixes, files=files, icon_prefixes=[''] + prefixes,
-        extra={'file_api': str(manifest.get('fileApi') or '')},
+        extra={
+            'file_api': str(manifest.get('fileApi') or ''),
+            'icon_key': str(manifest.get('icon') or manifest.get('logo') or ''),
+        },
     )
 
 
@@ -715,6 +724,8 @@ class ModpackImportWorker(QThread):
             icon_name = self._extract_pack_icon(info, alias_dir)
             if not icon_name and self.icon_url:
                 icon_name = self._download_remote_icon(alias_dir)
+            if not icon_name:
+                icon_name = self._existing_pack_icon_name(alias_dir)
             installed_ids = set()
             try:
                 from core.mod_scan import scan_mod_ids
@@ -1146,34 +1157,63 @@ class ModpackImportWorker(QThread):
                     self.status_updated.emit(f'正在解压覆盖文件 {index}/{total}')
 
     _PACK_ICON_CANDIDATES = (
-        'icon.png', 'icon.jpg', 'icon.jpeg', 'icon.webp',
-        'pack.png', 'pack.jpg', 'pack.jpeg',
-        'logo.png', 'logo.jpg', 'logo.jpeg',
-        'thumbnail.png', 'thumbnail.jpg', 'loading/logo.png',
+        'icon.png', 'icon.jpg', 'icon.jpeg', 'icon.webp', 'icon.gif',
+        'icon.bmp', 'icon.ico',
+        'pack.png', 'pack.jpg', 'pack.jpeg', 'pack.webp', 'pack.gif',
+        'pack.bmp', 'pack.ico',
+        'pack_icon.png', 'pack_icon.jpg', 'packicon.png', 'packicon.jpg',
+        'modpack.png', 'modpack.jpg', 'modpack_icon.png', 'modpack_icon.jpg',
+        'logo.png', 'logo.jpg', 'logo.jpeg', 'logo.webp', 'logo.gif',
+        'logo.bmp',
+        'thumbnail.png', 'thumbnail.jpg', 'thumbnail.webp',
+        'avatar.png', 'avatar.jpg', 'favicon.ico', 'loading/logo.png',
     )
     @staticmethod
-    def _is_image_bytes(data):
+    def _is_image_header(data):
+        if not data:
+            return False
+        return (
+            data.startswith(b'\x89PNG\r\n\x1a\n')
+            or data.startswith(b'\xff\xd8')
+            or data.startswith((b'GIF87a', b'GIF89a', b'BM'))
+            or data.startswith(b'\x00\x00\x01\x00')
+            or (data[:4] == b'RIFF' and data[8:12] == b'WEBP')
+        )
+    @classmethod
+    def _is_image_bytes(cls, data):
         if not data or len(data) > MAX_ICON_BYTES:
             return False
-        return data.startswith(b'\x89PNG\r\n\x1a\n') or data.startswith(b'\xff\xd8') or data.startswith((b'GIF87a', b'GIF89a', b'BM')) or (data[:4] == b'RIFF' and data[8:12] == b'WEBP')
+        return cls._is_image_header(data)
 
     def _extract_pack_icon(self, info, alias_dir):
         try:
             with zipfile.ZipFile(self.path) as zf:
                 actual = {name.replace('\\', '/').lower(): name for name in zf.namelist()}
-                prefixes = [p.replace('\\', '/').lower() for p in info.icon_prefixes or ['']]
+                raw_prefixes = list(info.icon_prefixes or [''])
+                raw_prefixes += [
+                    '', '.minecraft/', 'minecraft/', 'overrides/',
+                    'client-overrides/', 'PCL/', 'icons/',
+                ]
+                prefixes = []
+                for prefix in raw_prefixes:
+                    value = str(prefix or '').replace('\\', '/').strip().lower()
+                    value = value.strip('/')
+                    value = (value + '/') if value else ''
+                    if value not in prefixes:
+                        prefixes.append(value)
                 icon_key = str(info.extra.get('icon_key') or '').strip()
                 candidates = list(self._PACK_ICON_CANDIDATES)
                 if icon_key:
                     key = icon_key.replace('\\', '/').strip('/')
                     extra = []
-                    if re.search(r'\.(?:png|jpe?g|webp|gif|bmp)$', key, re.I):
+                    if re.search(r'\.(?:png|jpe?g|webp|gif|bmp|ico)$', key, re.I):
                         extra.append(key)
                     else:
                         extra.extend(
                             key + ext
                             for ext in (
-                                '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'
+                                '.png', '.jpg', '.jpeg', '.webp', '.gif',
+                                '.bmp', '.ico',
                             )
                         )
                     candidates = extra + candidates
@@ -1183,8 +1223,8 @@ class ModpackImportWorker(QThread):
                         if not name:
                             continue
                         try:
-                            info = zf.getinfo(name)
-                            if int(info.file_size or 0) > MAX_ICON_BYTES:
+                            zinfo = zf.getinfo(name)
+                            if int(zinfo.file_size or 0) > MAX_ICON_BYTES:
                                 continue
                             data = zf.read(name)
                         except (OSError, KeyError):
@@ -1198,6 +1238,20 @@ class ModpackImportWorker(QThread):
                         return 'icon.png'
         except (OSError, zipfile.BadZipFile):
             return ''
+        return ''
+
+    def _existing_pack_icon_name(self, alias_dir):
+        alias_dir = Path(alias_dir)
+        for relative in self._PACK_ICON_CANDIDATES:
+            path = alias_dir / relative
+            try:
+                if not path.is_file() or path.stat().st_size <= 0:
+                    continue
+                with open(path, 'rb') as fh:
+                    if self._is_image_header(fh.read(16)):
+                        return relative
+            except OSError:
+                continue
         return ''
 
     def _verify_imported_mods(self, alias_dir, records):
