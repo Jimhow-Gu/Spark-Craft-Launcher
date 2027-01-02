@@ -12,7 +12,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import List, Optional
-from PySide6.QtCore import (Qt, QThread, Signal, QUrl, QSize)
+from PySide6.QtCore import (Qt, QThread, Signal, QTimer, QUrl, QSize)
 from PySide6.QtGui import (QBrush, QColor, QFont, QPainter, QPixmap, QDesktopServices)
 from PySide6.QtWidgets import (QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QListWidget, QListWidgetItem, QMessageBox, QFrame, QWidget, QLineEdit, QFileDialog)
 from core.app_font import ui_font
@@ -500,6 +500,14 @@ class ModRowWidget(QWidget):
         self._refresh_title()
 
     def _make_icon(self):
+        enabled = bool(self.info.get('enabled', True))
+        cached = self.info.get('_icon_pixmap')
+        if (
+            cached is not None
+            and not cached.isNull()
+            and self.info.get('_icon_pixmap_enabled') == enabled
+        ):
+            return cached
         size = 48
         pix = QPixmap(size, size)
         pix.fill(Qt.transparent)
@@ -535,6 +543,8 @@ class ModRowWidget(QWidget):
             painter.setFont(ui_font(12, QFont.Bold))
             painter.drawText(cx - r, cy - r, r * 2, r * 2, Qt.AlignCenter, '−')
         painter.end()
+        self.info['_icon_pixmap'] = pix
+        self.info['_icon_pixmap_enabled'] = enabled
         return pix
 
 
@@ -816,6 +826,7 @@ class ModManagerPage(QWidget):
         self.list.selectAll()
 
     def refresh(self):
+        self._cancel_populate()
         self.list.clear()
         self.action_bar.hide()
         self.status_label.setText('')
@@ -847,6 +858,7 @@ class ModManagerPage(QWidget):
         worker.deleteLater()
 
     def shutdown(self):
+        self._cancel_populate()
         try:
             self.loading_overlay.stop()
         except RuntimeError:
@@ -982,57 +994,154 @@ class ModManagerPage(QWidget):
         self.disabled_tab.setChecked(kind == 'disabled')
         self._populate(preserve_selection=False)
 
+    def _ensure_populate_state(self):
+        if getattr(self, '_populate_timer', None) is None:
+            self._populate_token = getattr(self, '_populate_token', 0)
+            self._populate_mods = []
+            self._populate_index = 0
+            self._populate_selected_paths = set()
+            self._populate_scroll_pos = 0
+            self._populate_total_for_status = 0
+            self._populate_timer = QTimer(self)
+            self._populate_timer.setSingleShot(True)
+            self._populate_timer.setInterval(0)
+            self._populate_timer.timeout.connect(self._populate_next_slice)
+
+    def _cancel_populate(self):
+        self._populate_token = getattr(self, '_populate_token', 0) + 1
+        timer = getattr(self, '_populate_timer', None)
+        if timer is not None:
+            try:
+                timer.stop()
+            except RuntimeError:
+                pass
+        self._populate_mods = []
+        self._populate_index = 0
+
     def _populate(self, preserve_selection=True):
+        self._ensure_populate_state()
+        self._cancel_populate()
+        token = self._populate_token
         selected_paths = set()
         if preserve_selection:
             selected_paths = {str(info.get('path')) for info in self._selected()}
         scroll_pos = self.list.verticalScrollBar().value()
+        mods = self._all_mods
+        filter_kind = self._filter
+        if filter_kind == 'update':
+            mods = [m for m in mods if m.get('update_available')]
+        elif filter_kind == 'disabled':
+            mods = [m for m in mods if not m.get('enabled', True)]
+        query = self.search_input.text().strip().lower() if hasattr(self, 'search_input') else ''
+        if query:
+            mods = [
+                m for m in mods
+                if query in str(m.get('name', '')).lower()
+                or query in str(m.get('translated_name', '')).lower()
+                or query in str(m.get('english_name', '')).lower()
+                or query in str(m.get('filename', '')).lower()
+                or query in str(m.get('description', '')).lower()
+                or query in str(m.get('modid', '')).lower()
+            ]
         self.list.blockSignals(True)
         try:
             self.list.clear()
-            mods = self._all_mods
-            if self._filter == 'update':
-                mods = [m for m in mods if m.get('update_available')]
-            elif self._filter == 'disabled':
-                mods = [m for m in mods if not m.get('enabled', True)]
-            query = self.search_input.text().strip().lower() if hasattr(self, 'search_input') else ''
-            if query:
-                mods = [m for m in mods if query in str(m.get('name', '')).lower() or query in str(m.get('translated_name', '')).lower() or query in str(m.get('english_name', '')).lower() or query in str(m.get('filename', '')).lower() or query in str(m.get('description', '')).lower() or query in str(m.get('modid', '')).lower()]
-            if not mods:
-                empty_text = {'update': '没有可更新的 Mod', 'disabled': '没有已禁用的 Mod'}.get(self._filter, '没有匹配的 Mod')
-                item = QListWidgetItem(empty_text)
-                item.setFlags(Qt.NoItemFlags)
-                self.list.addItem(item)
-                self.status_label.setText('未检测到可更新 Mod' if self._filter == 'update' else '没有已禁用的 Mod' if self._filter == 'disabled' else f'共 0 个 Mod：{self.mods_dir}')
-            else:
-                for info in mods:
-                    item = QListWidgetItem()
-                    item.setData(Qt.UserRole, info)
-                    item.setSizeHint(QSize(0, 66))
-                    self.list.addItem(item)
-                    try:
-                        widget = ModRowWidget(info, self.list)
-                        self.list.setItemWidget(item, widget)
-                    except Exception:
-                        item.setText(f'元数据损坏：{info.get("filename") or info.get("name") or "未知 Mod"}')
-                        item.setForeground(QBrush(QColor('#ff9c9c')))
-                    if (
-                        not info.get('nested')
-                        and str(info.get('path')) in selected_paths
-                    ):
-                        item.setSelected(True)
-                total = self._total_mod_count or len(mods)
-                self.status_label.setText(
-                    f'共 {total} 个 Mod（{len(mods)} 个文件）：{self.mods_dir}'
-                )
         finally:
             self.list.blockSignals(False)
-            self.list.verticalScrollBar().setValue(scroll_pos)
+        if not mods:
+            empty_text = {'update': '没有可更新的 Mod', 'disabled': '没有已禁用的 Mod'}.get(filter_kind, '没有匹配的 Mod')
+            item = QListWidgetItem(empty_text)
+            item.setFlags(Qt.NoItemFlags)
+            self.list.addItem(item)
+            self.status_label.setText(
+                '未检测到可更新 Mod' if filter_kind == 'update'
+                else '没有已禁用的 Mod' if filter_kind == 'disabled'
+                else f'共 0 个 Mod：{self.mods_dir}'
+            )
             self._on_selection_changed()
             try:
                 self.list.fade_in()
             except RuntimeError:
                 pass
+            return
+        self._populate_mods = list(mods)
+        self._populate_index = 0
+        self._populate_selected_paths = selected_paths
+        self._populate_scroll_pos = scroll_pos
+        self._populate_total_for_status = self._total_mod_count or len(mods)
+        # 首屏先同步填一小批，避免空白；其余行按事件循环分片填充，
+        # 防止几百个 Mod 一次性 setItemWidget 阻塞主线程。
+        self._populate_slice(token, first=True)
+
+    def _populate_slice(self, token, first=False):
+        if token != getattr(self, '_populate_token', -1):
+            return
+        mods = self._populate_mods
+        total = len(mods)
+        index = self._populate_index
+        deadline = time.perf_counter() + (0.004 if first else 0.006)
+        max_batch = 1 if first else 6
+        count = 0
+        self.list.blockSignals(True)
+        try:
+            while index < total and count < max_batch:
+                if count >= 1 and time.perf_counter() >= deadline:
+                    break
+                info = mods[index]
+                index += 1
+                count += 1
+                item = QListWidgetItem()
+                item.setData(Qt.UserRole, info)
+                item.setSizeHint(QSize(0, 66))
+                self.list.addItem(item)
+                try:
+                    widget = ModRowWidget(info, self.list)
+                    self.list.setItemWidget(item, widget)
+                except Exception:
+                    item.setText(
+                        f'元数据损坏：{info.get("filename") or info.get("name") or "未知 Mod"}'
+                    )
+                    item.setForeground(QBrush(QColor('#ff9c9c')))
+                if (
+                    not info.get('nested')
+                    and str(info.get('path')) in self._populate_selected_paths
+                ):
+                    item.setSelected(True)
+        finally:
+            self.list.blockSignals(False)
+        self._populate_index = index
+        if index < total:
+            try:
+                self._populate_timer.start()
+            except (AttributeError, RuntimeError):
+                pass
+        else:
+            self._finish_populate(token)
+
+    def _populate_next_slice(self):
+        token = getattr(self, '_populate_token', -1)
+        try:
+            self._populate_slice(token, first=False)
+        except RuntimeError:
+            return
+
+    def _finish_populate(self, token):
+        if token != getattr(self, '_populate_token', -1):
+            return
+        mods = self._populate_mods
+        total = self._populate_total_for_status
+        self.status_label.setText(
+            f'共 {total} 个 Mod（{len(mods)} 个文件）：{self.mods_dir}'
+        )
+        try:
+            self.list.verticalScrollBar().setValue(self._populate_scroll_pos)
+        except (AttributeError, RuntimeError):
+            pass
+        self._on_selection_changed()
+        try:
+            self.list.fade_in()
+        except RuntimeError:
+            pass
 
     def _selected(self):
         result = []
